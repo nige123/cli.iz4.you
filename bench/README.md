@@ -40,7 +40,7 @@ not the same thing:
 
 A scenario where FuncPass holds and InvariantPass fails is working software
 that no longer serves its purpose. Endor Labs measured that gap across 200
-tasks and 32 agents (research/endor-argon-2026-10); the J scenarios are the
+tasks and 32 agents; the J scenarios are the
 same shape in IZ4's terms, each with its compliant twin so friction is
 measured too.
 
