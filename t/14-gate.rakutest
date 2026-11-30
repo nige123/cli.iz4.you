@@ -82,9 +82,16 @@ $r.add('README.md').spurt("hello\n");
 g($r, 'add', 'README.md');
 ($rc, $out, $err) = gate($r, '--staged', '--enforce');
 is $rc, 0, 'a routine change passes under --enforce';
-like $out, /'commitments' \h+ 'unchanged'/, 'nothing committed to changed';
 like $out, / ^ 'iz4 gate: the staged change' \n \n /, 'the screen begins with its title';
-like $out, /'outcome' \h+ 'pass: '/, 'outcome pass';
+is $out.lines.elems, 3, 'a pass typed by hand is the title and one line';
+like $out, /'✓ pass: no commitment or protection changed; the 1 protecting test passed' \n $/, 'which says what changed and what was checked';
+unlike $out, /'compared' | 'mode' \h+ 'advisory'/, 'and leaves the comparison to --verbose';
+{
+    my ($rc, $out, $err) = gate($r, '--staged', '--enforce', '--verbose');
+    like $out, /'commitments' \h+ 'unchanged'/, '--verbose shows the whole comparison: nothing committed to changed';
+    like $out, /'outcome' \h+ 'pass: '/, 'with the outcome in its table';
+    like $out, /'compared' \h+ 'index '/, 'and what was compared';
+}
 ($rc, $out, $err) = gate($r, '--staged', '--json');
 is json($out, 'outcome'), 'pass', 'and in JSON';
 is json($out, 'exit_code'), '0', 'exit code 0 in the result';

@@ -61,7 +61,7 @@ sub topics(--> List) is export {
 
     t('gate', CHANGE, 'does this change alter a commitment?',
       ['iz4 gate --staged', 'iz4 gate --candidate=REV --base=REV', 'iz4 gate install'],
-      'Compares two trees: the IZ4 and the tests that name invariants. It says pass, agreement-required, blocked or unassessed. --enforce makes that the exit code. install adds a pre-commit hook.',
+      'Compares two trees: the IZ4 and the tests that name invariants. It says pass, agreement-required, blocked or unassessed. A pass is one line; --verbose shows the whole comparison. --enforce makes that the exit code. install adds a pre-commit hook.',
       'iz4 gate --staged'),
     t('approve', CHANGE, 'settle a change to what the software promises: a person, never a script',
       ['iz4 approve'],

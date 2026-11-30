@@ -300,7 +300,7 @@ sub integration-line(Str $name, Str $status, Str :$reason = '' --> Str) is expor
         when 'stale'     { "$name: integration installed but stale" ~ ($reason ?? " ($reason)" !! '')
                            ~ " - {install-hint($name)} to refresh the wording; enforcement comes from hooks, not from this text" }
         when 'malformed' { "$name: managed section malformed - fix the markers by hand, or remove them and {install-hint($name)}" }
-        when 'absent'    { "$name: file present, no managed section - {install-hint($name)}" }
+        when 'absent'    { "$name: says nothing of the IZ4 yet - {install-hint($name)}" }
         default          { "$name: no file - {install-hint($name)}" }
     }
 }

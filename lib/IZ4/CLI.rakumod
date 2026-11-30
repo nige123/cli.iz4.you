@@ -2082,6 +2082,38 @@ sub hold-screen(%r, $doc --> Screen) {
 #| title; each protected invariant by name with its mark, then the test
 #| that showed it; what changed, the approval and the mode as a table;
 #| the next steps; and, when everything held, a line that says so.
+#| A pass, as a person who typed 'iz4 gate' needs it: one line that says
+#| what changed and what was checked, then each change in its own words.
+#| It never says a check passed that did not run.  Nil when the screen
+#| has more to say than one line can hold.
+sub gate-pass-screen(%r, Str :$what = 'the staged change' --> Screen) {
+    return Screen unless %r<outcome> eq 'pass';
+    my @c = |(%r<checks> // ());
+    return Screen if @c.grep({ .<outcome> ne 'passed' });
+    # something a person should look at, or a yes already given: the whole screen says it
+    return Screen if %r<touches> || (%r<approval><status> // 'missing') ne 'missing' && (%r<changes> || %r<protections>);
+    return Screen if !%r<vibe> && (%r<changes> || %r<protections>.grep({ .<kind> ∉ @QUIET-PROTECTION-KINDS }));
+    my $present = %r<iz4><candidate_present> || %r<iz4><base_present>;
+    my @quiet = %r<protections>.grep({ .<kind> ∈ @QUIET-PROTECTION-KINDS });
+    my @loud  = %r<protections>.grep({ .<kind> ∉ @QUIET-PROTECTION-KINDS });
+    my $nc = +%r<changes>; my $np = +@loud;
+    my $sc = Screen.new(:command<gate>, :context($what));
+    my $changed = !$present ?? 'nothing is committed to here'
+        !! $nc || $np ?? "{$nc} change{$nc == 1 ?? '' !! 's'} to what it promises" ~ ($np ?? ", {$np} to a protection" !! '') ~ ", still exploring, so nothing waits for a yes"
+        !! 'no commitment or protection changed';
+    my $checked = !$present ?? ''
+        !! @c == 0 ?? 'no test names an invariant, so no check was run'
+        !! @c == 1 ?? 'the 1 protecting test passed'
+        !! "all {+@c} protecting tests passed";
+    $sc.lines(pretty("  ✓ pass: $changed" ~ ($checked ?? "; $checked" !! '')));
+    if $present && ($nc || $np) {
+        $sc.lines(|proposal-lines(%( changes => %r<changes>, protections => @loud.List )).map({ "  $_" }));
+    }
+    $sc.lines(|%r<notes>.map({ pretty("note: $_") })) if %r<notes>;
+    $sc.doc = %r;
+    $sc;
+}
+
 sub gate-screen(%r, Str :$again, Str :$domain = '', :@order, Str :$what = 'the staged change' --> Screen) {
     my %why =
         pass => 'no commitment or protection changed, and every check that could run passed',
@@ -2379,12 +2411,12 @@ multi MAIN('gate', Bool :$install-hook!, Bool :$enforce = False, Bool :$force = 
 
 multi MAIN('gate', Str :$base, Str :$candidate, Bool :$staged = False, Bool :$enforce = False, Bool :$json = False,
            Bool :$checks = True, Int :$timeout = 300, Str :$check-cmd = %*ENV<IZ4_CHECK_CMD> // Str,
-           Str :$approval, Str :$approvers = %*ENV<IZ4_APPROVERS> // Str, Str :$file, Bool :$brief = False, Bool :$ask = False) {
-    attempt { gate-command(:$base, :$candidate, :$enforce, :$json, :$checks, :$timeout, :$check-cmd, :$approval, :$approvers, :$file, :$brief, :$ask) }
+           Str :$approval, Str :$approvers = %*ENV<IZ4_APPROVERS> // Str, Str :$file, Bool :$brief = False, Bool :$ask = False, Bool :$verbose = False) {
+    attempt { gate-command(:$base, :$candidate, :$enforce, :$json, :$checks, :$timeout, :$check-cmd, :$approval, :$approvers, :$file, :$brief, :$ask, :$verbose) }
 }
 
 sub gate-command(Str :$base, Str :$candidate, Bool :$enforce, Bool :$json, Bool :$checks, Int :$timeout, Str :$check-cmd,
-                 Str :$approval, Str :$approvers, Str :$file, Bool :brief($asked-brief) = False, Bool :$ask = False --> Int) {
+                 Str :$approval, Str :$approvers, Str :$file, Bool :brief($asked-brief) = False, Bool :$ask = False, Bool :$verbose = False --> Int) {
     {
         my $root = gate-root($file);
         # Run by Git as a commit hook, the gate speaks as a hook does whatever
@@ -2436,7 +2468,9 @@ sub gate-command(Str :$base, Str :$candidate, Bool :$enforce, Bool :$json, Bool 
             my $again = 'iz4 gate' ~ ($candidate.defined ?? " --candidate=$candidate" !! ' --staged') ~ ($enforce ?? ' --enforce' !! '');
             my $doc = try check-doc($root.add(ROOT-NAME));
             # on a terminal the title went first, so the outcome opens the body; in a pipe the title carries it
-            my $sc = gate-screen(%r, :$again, :$what, :domain(($doc andthen .domain) // ''), :order(($doc andthen .invariants.map(*.id).grep(*.defined)) // ()));
+            # a pass is one line; --verbose, and anything a person must act on, is the whole screen
+            my $sc = ($verbose ?? Screen !! gate-pass-screen(%r, :$what))
+                // gate-screen(%r, :$again, :$what, :domain(($doc andthen .domain) // ''), :order(($doc andthen .invariants.map(*.id).grep(*.defined)) // ()));
             print $sc.screen(:title(!$titled));
         }
         %r<exit_code>;
