@@ -108,7 +108,7 @@ iz4 foundation             the foundation every IZ4 carries
 iz4 agent                  what an agent reads first
 iz4 suggest / review       an agent's candidates; a change read against the invariants
 iz4 register / report / badge
-iz4 update                 bring iz4 up to date
+iz4 upgrade                bring iz4 to the latest version
 iz4 help COMMAND           more on one command, with an example
 ```
 

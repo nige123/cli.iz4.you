@@ -5,7 +5,7 @@ use IZ4::Git;
 use IZ4::Evidence;
 use IZ4::Coach;
 
-constant VERSION is export = '0.44.5';
+constant VERSION is export = '0.44.6';
 
 #| A user-facing error: message only, no stack trace.
 class X::IZ4 is Exception {
@@ -1129,14 +1129,14 @@ sub self-update(Bool :$check = False --> Hash) is export {
     # downloaded file would corrupt that installation, so say whose job the
     # update is and touch nothing.
     return %( state => 'managed', from => VERSION,
-              note => "this iz4 was installed as a Raku distribution; update it with: {package-update-command()}" )
+              note => "this iz4 was installed as a Raku distribution; upgrade it with: {package-update-command()}" )
         if !own-checkout().defined && !program-is-binary();
     my $root = own-checkout() // return binary-update(:$check);
     my $marker = $root.add('bin').add('iz4');
     my sub g(*@a) { git($marker, |@a) }
 
     my ($rc, $dirty, $) = g('status', '--porcelain', '--untracked-files=no');
-    return %( state => 'dirty', note => "$root has local changes; this looks like a developer checkout, so update it yourself" )
+    return %( state => 'dirty', note => "$root has local changes; this looks like a developer checkout, so upgrade it yourself" )
         if $rc == 0 && $dirty.trim;
 
     my ($rf, $, $ferr) = g('fetch', '--quiet');

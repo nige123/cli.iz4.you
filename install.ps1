@@ -4,7 +4,7 @@
 #
 # Fetches the standalone iz4.exe published for Windows x64 into your
 # profile, verifies its checksum, and puts it on your PATH. Nothing
-# system-wide, no administrator rights. Afterwards 'iz4 update' keeps it
+# system-wide, no administrator rights. Afterwards 'iz4 upgrade' keeps it
 # current. Written for the CLI's published files; if it misbehaves on your
 # machine, please report it at https://github.com/nige123/cli.iz4.you/issues.
 #
@@ -68,7 +68,7 @@ if ($env:IZ4_NO_321 -ne '1') {
             & $lexe version | Out-Null
             if ($LASTEXITCODE -ne 0) { throw '321.exe does not run here' }
             Set-Content -Path $marker -Value 'installed by iz4'
-            Write-Host "installed: $lexe ($(& $lexe version)) - 'iz4 update' keeps it current"
+            Write-Host "installed: $lexe ($(& $lexe version)) - 'iz4 upgrade' keeps it current"
         } catch {
             Write-Host "could not install 321.do ($($_.Exception.Message)); iz4 works without it"
         }

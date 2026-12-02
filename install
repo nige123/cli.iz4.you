@@ -6,10 +6,10 @@
 # Fetches the iz4 CLI into your home directory and puts `iz4` on your
 # PATH. If the runtime it needs is missing, it fetches that too (via
 # rakubrew, also into your home - nothing system-wide, no sudo). Afterwards
-# 'iz4 update' keeps it current; re-running the installer does the same.
+# 'iz4 upgrade' keeps it current; re-running the installer does the same.
 #
 # It first tries the standalone file published for your system (one file,
-# nothing else needed; 'iz4 update' keeps it current). Where none is
+# nothing else needed; 'iz4 upgrade' keeps it current). Where none is
 # published, or it will not run here, it installs from source instead:
 # the code into your home, plus Rakudo if missing.
 #
@@ -60,7 +60,7 @@ try_binary() {
     rm -f "$BIN_DIR/iz4"
     mv "$tmp/$asset" "$BIN_DIR/iz4"
     rm -rf "$tmp"
-    say "installed: $BIN_DIR/iz4 ($("$BIN_DIR/iz4" version)) - 'iz4 update' keeps it current"
+    say "installed: $BIN_DIR/iz4 ($("$BIN_DIR/iz4" version)) - 'iz4 upgrade' keeps it current"
     return 0
 }
 # -- 321.do, an agent launcher ------------------------------------------------
@@ -98,7 +98,7 @@ install_launcher() {
     mv "$tmp/$asset" "$BIN_DIR/321"
     printf 'installed by iz4\n' > "$BIN_DIR/.321-from-iz4"
     rm -rf "$tmp"
-    say "installed: $BIN_DIR/321 ($("$BIN_DIR/321" version)) - 'iz4 update' keeps it current"
+    say "installed: $BIN_DIR/321 ($("$BIN_DIR/321" version)) - 'iz4 upgrade' keeps it current"
 }
 
 if try_binary; then
@@ -173,7 +173,7 @@ if [ -n "$RAKUPP" ] && [ "${IZ4_RUNTIME:-}" != raku ] \
     say "Raku++ is installed and runs this iz4: the launcher will use it (IZ4_RUNTIME=raku for Rakudo)"
     cat > "$BIN_DIR/iz4" <<LAUNCH
 #!/bin/sh
-# iz4 launcher, written by the iz4 installer; iz4 update keeps it current.
+# iz4 launcher, written by the iz4 installer; iz4 upgrade keeps it current.
 # Runs the source in $CHECKOUT: under Raku++ while it is installed, else Rakudo.
 if [ "\${IZ4_RUNTIME:-}" != raku ] && command -v rakupp >/dev/null 2>&1; then
     exec rakupp -I "$CHECKOUT/lib" "$CHECKOUT/bin/iz4" "\$@"
@@ -183,7 +183,7 @@ LAUNCH
 else
     cat > "$BIN_DIR/iz4" <<LAUNCH
 #!/bin/sh
-# iz4 launcher, written by the iz4 installer; iz4 update keeps it current.
+# iz4 launcher, written by the iz4 installer; iz4 upgrade keeps it current.
 exec "$RAKU" "$CHECKOUT/bin/iz4" "\$@"
 LAUNCH
 fi
@@ -201,4 +201,4 @@ case ":$PATH:" in
     *) say "note: $BIN_DIR is not on your PATH. Add this line to your shell profile:"
        say "    export PATH=\"$BIN_DIR:\$PATH\"" ;;
 esac
-say "next: cd your-project && iz4 init   (later: iz4 update)"
+say "next: cd your-project && iz4 init   (later: iz4 upgrade)"

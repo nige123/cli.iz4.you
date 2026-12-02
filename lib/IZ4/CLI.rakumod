@@ -719,7 +719,7 @@ multi MAIN('explore',   Str $which?, Str :$file) { attempt :intent, { governance
 
 multi MAIN('foundation', 'restore', Str $file?) { MAIN('foundation', |($file // Empty), :restore) }
 multi MAIN('test', 'list', Str :$file) { MAIN('test', :list, |(:$file if $file.defined)) }
-multi MAIN('update', 'check') { MAIN('update', :check) }
+multi MAIN('upgrade', 'check') { MAIN('upgrade', :check) }
 multi MAIN('report', 'preview', Str :$file, Str :$release, Str :$run-id, Bool :$json = False) {
     MAIN('report', :dry-run, :$json, |(:$file if $file.defined), |(:$release if $release.defined), |(:$run-id if $run-id.defined));
 }
@@ -1630,15 +1630,15 @@ multi MAIN('completion', Str $shell) {
     }
 }
 
-multi MAIN('update', Bool :$check = False) {
+multi MAIN('upgrade', Bool :$check = False) {
     attempt {
-        head('update', $check ?? 'is there a newer iz4?' !! 'bring iz4 up to date');
+        head('upgrade', $check ?? 'is there a newer iz4?' !! 'bring iz4 to the latest version');
         my %u = self-update(:$check);
         my sub commits() { say "    $_" for %u<commits>.head(8); say "    ..." if %u<commits> > 8 }
         my $rc = do given %u<state> {
             when 'current'  { say pretty("  ✓ iz4 is up to date ({VERSION}, {%u<from>})."); 0 }
-            when 'behind'   { say "  iz4 is {%u<n>} commit{%u<n> == 1 ?? '' !! 's'} behind; 'iz4 update' fetches:"; commits(); say ''; say next-line('iz4 update'); 0 }
-            when 'updated'  { say pretty("  ✓ Updated iz4 from {%u<from>} to {%u<to>} ({%u<n>} commit{%u<n> == 1 ?? '' !! 's'}):"); commits(); 0 }
+            when 'behind'   { say "  iz4 is {%u<n>} commit{%u<n> == 1 ?? '' !! 's'} behind; 'iz4 upgrade' fetches:"; commits(); say ''; say next-line('iz4 upgrade'); 0 }
+            when 'updated'  { say pretty("  ✓ Upgraded iz4 from {%u<from>} to {%u<to>} ({%u<n>} commit{%u<n> == 1 ?? '' !! 's'}):"); commits(); 0 }
             when 'managed'  { say %u<note>; 0 }
             default         { note %u<note>; 1 }
         };
@@ -1650,8 +1650,8 @@ multi MAIN('update', Bool :$check = False) {
             my %l = launcher-install(:$bin-dir, :$check);
             given %l<state> {
                 when 'current' { say "321.do, an agent launcher, is up to date ({%l<version>})." }
-                when 'behind'  { say "321.do, an agent launcher, is behind: {%l<version>} installed, {%l<tag>} published; 'iz4 update' fetches it." }
-                when 'updated' { say "Updated 321.do, an agent launcher, from {%l<from>} to {%l<version>}." }
+                when 'behind'  { say "321.do, an agent launcher, is behind: {%l<version>} installed, {%l<tag>} published; 'iz4 upgrade' fetches it." }
+                when 'updated' { say "Upgraded 321.do, an agent launcher, from {%l<from>} to {%l<version>}." }
                 when 'installed' { say "Installed 321.do, an agent launcher ({%l<version>}) at {%l<path>}." }
                 default        { note "321.do: {%l<note>}" }
             }

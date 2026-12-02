@@ -131,8 +131,8 @@ sub topics(--> List) is export {
       ['iz4 completion bash', 'iz4 completion zsh', 'iz4 completion fish'],
       'Prints a completion script made from this help, so it always matches the commands. Bash: add  source <(iz4 completion bash)  to ~/.bashrc. Zsh: save it as _iz4 in a directory on your fpath. Fish: save it as ~/.config/fish/completions/iz4.fish.',
       'source <(iz4 completion bash)'),
-    t('update', 'The tool', 'bring iz4 up to date',
-      ['iz4 update', 'iz4 update check'], 'check only says whether a newer one exists.', 'iz4 update check'),
+    t('upgrade', 'The tool', 'bring iz4 to the latest version',
+      ['iz4 upgrade', 'iz4 upgrade check'], 'Replaces this copy of iz4 with the latest published one. check only says whether a newer one exists.', 'iz4 upgrade check'),
     t('help', 'The tool', 'this help',
       ['iz4 help', 'iz4 help COMMAND', 'iz4 help more', 'iz4 help machine'], '', 'iz4 help add'),
 
@@ -442,6 +442,8 @@ sub help-for(@words, Bool :$command = False --> List) is export {
                                || distance($asked, .name) <= 2 }).head(3);
     # a mistyped command is offered the command; a mistyped 'iz4 help X' the help
     my $hint = @near ?? " Did you mean: {@near.map({ ($command ?? 'iz4 ' !! 'iz4 help ') ~ .name }).join(', ')}?" !! '';
+    # a command that took a new word: one line, with the word it has now
+    return ("'iz4 update' is now: iz4 upgrade\n", False) if $asked eq 'update' | 'update check';
     # the commands that moved a file between forms went with those forms
     return ("iz4 no longer moves a file between forms: iz4 0.37.0 is the last that does.\n", False) if $asked eq 'migrate';
     # one thing to read, not the whole list again

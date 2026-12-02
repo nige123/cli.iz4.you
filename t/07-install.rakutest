@@ -50,7 +50,7 @@ like $out, /^ 'iz4 ' \d+ '.' \d+ '.' \d+ [' (' <xdigit>+ ')']? \s* $/, 'prints t
     is @bare.elems, 0, 'no exported constant stands bare before a block in the command line' or diag @bare.join("\n");
 }
 
-# ---- iz4 update, where a package manager installed the script ---------------
+# ---- iz4 upgrade, where a package manager installed the script ---------------
 {
     # a copy of the script outside any checkout: neither a checkout nor a
     # standalone file, as when zef installs it
@@ -58,12 +58,12 @@ like $out, /^ 'iz4 ' \d+ '.' \d+ '.' \d+ [' (' <xdigit>+ ')']? \s* $/, 'prints t
     $away.add('bin').mkdir;
     $repo-root.add('bin/iz4').copy($away.add('bin/iz4'));
     my $before = $away.add('bin/iz4').slurp;
-    my $p = run $*EXECUTABLE, '-I', $repo-root.add('lib').Str, $away.add('bin/iz4').Str, 'update', :out, :err,
+    my $p = run $*EXECUTABLE, '-I', $repo-root.add('lib').Str, $away.add('bin/iz4').Str, 'upgrade', :out, :err,
         :env(%( |%*ENV, IZ4_NO_321 => '1', IZ4_RELEASE_URL => 'file:///nonexistent' ));
     my $o = $p.out.slurp(:close); my $e = $p.err.slurp(:close);
     is $p.exitcode, 0, 'update of a package-installed script exits 0' or diag "$o\n$e";
     my $with = $*RAKU.compiler.name eq 'Raku++' ?? 'rakupp install --refresh IZ4' !! 'zef upgrade IZ4';
-    like $o, /'installed as a Raku distribution; update it with: ' $($with)/, 'and says whose job the update is: the tool that installed it';
+    like $o, /'installed as a Raku distribution; upgrade it with: ' $($with)/, 'and says whose job the update is: the tool that installed it';
     is $away.add('bin/iz4').slurp, $before, 'and never replaces the script with a downloaded file';
 }
 
@@ -118,7 +118,7 @@ if have-git() && have-raku() && $repo-root.add('.git').e {   # the installer clo
     $p2.err.slurp(:close);
     is $p2.exitcode, 0, 're-running the installer updates cleanly';
 
-    # iz4 update: an installed copy fast-forwards from where it was installed
+    # iz4 upgrade: an installed copy fast-forwards from where it was installed
     # the origin carries this working tree, so the test exercises the code being tested
     my $origin = temp-dir.add('origin');
     run 'git', 'clone', '-q', $repo-root.Str, $origin.Str;
@@ -143,25 +143,27 @@ if have-git() && have-raku() && $repo-root.add('.git').e {   # the installer clo
         my $o = $p.out.slurp(:close); my $e = $p.err.slurp(:close);
         (try $p.exitcode) // 1, $o, $e;
     }
-    my ($urc, $uout, $uerr) = installed('update', '--check');
+    my ($urc, $uout, $uerr) = installed('upgrade', '--check');
     like $uout, /'iz4 is up to date'/, 'a fresh install is up to date';
     like installed('version')[1], /^ 'iz4 ' \d+ '.' \d+ '.' \d+ ' (' <xdigit>+ ')'/, 'version shows the commit of an installed copy';
     $origin.add('README.md').spurt($origin.add('README.md').slurp ~ "\nA new line.\n");
     run 'git', '-C', $origin.Str, 'commit', '-qam', 'A newer iz4';
-    ($urc, $uout, $uerr) = installed('update', '--check');
+    ($urc, $uout, $uerr) = installed('upgrade', '--check');
     ok $urc == 0 && $uout.contains('1 commit behind') && $uout.contains('A newer iz4'), '--check reports what an update would fetch';
-    ($urc, $uout, $uerr) = installed('update');
-    ok $urc == 0 && $uout.contains('Updated iz4 from') && $uout.contains('A newer iz4'), 'update fast-forwards and says what changed';
+    ($urc, $uout, $uerr) = installed('upgrade');
+    ok $urc == 0 && $uout.contains('Upgraded iz4 from') && $uout.contains('A newer iz4'), 'update fast-forwards and says what changed';
     ok $home2.add('share/cli/README.md').slurp.contains('A new line.'), 'the installed checkout has the new commit';
-    ($urc, $uout, $uerr) = installed('update');
+    ($urc, $uout, $uerr) = installed('upgrade');
     like $uout, /'up to date'/, 'a second update has nothing to do';
-    $home2.add('share/cli/README.md').spurt("edited locally\n");
     ($urc, $uout, $uerr) = installed('update');
+    ok $urc != 0 && ($uout ~ $uerr).contains("'iz4 update' is now: iz4 upgrade"), "'iz4 update', the word it had before, gets one line naming the word it has now";
+    $home2.add('share/cli/README.md').spurt("edited locally\n");
+    ($urc, $uout, $uerr) = installed('upgrade');
     ok $urc == 1 && $uerr.contains('local changes'), 'a checkout with local changes is left alone';
     run 'git', '-C', $home2.add('share/cli').Str, 'checkout', '-q', '--', 'README.md';
     %env2<IZ4_REPO> = temp-dir.add('gone').Str;
     run 'git', '-C', $home2.add('share/cli').Str, 'remote', 'set-url', 'origin', temp-dir.add('gone').Str;
-    ($urc, $uout, $uerr) = installed('update');
+    ($urc, $uout, $uerr) = installed('upgrade');
     ok $urc == 1 && $uerr.contains('could not reach'), 'an unreachable source is reported, not hidden';
     ($urc, $uout, $uerr) = installed('version');
     is $urc, 0, 'and iz4 still runs';
@@ -185,7 +187,7 @@ if have-git() && have-raku() && $repo-root.add('.git').e {   # the installer clo
     my $pb = run 'sh', $repo-root.add('install').Str, :out, :err, :env(%benv);
     my $ob = $pb.out.slurp(:close); my $eb = $pb.err.slurp(:close);
     is $pb.exitcode, 0, 'the installer takes the published file when there is one' or diag "out: $ob\nerr: $eb";
-    like $ob, /'installed:' .* 'iz4 9.9.9' .* "'iz4 update' keeps it current"/, 'and says what it installed';
+    like $ob, /'installed:' .* 'iz4 9.9.9' .* "'iz4 upgrade' keeps it current"/, 'and says what it installed';
     ok $bhome.add('bin/iz4').x && !$bhome.add('share/cli').e, 'the file itself is the command; nothing is cloned';
 
     # a file whose checksum does not match is never installed
