@@ -1638,7 +1638,10 @@ multi MAIN('upgrade', Bool :$check = False) {
         my $rc = do given %u<state> {
             when 'current'  { say pretty("  ✓ iz4 is up to date ({VERSION}, {%u<from>})."); 0 }
             when 'behind'   { say "  iz4 is {%u<n>} commit{%u<n> == 1 ?? '' !! 's'} behind; 'iz4 upgrade' fetches:"; commits(); say ''; say next-line('iz4 upgrade'); 0 }
-            when 'updated'  { say pretty("  ✓ Upgraded iz4 from {%u<from>} to {%u<to>} ({%u<n>} commit{%u<n> == 1 ?? '' !! 's'}):"); commits(); 0 }
+            when 'updated'  { say pretty("  ✓ Upgraded iz4 from {%u<from>} to {%u<to>} ({%u<n>} commit{%u<n> == 1 ?? '' !! 's'}):"); commits();
+                              say "    The one it replaced is kept at {%u<kept>}." if %u<kept>;
+                              say "    The file matched the sha256 its release publishes: the download is whole. That does not say who built it." if %u<sha256>;
+                              0 }
             when 'managed'  { say %u<note>; 0 }
             default         { note %u<note>; 1 }
         };

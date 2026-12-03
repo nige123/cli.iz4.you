@@ -132,7 +132,7 @@ sub topics(--> List) is export {
       'Prints a completion script made from this help, so it always matches the commands. Bash: add  source <(iz4 completion bash)  to ~/.bashrc. Zsh: save it as _iz4 in a directory on your fpath. Fish: save it as ~/.config/fish/completions/iz4.fish.',
       'source <(iz4 completion bash)'),
     t('upgrade', 'The tool', 'bring iz4 to the latest version',
-      ['iz4 upgrade', 'iz4 upgrade check'], 'Replaces this copy of iz4 with the latest published one. check only says whether a newer one exists.', 'iz4 upgrade check'),
+      ['iz4 upgrade', 'iz4 upgrade check'], 'Replaces this copy of iz4 with the latest published one, and keeps the one it replaced beside it. The file is compared with the sha256 its release publishes: that shows it is whole, not who built it. check only says whether a newer one exists.', 'iz4 upgrade check'),
     t('help', 'The tool', 'this help',
       ['iz4 help', 'iz4 help COMMAND', 'iz4 help more', 'iz4 help machine'], '', 'iz4 help add'),
 

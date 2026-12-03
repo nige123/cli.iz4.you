@@ -223,6 +223,35 @@ if have-git() && have-raku() && $repo-root.add('.git').e {   # the installer clo
         ok own-asset().defined && own-asset() eq $asset, 'own-asset names the file for this machine';
     }
 
+    # a compiled iz4 upgrades itself: the new file must answer as the version
+    # it was published as, and the one it replaces is kept beside it
+    with %*ENV<IZ4_TEST_BIN> -> $built {
+        my $place = temp-dir;
+        my $mine = $place.add('iz4');
+        $built.IO.copy($mine); $mine.chmod(0o755);
+        my %uenv = %*ENV;
+        %uenv<IZ4_RELEASE_URL> = "file://{$rel}"; %uenv<IZ4_NO_321> = '1'; %uenv<HOME> = temp-dir.Str; %uenv<IZ4_BIN>:delete;
+        my sub up(*@a) { my $p = run $mine.Str, |@a, :out, :err, :env(%uenv); ($p.exitcode, $p.out.slurp(:close), $p.err.slurp(:close)) }
+        my $was = up('version')[1].trim;
+        my $honest = "#!/bin/sh\ncase \"\$1\" in version) echo 'iz4 9.9.9';; *) echo fake;; esac\n";
+        $rel.add($asset).spurt("#!/bin/sh\necho 'iz4 1.0.0'\n");
+        $rel.add("$asset.sha256").spurt("{sha256-hex($rel.add($asset))}  $asset\n");
+        my ($lrc, $lout, $lerr) = up('upgrade');
+        ok $lrc != 0 && $lerr.contains("says it is 'iz4 1.0.0', not iz4 9.9.9; nothing was replaced"), 'a file that answers as another version is not put in place' or diag "$lout\n$lerr";
+        is up('version')[1].trim, $was, 'and this iz4 is as it was';
+        $rel.add($asset).spurt($honest);
+        $rel.add("$asset.sha256").spurt("{sha256-hex($rel.add($asset))}  $asset\n");
+        my ($urc2, $uout2, $uerr2) = up('upgrade');
+        my $kept = $place.add("iz4-{$was.words[1]}");
+        ok $urc2 == 0 && $uout2.contains('Upgraded iz4 from') && $uout2.contains('v9.9.9'), 'a compiled iz4 upgrades itself' or diag "$uout2\n$uerr2";
+        ok $uout2.contains("The one it replaced is kept at $kept"), 'says where the one it replaced is kept';
+        ok $uout2.contains('the download is whole. That does not say who built it'), 'and what the checksum does and does not show';
+        is up('version')[1].trim, 'iz4 9.9.9', 'the command is now the new one';
+        my $back = run $kept.Str, 'version', :out, :err;
+        is $back.out.slurp(:close).trim, $was, 'and the one it replaced still runs';
+        $back.err.slurp(:close);
+    }
+
     # a symlinked checkout is a developer's own: left alone, never pulled over
     my $cli = $fake.add('share/cli');
     run 'rm', '-rf', $cli.Str;

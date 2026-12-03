@@ -5,7 +5,7 @@ use IZ4::Git;
 use IZ4::Evidence;
 use IZ4::Coach;
 
-constant VERSION is export = '0.44.6';
+constant VERSION is export = '0.44.7';
 
 #| A user-facing error: message only, no stack trace.
 class X::IZ4 is Exception {
@@ -1097,18 +1097,29 @@ sub binary-update(Bool :$check = False --> Hash) is export {
         unless $expected && ~$expected eq $got;
     $new.chmod(0o755);
     my $probe = run $new.Str, 'version', :out, :err;
-    $probe.out.slurp(:close); $probe.err.slurp(:close);
+    my $said = $probe.out.slurp(:close).trim; $probe.err.slurp(:close);
     return %( state => 'failed', note => "the downloaded $asset does not run here; nothing was replaced" ) if $probe.exitcode != 0;
+    # it must answer as the version it was published as, before it takes this one's place
+    my $want = 'iz4 ' ~ $tag.subst(/^ 'v'/, '');
+    return %( state => 'failed', note => "the downloaded $asset says it is '{$said.lines.head // ''}', not $want; nothing was replaced" )
+        unless $said eq $want || $said.starts-with("$want ");
 
     my $self = $*PROGRAM.resolve;
+    # the one being replaced is kept beside it, so going back is one copy
+    my $kept;
     if $*KERNEL.name.lc ~~ /win/ {
         # a running .exe cannot be overwritten, but it can be renamed
-        my $old = $self.parent.add($self.basename ~ '.old');
-        $old.unlink if $old.e;
-        $self.rename($old);
+        $kept = $self.parent.add($self.basename ~ '.old');
+        $kept.unlink if $kept.e;
+        $self.rename($kept);
+    }
+    else {
+        $kept = $self.parent.add("iz4-{VERSION}");
+        unless $kept.e { (try { $self.copy($kept); $kept.chmod(0o755); True }) or $kept = IO::Path }
     }
     $new.rename($self) or return %( state => 'failed', note => "could not replace {$self}; is it writable?" );
-    %( state => 'updated', :$from, to => $tag, n => 1, commits => ("release $tag",) );
+    %( state => 'updated', :$from, to => $tag, n => 1, commits => ("release $tag",), sha256 => $got,
+       |($kept.defined ?? (kept => $kept.Str) !! ()) );
 }
 
 #| The command that brings a package-installed iz4 up to date: the tool
