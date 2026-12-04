@@ -13,6 +13,9 @@ iz4 keeps one small file, called IZ4, beside your code. IZ4 means "is for".
 The file says what your software is for, who it is for, and the few promises
 it must keep.
 
+**[iz4.you](https://iz4.you) is the authority on IZ4.** This page is a short
+introduction; where the two differ, the website is right.
+
 ```text
 IZ4 love2.do
 
@@ -49,7 +52,8 @@ down is easy to lose, and the test that guarded it is easy to change to fit.
   your signed yes.
 - **Any model, any agent.** The check runs in git, whoever wrote the change.
 - **Start loose.** A new promise only warns until you establish it.
-- **Humans first, built in.** Every IZ4 carries the same foundation:
+- **Humans first, built in.** Every IZ4 carries the same foundation. Its
+  approved words are at [iz4.you/foundation](https://iz4.you/foundation):
 
 | | |
 |---|---|
@@ -100,10 +104,14 @@ stands and iz4 says enforcement is inactive.
 
 ## More
 
-[iz4.you](https://iz4.you) ·
-[guide](https://github.com/nige123/cli.iz4.you/blob/main/docs/guide.md) ·
+On [iz4.you](https://iz4.you), the authority:
+[start](https://iz4.you/start) ·
+[guide](https://iz4.you/guide) ·
+[foundation](https://iz4.you/foundation) ·
+[benefits](https://iz4.you/benefits)
+
+In this repository, for the detail of the tool:
 [format](https://github.com/nige123/cli.iz4.you/blob/main/docs/format.md) ·
-[foundation](https://github.com/nige123/cli.iz4.you/blob/main/docs/foundation.md) ·
 [the gate](https://github.com/nige123/cli.iz4.you/blob/main/docs/gate.md) ·
 [drivers](https://github.com/nige123/cli.iz4.you/blob/main/docs/drivers.md)
 
