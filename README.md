@@ -9,9 +9,9 @@
 
 **Ensure your software puts humans first.**
 
-One small file beside your code says what it is for, who it is for, and
-what it must never lose. People and coding agents read it before they
-change anything.
+iz4 keeps one small file, called IZ4, beside your code. IZ4 means "is for".
+The file says what your software is for, who it is for, and the few promises
+it must keep.
 
 ```text
 IZ4 love2.do
@@ -31,19 +31,24 @@ PROMISE come-alive.matching.love2.do
   CHECKED WITH    linked tests; failures block commit
 ```
 
-An invariant is an expression that includes a promise, how it is checked,
-and what a change to it requires; each is written as a card. The promise is
-the first three lines: when it applies, what must always remain true, and
-whose what it protects. Nothing is hidden elsewhere in the file.
+A promise says when it applies, what must always remain true, and whose
+what it protects. Its last two lines say what a change requires and how it
+is checked.
 
-## Why
+## Why use it
 
-- **Promises stop disappearing.** A refactor or an agent can't quietly
-  build away what people depend on.
-- **Agents read it first.** Any model, any harness, the same file.
-- **Change by agreement.** A change to a promise waits for a person's yes.
-- **Move fast first.** A new invariant is exploring: its promise moves freely
-  until you establish it, and the card says which it is.
+Code says what software does. It does not say what the software is for.
+When a person or a coding agent rewrites it quickly, a promise nobody wrote
+down is easy to lose, and the test that guarded it is easy to change to fit.
+
+- **Your promises are written down**, in plain text, short enough to read
+  before every change.
+- **A broken promise holds the commit**, once the promise is agreed and
+  has a test.
+- **Only you change a promise.** New words, or a weaker test, wait for
+  your signed yes.
+- **Any model, any agent.** The check runs in git, whoever wrote the change.
+- **Start loose.** A new promise only warns until you establish it.
 - **Humans first, built in.** Every IZ4 carries the same foundation:
 
 | | |
@@ -54,33 +59,43 @@ whose what it protects. Nothing is hidden elsewhere in the file.
 | 3 | [honesty](https://honesty.iz4.you): tell the truth; a machine is a machine |
 | 4 | [binding](https://iz4.you/foundation): nothing may weaken, override or route around the foundation |
 
-## Start
+## Get started
+
+Install it. One file, no runtime, no account.
 
 ```text
 curl -fsSL https://raw.githubusercontent.com/nige123/cli.iz4.you/main/install | sh
-iz4 init
 ```
 
 Windows: `irm https://raw.githubusercontent.com/nige123/cli.iz4.you/main/install.ps1 | iex`
 
-One file, no runtime, no account. `iz4 init` drafts the IZ4 with the agent
-you already use. `iz4 help` is one short screen.
+Then, in your project:
 
-### From raku.land
+| Step | Command | What happens |
+|---|---|---|
+| 1 | `iz4 init` | Two questions: what is this for, and who is it for. It writes the IZ4, adds the commit hook and tells your agents where to look |
+| 2 | `iz4 add` | Finds your first promise in three questions |
+| 3 | `iz4 test NAME` | Starts a test that fails if the promise stops being true |
+| 4 | `iz4 establish NAME` | The promise is agreed. From now on a failing test holds the commit, and a change to its words asks for `iz4 approve` |
 
-```text
-rakupp install IZ4      # Raku++: the quicker of the two to run
-zef install IZ4         # Rakudo
-```
+`iz4 status` says where things stand at any time. `iz4 help` is one short
+screen. `iz4 upgrade` brings iz4 to the latest version.
 
-Either puts the same `iz4` command on your path, with no dependencies.
-[Raku++](https://github.com/ash/rakupp) starts it fastest; the one-file
-install above needs no Raku at all. Update with the tool that installed it.
+## What it does not claim
 
-The core needs no network, ever. Only registering, updating, asking an
-agent and fetching the agent driver,
-[321](https://github.com/nige123/cli.321.do), reach out. iz4 fetches 321
-itself, the first time agent work is asked for. Offline, the change still
+iz4 reports file facts and test results. It never says your software is
+safe, and a promise with no test is reported as uncertain. The file can
+only ask an agent to read it; to check an agent's edits as it works, iz4
+uses [321](https://github.com/nige123/cli.321.do), and `321 iz4 status`
+says what is enforced in each harness.
+
+## Other ways to install
+
+From raku.land: `rakupp install IZ4` (Raku++) or `zef install IZ4`
+(Rakudo). Upgrade with the tool that installed it.
+
+The core needs no network, ever. Only registering, upgrading, asking an
+agent and fetching 321 reach out. Offline, the change still
 stands and iz4 says enforcement is inactive.
 
 ## More

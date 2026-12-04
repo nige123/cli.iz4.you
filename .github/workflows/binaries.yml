@@ -2,7 +2,7 @@
 # Standalone iz4 binaries, built with Raku++ (https://github.com/ash/rakupp).
 # Raku++ does not cross-compile, so each system builds its own file. On a
 # version tag (v*) the files are published as a GitHub release, which the
-# installer and 'iz4 update' fetch; a manual run only keeps them as artifacts.
+# installer and 'iz4 upgrade' fetch; a manual run only keeps them as artifacts.
 # --aot, not --bundle: Raku++ 3.26's bundle stub declares the module blob length
 # as `unsigned long`, which is 32-bit on Windows, so MSVC cannot link it and a
 # MinGW build registers no modules. --aot parses at build time and avoids it.
@@ -215,6 +215,6 @@ jobs:
 
               irm https://raw.githubusercontent.com/nige123/cli.iz4.you/main/install.ps1 | iex
 
-          Afterwards `iz4 update` brings it to the newest release. Every file has a `.sha256` beside it.
+          Afterwards `iz4 upgrade` brings it to the newest release. Every file has a `.sha256` beside it.
           NOTES
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "iz4 $GITHUB_REF_NAME" --notes-file notes.md iz4-*
