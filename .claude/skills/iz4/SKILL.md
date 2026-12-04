@@ -90,7 +90,8 @@ As a coding agent working in a repository that keeps one:
         ✕ NAME may be broken: what happened.  To fix: the step.
     Otherwise say nothing about invariants: silence claims nothing,
     and 'iz4 status' and the tests say what held.  Never call a break
-    fixed, or a doubt settled, without evidence.
+    fixed, or a doubt settled, without evidence.  Say 'uncertain'
+    rather than implying conformance.
 8.  If the IZ4 changes during the task, re-read it.  When delegating
     work, pass this packet on.  A compacted or resumed session has
     lost it: re-run 'iz4 agent' before touching anything, even to
