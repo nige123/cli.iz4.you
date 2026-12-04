@@ -13,9 +13,6 @@ iz4 keeps one small file, called IZ4, beside your code. IZ4 means "is for".
 The file says what your software is for, who it is for, and the few promises
 it must keep.
 
-**[iz4.you](https://iz4.you) is the authority on IZ4.** This page is a short
-introduction; where the two differ, the website is right.
-
 ```text
 IZ4 love2.do
 
