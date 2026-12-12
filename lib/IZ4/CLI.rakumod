@@ -942,6 +942,8 @@ multi MAIN('status', Bool :$json = False, Bool :$checks is copy = True, Bool :$n
             my ($rc, $out, $) = git($path, 'diff', '--cached', '--name-only');
             my @staged = $out.lines;
             %change<staged> = @staged.elems;
+            # an IZ4 edited but not staged is no part of "this change" yet: say so, or the row reads as "nothing changed"
+            %change<unstaged> = (try unstaged-of($root, (ROOT-NAME,))) // ();
             if @staged {
                 my %g = try run-gate($root, :staged, :!checks);
                 if %g { %change<outcome> = %g<outcome>; %change<changes> = %g<changes>.elems; %change<protections> = %g<protections>.elems;
@@ -1004,6 +1006,7 @@ multi MAIN('status', Bool :$json = False, Bool :$checks is copy = True, Bool :$n
                                    when 1..3   { "; touches {%change<touches>.map(*.<id>.subst('.' ~ ($doc.domain // ''), '')).join(', ')}" }
                                    default     { "; touches $_ by their words" }
                                }];
+            @rows.push: ['not staged', "{%change<unstaged>.join(', ')} edited", "no part of this change yet: git add {%change<unstaged>.join(' ')}"] if %change<unstaged>;
         }
         # what is actually enforced at a commit, as a fact about the hook Git would run
         given $hook {
@@ -2121,7 +2124,22 @@ sub gate-pass-screen(%r, Str :$what = 'the staged change' --> Screen) {
         !! @c == 0 ?? 'no test names an invariant, so no check was run'
         !! @c == 1 ?? 'the 1 protecting test passed'
         !! "all {+@c} protecting tests passed";
-    $sc.lines(pretty("  ✓ pass: $changed" ~ ($checked ?? "; $checked" !! '')));
+    # an IZ4 or a protecting test edited but not staged was not judged: say so beside the pass,
+    # and when nothing at all is staged, say that nothing was judged in place of a pass
+    my @un = |(%r<unstaged> // ());
+    my $nothing-staged = (%r<selection> // '') eq 'staged' && (%r<candidate> // '') eq (%r<base> // 'none');
+    if @un && $nothing-staged {
+        $sc.lines(pretty("  ? nothing judged: nothing is staged, and {unstaged-words(@un)}"));
+    }
+    elsif @un && !$present {
+        # no IZ4 in what is staged or in what was committed, and one waits in the working tree
+        $sc.lines(pretty("  ? nothing judged: {unstaged-words(@un)}"));
+    }
+    else {
+        $sc.lines(pretty("  ✓ pass: $changed" ~ ($checked ?? "; $checked" !! '')),
+                  |(@un ?? (pretty("  ? not judged: {unstaged-words(@un)}"),) !! ()));
+    }
+    $sc.next(["git add {@un.join(' ')}   then iz4 gate again"]) if @un;
     if $present && ($nc || $np) {
         $sc.lines(|proposal-lines(%( changes => %r<changes>, protections => @loud.List )).map({ "  $_" }));
     }
@@ -2173,6 +2191,7 @@ sub gate-screen(%r, Str :$again, Str :$domain = '', :@order, Str :$what = 'the s
             when 'missing' { @table.push: ['approval', 'none for this candidate tree'] }
         }
         @table.push: ['touches', "{%r<touches>.map(*.<id>).join(', ')} (by their own words, for a person to look at, not a finding)"] if %r<touches>;
+        @table.push: ['not judged', unstaged-words(%r<unstaged>.List)] if %r<unstaged>;
         my $b = %r<base> eq 'none' ?? 'no base (initial)' !! "{%r<base_ref>} {%r<base>.substr(0, 12)}";
         @table.push: ['compared', "{%r<candidate_ref>} {%r<candidate>.substr(0, 12)} against $b"];
         @table.push: ['mode', %r<mode> eq 'enforce' ?? "enforce: exit {%r<exit_code>}" !! 'advisory: refuses nothing; --enforce makes the outcome the exit code'];
@@ -2527,6 +2546,12 @@ sub approve-command(Str :$base, Str :$candidate, Str :$sign, Str :$by, Str :$out
         }
         unless needs-agreement(%p) {
             say "Nothing needs agreement for candidate tree {%r<candidate>.substr(0, 12)}: no commitment or protection changed.";
+            if %r<unstaged> {
+                # the staged tree is what an approval binds to: an edit that is not in it was not looked at
+                say pretty("? Not judged: {unstaged-words(%r<unstaged>.List)}.");
+                say '';
+                say pretty("next:  git add {%r<unstaged>.join(' ')}   then iz4 approve again");
+            }
             return 0;
         }
         # one thing at a time: each change is its own small question

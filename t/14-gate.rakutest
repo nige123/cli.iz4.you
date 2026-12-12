@@ -628,5 +628,77 @@ subtest 'checks added with every line kept pass; anything that could fence off t
     }
 }
 
-done-testing;
+subtest 'an IZ4 edited but not staged is said to be unjudged, never passed over as "nothing changed"', {
+    my $r = repo;
+    my $sp = minimal-iz4(:dir($r));
+    add-invariant($sp, 'People control whether their profile is visible.', :name(VIS), :reach('it applies'), :established, :because('Privacy.'));
+    $r.add('lib').mkdir; $r.add('tests').mkdir;
+    $r.add('lib/profile.txt').spurt("visible: private\n");
+    $r.add(TEST).spurt("#!/bin/sh\n# INVARIANT {$VIS}\ngrep -q 'visible: private' lib/profile.txt\n");
+    $r.add('notes.txt').spurt("one\n");
+    g($r, 'add', '-A'); g($r, 'commit', '-qm', 'init');
 
+    my ($rc, $out, $err) = gate($r, '--json');
+    is json($out, 'outcome'), 'pass', 'a clean tree passes';
+    like $out, /'"unstaged":[]'/, 'and names nothing as unstaged';
+    ($rc, $out, $err) = gate($r);
+    like $out, /'pass:'/, 'the screen says pass';
+    unlike $out, /'not judged' | 'nothing judged' | 'next:'/, 'with no word about staging and no next step';
+
+    # the promise's words are edited in the working tree, and nothing is staged
+    $sp.spurt($sp.slurp.subst('People control whether', 'People decide whether'));
+    ($rc, $out, $err) = gate($r, '--json');
+    is json($out, 'outcome'), 'pass', 'the staged change, which is empty, still passes';
+    like $out, /'"unstaged":["IZ4"]'/, 'and the result names the IZ4 as unstaged';
+    like $out, /'"next":["git add IZ4"]'/, 'with the step that brings it in';
+    ($rc, $out, $err) = gate($r);
+    like $out, /'nothing judged: nothing is staged, and IZ4 has changes that are not staged'/, 'the screen says nothing was judged';
+    unlike $out, /'pass:' | 'no commitment or protection changed'/, 'and never that nothing changed';
+    like $out, /'next:  git add IZ4'/, 'and says the next step';
+    ($rc, $out, $err) = iz4($r, 'approve');
+    like $out, /'Not judged: IZ4 has changes that are not staged'/, 'approve says the same of an edit it was not shown';
+    ($rc, $out, $err) = iz4($r, 'status');
+    like $out, /'not staged' \s+ 'IZ4 edited' .* 'git add IZ4'/, 'and status gives it a row';
+
+    # something else is staged: the pass is about that, and the IZ4 is still named
+    $r.add('notes.txt').spurt("two\n"); g($r, 'add', 'notes.txt');
+    ($rc, $out, $err) = gate($r);
+    like $out, /'pass: no commitment or protection changed'/, 'a staged change that alters no promise passes';
+    like $out, /'not judged: IZ4 has changes that are not staged'/, 'and the unstaged IZ4 is said beside it';
+    ($rc, $out, $err) = gate($r, '--verbose');
+    like $out, /'not judged' \s+ 'IZ4 has changes that are not staged'/, 'the whole screen carries it as a row';
+
+    # a protecting test edited but not staged is the same case
+    $r.add(TEST).spurt("#!/bin/sh\n# INVARIANT {$VIS}\ntrue\n");
+    ($rc, $out, $err) = gate($r, '--json');
+    like $out, /'"unstaged":["IZ4","' $TEST '"]'/, 'a protecting test edited but not staged is named too';
+    ($rc, $out, $err) = gate($r);
+    like $out, /"IZ4 and $TEST have changes that are not staged"/, 'in words';
+
+    # the commit hook stays silent: a person committing something else is not interrupted
+    ($rc, $out, $err) = iz4($r, 'gate', '--staged', '--enforce', :env(GIT_INDEX_FILE => $r.add('.git/index').Str));
+    is $rc, 0, 'as a commit hook the gate still passes the staged change';
+    is $out.trim, '', 'and says nothing';
+
+    # staged, the edit is judged as it always was
+    g($r, 'add', '-A');
+    ($rc, $out, $err) = gate($r, '--json');
+    is json($out, 'outcome'), 'agreement-required', 'once staged, the change to the promise asks for a yes';
+    like $out, /'"unstaged":[]'/, 'and nothing is left unstaged';
+
+    # a revision is compared as it is: the working tree is no part of it
+    $sp.spurt($sp.slurp.subst('People decide whether', 'People choose whether'));
+    ($rc, $out, $err) = gate($r, '--candidate=HEAD', '--base=none', '--json');
+    like $out, /'"unstaged":[]'/, 'a candidate revision names nothing as unstaged';
+
+    # an IZ4 never added is the same: nothing is committed to yet, and it says why
+    my $n = repo;
+    minimal-iz4(:dir($n));
+    ($rc, $out, $err) = gate($n, '--json');
+    like $out, /'"unstaged":["IZ4"]'/, 'an IZ4 that was never added is named as unstaged';
+    ($rc, $out, $err) = gate($n);
+    like $out, /'nothing judged: IZ4 has changes that are not staged'/, 'and the screen says nothing was judged';
+    unlike $out, /'pass:'/, 'never a pass';
+}
+
+done-testing;

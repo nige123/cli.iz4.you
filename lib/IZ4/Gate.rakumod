@@ -124,6 +124,29 @@ sub snapshots(IO::Path $root, Bool :$staged = False, Str :$base, Str :$candidate
     %s;
 }
 
+#| Which of these paths the working tree holds differently from the index:
+#| edited or deleted and not staged, or never added.  A staged change leaves
+#| them out, so the gate did not judge them, and a pass must not read as if
+#| it had.  The paths are as given, relative to the IZ4's directory.
+sub unstaged-of(IO::Path $root, @paths --> List) is export {
+    my @want = @paths.grep(*.defined).unique;
+    return () unless @want;
+    my ($rc, $out, $) = g($root, 'diff', '--name-only', '--relative', '--', |@want);
+    my @found = $rc == 0 ?? $out.lines !! ();
+    ($rc, $out, $) = g($root, 'ls-files', '--others', '--exclude-standard', '--', |@want);
+    @found.append: $out.lines if $rc == 0;
+    my %found = @found.map({ $_ => True });
+    @want.grep({ %found{$_} }).List;
+}
+
+#| The unstaged paths, as a person reads them.
+sub unstaged-words(@paths --> Str) is export {
+    my @p = @paths.head(3);
+    my $more = @paths - @p;
+    my $names = $more ?? @p.join(', ') ~ " and $more more" !! @p == 1 ?? @p[0] !! @p[0 ..^ *-1].join(', ') ~ " and {@p.tail}";
+    $names ~ (@paths == 1 ?? ' has' !! ' have') ~ ' changes that are not staged';
+}
+
 #| A candidate may be a bare tree (a driver's worktree id), which has no
 #| history of its own: the repository is then HEAD's, as for a staged change.
 sub root-commit(IO::Path $root, Str $rev --> Str) {
@@ -917,7 +940,8 @@ sub run-gate(IO::Path $root, Bool :$staged = False, Str :$base, Str :$candidate,
         %r<outcome>   = 'pass';
         %r<notes>     = ('no IZ4 in either tree: nothing is committed to here',).List;
         %r<exit_code> = 0;
-        %r<next>      = ();
+        %r<unstaged>  = %snap<selection> eq 'staged' ?? unstaged-of($root, (ROOT-NAME,)) !! ();
+        %r<next>      = %r<unstaged> ?? ("git add {%r<unstaged>.join(' ')}",).List !! ();
         return %r;
     }
 
@@ -1096,6 +1120,11 @@ sub run-gate(IO::Path $root, Bool :$staged = False, Str :$base, Str :$candidate,
             @next.push: 'run iz4 gate without --no-checks' unless $checks;
         }
     }
+    # what the staged tree leaves out: an IZ4 or a protecting test that is
+    # edited but not staged was not judged.  Said on a pass, where silence
+    # would read as "nothing changed"; a hold already has its own next step.
+    %r<unstaged> = %snap<selection> eq 'staged' ?? unstaged-of($root, (ROOT-NAME, |@checks.map(*.<file>))) !! ();
+    @next.push: "git add {%r<unstaged>.join(' ')}" if %r<unstaged> && $outcome eq 'pass';
     %r<notes> = @notes.List;
     %r<next>  = @next.List;
     %r;

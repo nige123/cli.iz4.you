@@ -36,6 +36,19 @@ next:  make t/charged-once.t pass
 
 `iz4 gate --staged` shows the whole table whenever you want it.
 
+The gate judges what is staged, since that is what a commit takes. An IZ4
+or a protecting test you have edited and not staged was not judged, and the
+gate says so in place of letting a pass read as "nothing changed":
+
+```
+  ? nothing judged: nothing is staged, and IZ4 has changes that are not staged
+
+next:  git add IZ4   then iz4 gate again
+```
+
+As a commit hook it stays silent about them: committing something else is
+your choice.
+
 ## Approving
 
 ```text
@@ -102,7 +115,10 @@ not run is `unassessed`, never a pass.
 
 `iz4 gate --staged --json` gives the proposal as data: `outcome`,
 `changes`, `protections`, `checks`, `proposal_digest`, and `words`, the
-proposal in plain language for a page to show a person. `--enforce` makes
+proposal in plain language for a page to show a person. `unstaged` lists
+the IZ4 and the protecting tests the working tree holds differently from
+what is staged, which the gate therefore did not judge; it is empty when a
+revision is compared. `--enforce` makes
 the outcome the exit code (0 pass, 2 agreement required, 3 blocked, 4
 unassessed, 1 error). Approvals are `refs/iz4/approvals/<tree>` in Git.
 
