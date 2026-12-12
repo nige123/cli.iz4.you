@@ -494,6 +494,78 @@ multi MAIN('init', Str :$for-what, Str :$for-who, Str :$namespace, Bool :$agent,
 
 # ------------------------------------------------------------ add
 
+#| The promises a source offers: a starter pack by its word, or another IZ4
+#| by its path (the file, or a directory that holds one).  Each is its short
+#| name, its words, and where it came from, as a person would say it.
+sub promises-from(Str $source --> List) {
+    my %packs = saas => (SAAS-ESSENTIALS.list, 'the SaaS Essentials pack'), sovereignty => (HUMAN-SOVEREIGNTY.list, 'the Human Sovereignty pack');
+    with %packs{$source} -> ($cards, $label) {
+        return ($label, $cards.map({
+            %( short => .<title>.lc.subst(/ <-[a..z0..9]>+ /, '-', :g).subst(/ ^ '-' | '-' $ /, '', :g),
+               when => .<when>, always => (.<always>,), protects => (.<protects>,), origin => $label )
+        }).List);
+    }
+    my $p = $source.IO;
+    $p = $p.add(ROOT-NAME) if $p.d;
+    user-error("no IZ4 at $source: give the path to an IZ4, a directory that holds one, or a pack (saas, sovereignty)") unless $p.f;
+    my $doc = IZ4::Document.parse($p.slurp);
+    user-error("$p does not read as an IZ4, so nothing can be taken from it: iz4 check --file=$p says why") unless $doc.ok;
+    my $domain = $doc.domain // '';
+    ("the IZ4 at $p", $doc.invariants.grep({ .id.defined && (.kind // '') eq 'PROMISE' }).map({
+        %( short => ($domain ne '' && .id.ends-with(".$domain") ?? .id.substr(0, * - $domain.chars - 1) !! .id.split('.')[0]).split('.').tail,
+           id => .id, when => .reach // '', always => .always-items.List, protects => .protects-items.List, origin => .id )
+    }).List);
+}
+
+#| A promise taken from elsewhere.  The IZ4 it lands in still stands alone:
+#| the words are copied in under this project's own domain, exploring, and
+#| are the owner's from then on.  Nothing links the two files afterwards.
+#| Alone it lists what the source offers and adds nothing.
+multi MAIN('add', 'from', Str $source, Str $which?, Str :$name, Str :$namespace, Str :$file, Bool :$json = False, Bool :$brief = False) {
+    attempt :intent, {
+        two-machine-forms() if $json && brief-wanted($brief);
+        my ($label, $offered) = promises-from($source);
+        my @offered = $offered.list;
+        without $which {
+            if $json {
+                say json-encode(%( schema => 'iz4-add-from/1', source => $source, adds_nothing => True,
+                                   promises => @offered.map({ %( name => .<short>, when => .<when>, always => .<always>.Array, protects => .<protects>.Array ) }).Array ));
+                return 0;
+            }
+            if brief-wanted($brief) {
+                say (.<short>, .<when>, .<always>.join('; '), .<protects>.join('; ')).join("\t") for @offered;
+                return 0;
+            }
+            my $n = +@offered;
+            my $sc = Screen.new(:command('add from'), :context("{$n} promise{$n == 1 ?? '' !! 's'} in $label"));
+            if @offered {
+                # a name, then its words under it: one chunk each, as a pack is read out
+                $sc.lines("  {.<short>}", |para(.<always>.join('; '))) for @offered;
+                $sc.lines(|para('None is added until you name one. It arrives under your own domain, exploring, and its words are yours to change.'));
+                $sc.lines(next-line("iz4 add from $source {@offered[0]<short>}"));
+            }
+            else { $sc.lines('  It holds no promise of its own.') }
+            print $sc.screen;
+            return 0;
+        }
+        my $path = resolve-target($file);
+        cards-of($path);
+        user-error("that is this IZ4: a promise is taken from another file or a pack") if $source.IO.e && ($source.IO.d ?? $source.IO.add(ROOT-NAME) !! $source.IO).resolve eq $path.resolve;
+        my %take = @offered.first({ $which eq any(.<short>, .<id> // '') })
+            // user-error("$label holds no promise named $which. It holds: {@offered.map(*.<short>).join(', ') || 'none'}");
+        my ($id, $ns) = choose-identity($path, $name // %take<short>, :$namespace);
+        add-invariant($path, %take<always>.join('; '), :name($id), :reach(%take<when>), :always(%take<always>.list), :protects(%take<protects>.list));
+        my $short = $id.split('.')[0];
+        answer('add from', $label,
+            [pretty("  ✓ Added PROMISE $id, exploring."),
+             |para("Its words are those of {%take<origin>}, copied in. From here they are yours: nothing ties this IZ4 to where they came from."),
+             '  Your intention is recorded. A test that names it is what checks it.'],
+            [next-line("iz4 test $short", 'a test that would fail if it stopped being true'),
+             "then:  iz4 establish $short   (when its words are agreed)"]);
+        0;
+    }
+}
+
 multi MAIN('add', Str $kind?, Str $text?, Str :$file, Str :$because, Str :$name, Str :$namespace,
            Str :$where, Str :$when, Str :$protects, Bool :$replace = False, Bool :$force = False, Bool :$established = False) {
     attempt :intent, {
@@ -1506,7 +1578,7 @@ sub read-pack(@pack, Str :$word!, Str :$id!, Str :$name!, Str :$intro!, Str :$cl
     my @chunks = para("$intro None is added for you."),
                  |@pack.map({ ("  {.<title>}", |para("When {.<when>}, {.<always>}."), |para("It protects {.<protects>}."), |para(.<ask>)).List }),
                  para($closing),
-                 ($path.defined ?? next-line('iz4 add', 'say the ones that fit, in your own words')
+                 ($path.defined ?? next-line("iz4 add from $word", 'lists them by name; take the ones that fit')
                                 !! next-line('iz4 init', 'start an IZ4, then add the ones that fit'));
     my $sc = Screen.new(:command("suggest $word"), :context("$name, ideas to think with"));
     for @chunks -> $c { $sc.lines(|($c ~~ Str ?? $c.lines !! $c.list)) }

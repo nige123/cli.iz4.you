@@ -110,7 +110,10 @@ FOUNDATION humans-first.iz4.you
   looking upward from where you are, and that file is the whole answer: it
   is never combined with another, nothing is inherited from a directory
   above, and no promise overrides another. To know what holds, read one
-  file.
+  file. A file can be added to: `iz4 add from SOURCE NAME` copies a promise
+  in from another IZ4 or a starter pack, under your own domain and
+  exploring. From then on its words are yours, and nothing links the two
+  files.
 
 ## Names
 

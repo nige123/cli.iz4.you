@@ -1,6 +1,7 @@
 use lib $?FILE.IO.parent.add('lib').Str;
 use Test;
 use IZ4Test;
+use IZ4::Document;
 
 # The three levels of one CLI: a slip is answered with what was not
 # understood; a script gets the pipeline form and JSON on failure; a shell
@@ -175,6 +176,73 @@ else { skip 'no Rakudo here', 1 }
     ok %j<suggestions>.map({ so .<test> && so .<ask> }).all.so, 'each with a question and a test idea';
     is +iz4($d, 'suggest', 'sovereignty', '--brief')[1].lines, 4, 'and one record each under --brief';
     nok $out.contains('FOUNDATION'), 'a pack is advice and never passes for the foundation';
+}
+
+# a promise taken from elsewhere: a pack or another IZ4.  It is copied in under
+# this project's own domain, exploring, and the file still stands alone.
+{
+    my %env = IZ4_INTERACTIVE => '0', IZ4_NO_321 => '1';
+    my $d = temp-dir;
+    minimal-iz4(:dir($d), :domain('shop.example.com'));
+    my $before = $d.add('IZ4').slurp;
+
+    my ($rc, $out, $err) = iz4($d, 'add', 'from', 'sovereignty', :%env);
+    is $rc, 0, 'add from, with a pack and no name, lists what the pack holds';
+    like $out, / 'human-in-control' .* 'agents-portable' .* 'intelligence-replaceable' .* 'knowledge-compounds' /, 'each by a name that can be typed';
+    ok $out.subst(/\s+/, ' ', :g).contains('None is added until you name one'), 'and says that none is added';
+    like $out, / 'next:  iz4 add from sovereignty human-in-control' /, 'with the exact next command';
+    is $d.add('IZ4').slurp, $before, 'the IZ4 is untouched by a listing';
+    is +iz4($d, 'add', 'from', 'saas', '--brief', :%env)[1].lines, 7, 'the other pack lists its seven, one record each under --brief';
+    my %j = from-json(iz4($d, 'add', 'from', 'sovereignty', '--json', :%env)[1]);
+    is %j<schema>, 'iz4-add-from/1', 'and as JSON under its own schema';
+    ok %j<adds_nothing>, 'which says it adds nothing';
+    is %j<promises>.map(*.<name>).join(' '), 'human-in-control agents-portable intelligence-replaceable knowledge-compounds', 'with the same names';
+
+    ($rc, $out, $err) = iz4($d, 'add', 'from', 'sovereignty', 'human-in-control', :%env);
+    is $rc, 0, 'naming one adds it';
+    like $out, / 'Added PROMISE human-in-control.shop.example.com, exploring' /, 'under this project\'s own domain, exploring';
+    like $out, / 'next:  iz4 test human-in-control' /, 'and the next step is a test for it';
+    my $doc = IZ4::Document.parse($d.add('IZ4').slurp);
+    ok $doc.ok, 'the file still reads as an IZ4';
+    my $inv = $doc.invariant('human-in-control.shop.example.com');
+    is $inv.text, 'the human remains in control', 'its ALWAYS is the pack\'s, word for word';
+    is $inv.reach, 'an agent acts, or is about to act, on a person\'s behalf', 'and its WHEN';
+    is $inv.because, 'a person\'s say over what is done in their name', 'and its PROTECTS';
+    is $inv.protection, 'vibe', 'it arrives exploring: the owner establishes it, never the tool';
+    is +$doc.invariants.grep({ (.kind // '') eq 'PROMISE' }), 1, 'one promise was added, not the pack';
+
+    ($rc, $out, $err) = iz4($d, 'add', 'from', 'sovereignty', 'human-in-control', :%env);
+    isnt $rc, 0, 'taking it twice is refused';
+    like $out ~ $err, / 'a name belongs to one promise' /, 'because a name belongs to one promise';
+    ($rc, $out, $err) = iz4($d, 'add', 'from', 'sovereignty', 'nope', :%env);
+    isnt $rc, 0, 'a name the source does not hold is refused';
+    like $out ~ $err, / 'holds no promise named nope' .* 'agents-portable' /, 'and the names it does hold are listed';
+
+    # another IZ4 as the source, with an ALWAYS written as a list
+    my $o = temp-dir;
+    my $src = minimal-iz4(:dir($o), :domain('agents.example.org'));
+    iz4($o, 'add', 'promise', 'first thing holds', '--when=an agent runs', '--protects=a person\'s say', '--name=two-things', '--force', :%env);
+    $src.spurt($src.slurp.subst("  ALWAYS    first thing holds\n", "  ALWAYS\n    - first thing holds\n    - second thing holds\n"));
+    is iz4($o, 'check', :%env)[0], 0, 'a source whose ALWAYS is a list is a valid IZ4';
+    ($rc, $out, $err) = iz4($d, 'add', 'from', $o.Str, :%env);
+    like $out, / 'two-things' /, 'a directory that holds an IZ4 lists its promises';
+    unlike $out, / 'humans-first' | 'do-no-harm' /, 'and never the foundation, which every IZ4 has already';
+    ($rc, $out, $err) = iz4($d, 'add', 'from', $src.Str, 'two-things', '--name=both-things', :%env);
+    is $rc, 0, 'a promise is taken from another IZ4 by its path';
+    like $out.subst(/\s+/, ' ', :g), / 'Added PROMISE both-things.shop.example.com' .* 'those of two-things.agents.example.org, copied in' /, 'named anew here, and it says whose words they were';
+    $doc = IZ4::Document.parse($d.add('IZ4').slurp);
+    ok $doc.ok, 'the file still reads as an IZ4';
+    is $doc.invariant('both-things.shop.example.com').always-items.join('|'), 'first thing holds|second thing holds', 'a list arrives as a list, item for item';
+    nok $d.add('IZ4').slurp.contains('agents.example.org'), 'nothing in the file points back at the source: it stands alone';
+    is $src.slurp.contains('both-things'), False, 'and the source is not written to';
+
+    ($rc, $out, $err) = iz4($d, 'add', 'from', $d.add('IZ4').Str, 'both-things', :%env);
+    isnt $rc, 0, 'an IZ4 is not a source for itself';
+    ($rc, $out, $err) = iz4($d, 'add', 'from', $d.add('nowhere').Str, :%env);
+    isnt $rc, 0, 'a path with no IZ4 is refused';
+    like $out ~ $err, / 'no IZ4 at' .* 'saas, sovereignty' /, 'and the refusal says what a source can be';
+    ($rc, $out, $err) = iz4($d, 'suggest', 'sovereignty', :%env);
+    like $out, / 'next:  iz4 add from sovereignty' /, 'where there is an IZ4, a pack ends on the step that lists it by name';
 }
 
 # an exploring change needs no approval, and waits to be seen: a notice, never a hold

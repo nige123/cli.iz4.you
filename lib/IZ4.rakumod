@@ -636,17 +636,21 @@ sub check-new-name(IO::Path $path, IZ4::Document $doc, Str $id) is export {
 #| foundation's names, names in use and names the file has ever used are
 #| refused.  Returns the name written.  Existing text is never touched:
 #| the new card goes before the foundation, which is read last.
-sub add-invariant(IO::Path $path, Str $text, Str :$name!, Str :$because, Str :$reach, Bool :$established = False --> Str) is export {
-    my $value = $text.trim;
+sub add-invariant(IO::Path $path, Str $text, Str :$name!, Str :$because, Str :$reach, Bool :$established = False,
+                  :@always, :@protects --> Str) is export {
+    # a promise taken from another IZ4 may say ALWAYS or PROTECTS as a list: its items arrive as they were
+    my @a = @always.map(*.trim).grep(* ne '');
+    my @p = @protects.map(*.trim).grep(* ne '');
+    my $value = @a ?? @a.join('; ') !! $text.trim;
     user-error("nothing to add: the invariant is empty") if $value eq '';
     my $doc = cards-of($path);
     check-new-name($path, $doc, $name);
-    my $reason = ($because // '').trim;
+    my $reason = @p ?? @p.join('; ') !! ($because // '').trim;
     my $r = ($reach // '').trim;
     user-error("a promise needs a WHEN: the situation it applies in (--when=\"a private profile can be seen by anyone but its owner\")") if $r eq '';
     user-error("a promise needs a PROTECTS: whose what would be lost if it stopped holding (--protects=\"a job seeker's current job\"). If nothing a person would lose comes to mind, this is probably a constraint for the README, not a promise") if $reason eq '';
     my @lines = $doc.lines;
-    my @block = card-lines('PROMISE', $name, $r, ($value,), ($reason,), ($established ?? CHANGE-SIGNED !! CHANGE-FREE));
+    my @block = card-lines('PROMISE', $name, $r, (@a || ($value,)), (@p || ($reason,)), ($established ?? CHANGE-SIGNED !! CHANGE-FREE));
     # the project's own come before the foundation, which is read last
     my $at = @lines.first({ $_ eq FOUNDATION-RULE-OFF }, :k);
     $at //= do if $doc.foundation-spans {

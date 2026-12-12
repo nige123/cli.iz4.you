@@ -85,6 +85,8 @@ screen. `iz4 upgrade` brings iz4 to the latest version.
 Short of ideas? A [starter pack](https://iz4.you/packs) reads out promises
 worth considering and adds none: `iz4 suggest saas` for software people pay
 for, `iz4 suggest sovereignty` for software that puts agents to work.
+`iz4 add from sovereignty human-in-control` copies one in as your own, and
+`iz4 add from PATH NAME` does the same from another IZ4.
 
 ## What it does not claim
 
