@@ -1487,29 +1487,43 @@ multi MAIN('suggest', Str :$file) {
 
 #| A starter pack, read aloud: ideas to think with.  It only suggests, so it
 #| writes nothing, and it needs no IZ4 and no agent.
+sub read-pack(@pack, Str :$word!, Str :$id!, Str :$name!, Str :$intro!, Str :$closing!,
+              Bool :$json, Bool :$brief, Str :$file --> Int) {
+    two-machine-forms() if $json && brief-wanted($brief);
+    if $json {
+        say json-encode(%( schema => 'iz4-pack/1', pack => $id, adds_nothing => True,
+                           suggestions => @pack.map({ %$_ }).Array ));
+        return 0;
+    }
+    if brief-wanted($brief) {
+        say (.<title>, .<when>, .<always>, .<protects>).join("\t") for @pack;
+        return 0;
+    }
+    my $path = try resolve-target($file);
+    my @chunks = para("$intro None is added for you."),
+                 |@pack.map({ ("  {.<title>}", |para("When {.<when>}, {.<always>}."), |para("It protects {.<protects>}."), |para(.<ask>)).List }),
+                 para($closing),
+                 ($path.defined ?? next-line('iz4 add', 'say the ones that fit, in your own words')
+                                !! next-line('iz4 init', 'start an IZ4, then add the ones that fit'));
+    my $sc = Screen.new(:command("suggest $word"), :context("$name, ideas to think with"));
+    for @chunks -> $c { $sc.lines(|($c ~~ Str ?? $c.lines !! $c.list)) }
+    print $sc.screen;
+    0;
+}
+
 multi MAIN('suggest', 'saas', Bool :$json = False, Bool :$brief = False, Str :$file) {
     attempt {
-        two-machine-forms() if $json && brief-wanted($brief);
-        my @pack = SAAS-ESSENTIALS.list;
-        if $json {
-            say json-encode(%( schema => 'iz4-pack/1', pack => 'saas-essentials', adds_nothing => True,
-                               suggestions => @pack.map({ %$_ }).Array ));
-            return 0;
-        }
-        if brief-wanted($brief) {
-            say (.<title>, .<when>, .<always>, .<protects>).join("\t") for @pack;
-            return 0;
-        }
-        my $path = try resolve-target($file);
-        my @chunks = para('Seven promises most software people pay for should keep. None is added for you.'),
-                     |@pack.map({ ("  {.<title>}", |para("When {.<when>}, {.<always>}."), |para("It protects {.<protects>}."), |para(.<ask>)).List }),
-                     para('A promise you keep is worth more than seven you copied.'),
-                     ($path.defined ?? next-line('iz4 add', 'say the ones that fit, in your own words')
-                                    !! next-line('iz4 init', 'start an IZ4, then add the ones that fit'));
-        my $sc = Screen.new(:command('suggest saas'), :context('SaaS Essentials, ideas to think with'));
-        for @chunks -> $c { $sc.lines(|($c ~~ Str ?? $c.lines !! $c.list)) }
-        print $sc.screen;
-        0;
+        read-pack(SAAS-ESSENTIALS.list, :word<saas>, :id<saas-essentials>, :name('SaaS Essentials'),
+                  :intro('Seven promises most software people pay for should keep.'),
+                  :closing('A promise you keep is worth more than seven you copied.'), :$json, :$brief, :$file);
+    }
+}
+
+multi MAIN('suggest', 'sovereignty', Bool :$json = False, Bool :$brief = False, Str :$file) {
+    attempt {
+        read-pack(HUMAN-SOVEREIGNTY.list, :word<sovereignty>, :id<human-sovereignty>, :name('Human Sovereignty'),
+                  :intro('Four promises for software that puts agents to work for people.'),
+                  :closing('A promise you keep is worth more than four you copied.'), :$json, :$brief, :$file);
     }
 }
 

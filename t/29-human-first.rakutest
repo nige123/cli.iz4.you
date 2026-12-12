@@ -156,6 +156,27 @@ else { skip 'no Rakudo here', 1 }
     is +iz4($d, 'suggest', 'saas', '--brief')[1].lines, 7, 'and one record each under --brief';
 }
 
+# a second pack, for software that puts agents to work: the same shape, and it adds nothing either
+{
+    my $d = temp-dir;
+    my ($rc, $out, $) = iz4($d, 'suggest', 'sovereignty');
+    is $rc, 0, 'suggest sovereignty needs no IZ4 and no agent';
+    like $out, / 'Human Sovereignty' .* 'Human in control' .* 'Agents portable' .* 'Intelligence replaceable' .* 'Knowledge compounds' /, 'it reads out all four';
+    my $flat = $out.subst(/\s+/, ' ', :g);   # the screen wraps its lines
+    like $flat, / 'the human remains in control' .* 'agents remain portable' .* 'intelligence remains replaceable' .* 'knowledge compounds for the benefit of the human' /, 'in the words the pack was given';
+    ok $flat.contains('None is added'), 'and says that none is added';
+    like $out, / 'next:  iz4 init' /, 'and ends on the next step';
+    nok $d.add('IZ4').e, 'it writes nothing';
+    my %j = Rakudo::Internals::JSON.from-json(iz4($d, 'suggest', 'sovereignty', '--json')[1]);
+    is %j<schema>, 'iz4-pack/1', 'in JSON too';
+    is %j<pack>, 'human-sovereignty', 'under its own name';
+    ok %j<adds_nothing>, 'saying it adds nothing';
+    is +%j<suggestions>, 4, 'with all four';
+    ok %j<suggestions>.map({ so .<test> && so .<ask> }).all.so, 'each with a question and a test idea';
+    is +iz4($d, 'suggest', 'sovereignty', '--brief')[1].lines, 4, 'and one record each under --brief';
+    nok $out.contains('FOUNDATION'), 'a pack is advice and never passes for the foundation';
+}
+
 # an exploring change needs no approval, and waits to be seen: a notice, never a hold
 {
     my %env = GIT_CONFIG_GLOBAL => temp-dir.add('gc').Str, GIT_CONFIG_NOSYSTEM => '1', IZ4_INTERACTIVE => '0', IZ4_NO_321 => '1';
