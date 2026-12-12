@@ -132,7 +132,7 @@ In this repository, for the detail of the tool:
 
 ## Licence
 
-Code: Apache-2.0. IZ4 (tm), its name, logo and badge are trademarks of
-[Nige Ltd](https://nigelhamilton.com/#iz4), protected so that "IZ4" keeps
-meaning the foundation is intact. See [TRADEMARKS.md](https://github.com/nige123/cli.iz4.you/blob/main/TRADEMARKS.md) and
+Code: Apache-2.0. IZ4 is a registered trademark of
+[Nige Ltd](https://nigelhamilton.com/#iz4). The name, logo and badge are
+protected so that "IZ4" keeps meaning the foundation is intact. See [TRADEMARKS.md](https://github.com/nige123/cli.iz4.you/blob/main/TRADEMARKS.md) and
 [IZ4-CONFORMANCE.md](https://github.com/nige123/cli.iz4.you/blob/main/IZ4-CONFORMANCE.md).
