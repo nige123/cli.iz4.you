@@ -106,6 +106,11 @@ FOUNDATION humans-first.iz4.you
 - **Comments** start with `#` and may sit anywhere. A blank line ends a
   field. Indentation and alignment are for the eye: a file with every line
   at column 0 reads the same.
+- **One file, whole.** An IZ4 stands alone. iz4 reads the nearest `IZ4`,
+  looking upward from where you are, and that file is the whole answer: it
+  is never combined with another, nothing is inherited from a directory
+  above, and no promise overrides another. To know what holds, read one
+  file.
 
 ## Names
 
