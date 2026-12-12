@@ -82,6 +82,10 @@ Then, in your project:
 `iz4 status` says where things stand at any time. `iz4 help` is one short
 screen. `iz4 upgrade` brings iz4 to the latest version.
 
+Short of ideas? A [starter pack](https://iz4.you/packs) reads out promises
+worth considering and adds none: `iz4 suggest saas` for software people pay
+for, `iz4 suggest sovereignty` for software that puts agents to work.
+
 ## What it does not claim
 
 iz4 reports file facts and test results. It never says your software is
