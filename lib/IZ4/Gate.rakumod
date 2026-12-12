@@ -1129,6 +1129,44 @@ sub gate-hook-text(Bool :$enforce = False --> Str) is export {
     END
 }
 
+#| The pre-commit hook Git runs here when it is a shared one (core.hooksPath)
+#| that runs the enforcing gate only where a repository has opted in
+#| ('git config iz4.gate enforce'); the type object when there is none.
+sub shared-gate-hook(IO::Path $iz4 --> IO::Path) is export {
+    my ($hrc, $hpath, $) = git($iz4, 'config', '--get', 'core.hooksPath');
+    return IO::Path unless $hrc == 0 && $hpath.trim ne '';
+    my ($rc, $out, $) = git($iz4, 'rev-parse', '--git-path', 'hooks/pre-commit');
+    return IO::Path if $rc != 0;
+    my $file = $out.trim.IO;
+    $file = $iz4.parent.add($file) unless $file.is-absolute;
+    return IO::Path unless $file.f && $file.x;
+    my $text = (try $file.slurp) // '';
+    return IO::Path unless $text.contains('--get iz4.gate');
+    my @holds = $text.lines.grep({ !.trim.starts-with('#') && .contains('iz4 gate') && .contains('--enforce') });
+    @holds ?? $file !! IO::Path;
+}
+
+#| Puts the gate on commits here, and says what it did.  Where the machine
+#| keeps a shared hook that waits for a repository to opt in, opting in is
+#| the whole of it: iz4 writes nothing into a shared hooks directory, and
+#| the setting lives in this repository's own .git/config.  That hook only
+#| holds, so an advisory install has nothing to install there, and says so.
+#| Anywhere else it writes .git/hooks/pre-commit.
+sub install-gate-hook(IO::Path $iz4, Bool :$enforce = False, Bool :$force = False --> Str) is export {
+    my $shared = shared-gate-hook($iz4);
+    if $shared.defined {
+        X::IZ4.new(message => "the shared hook at {$shared} holds a commit wherever a repository has opted in; it has no advisory form.\n"
+            ~ "next: iz4 gate install --enforce").throw unless $enforce;
+        my ($rc, $out, $) = git($iz4, 'config', '--local', '--get', 'iz4.gate');
+        return 'unchanged' if $rc == 0 && $out.trim eq 'enforce';
+        my ($src, $, $serr) = git($iz4, 'config', '--local', 'iz4.gate', 'enforce');
+        X::IZ4.new(message => "could not opt this repository in to the shared hook at {$shared}: {$serr.trim}").throw if $src != 0;
+        return "on, through the shared hook at {$shared} (git config iz4.gate enforce)";
+    }
+    install-hook($iz4, :$force, :hook<pre-commit>, :text(gate-hook-text(:$enforce)),
+                 :mark(GATE-HOOK-MARK), :manual('iz4 gate --staged'));
+}
+
 #| What checks a commit here, read from the hook Git would run (it follows
 #| core.hooksPath): 'enforce' when it runs the enforcing gate, 'advisory'
 #| when it runs the gate and holds nothing, 'none' when no hook runs the

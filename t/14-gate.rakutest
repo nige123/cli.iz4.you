@@ -422,6 +422,46 @@ is $rc, 1, 'a hook that is not ours is never overwritten';
 like $err, /'--force'/, 'without --force';
 is $hook.slurp, "#!/bin/sh\necho mine\n", 'and is left alone';
 
+# ---- a shared hook that waits for a repository to opt in --------------------
+# A machine may keep one pre-commit hook for every repository (core.hooksPath)
+# that runs the enforcing gate only where 'git config iz4.gate enforce' is set.
+# There, putting the gate on is opting in: nothing is written to the shared
+# directory, and a new repository is not left without a gate.
+{
+    my $s = repo;
+    my $shared = temp-dir;
+    my $shook = $shared.add('pre-commit');
+    my $text = "#!/bin/sh\n# iz4 gate hook (global)\n[ \"\$(git config --local --get iz4.gate 2>/dev/null)\" = enforce ] || exit 0\nexec iz4 gate --staged --enforce\n";
+    $shook.spurt($text);
+    $shook.chmod(0o755);
+    g($s, 'config', 'core.hooksPath', $shared.Str);
+    my ($rc, $out, $err) = iz4($s, 'init', '--namespace=shop.example.com', '--for-what=Taking orders.', '--for-who=People buying things.', '--/agents', :env(IZ4_ENFORCE => '1'));
+    like $out, / 'Commit hook: on, through the shared hook at ' /, 'init opts a new repository in, so it is not left without a gate' or diag $out ~ $err;
+    is g($s, 'config', '--local', '--get', 'iz4.gate'), 'enforce', 'and the opt-in is set';
+    g($s, 'config', '--local', '--unset', 'iz4.gate');
+    like iz4($s, 'status')[1], / 'commits' \h+ 'not checked' /, 'a shared hook does nothing for a repository that has not opted in, and status says so';
+    ($rc, $out, $err) = gate($s, '--install-hook');
+    is $rc, 1, 'the shared hook has no advisory form';
+    like $err, / 'no advisory form' .* 'next: iz4 gate install --enforce' /, 'and iz4 says so, with the step that works';
+    is g($s, 'config', '--local', '--get', 'iz4.gate'), '', 'nothing was opted in by asking for advice';
+    ($rc, $out, $err) = gate($s, '--install-hook', '--enforce');
+    is $rc, 0, 'the enforcing install succeeds there' or diag $err;
+    like $out, / 'pre-commit hook: on, through the shared hook at ' .* '(git config iz4.gate enforce)' /, 'and says the repository opted in';
+    is g($s, 'config', '--local', '--get', 'iz4.gate'), 'enforce', 'the opt-in is in the repository\'s own config';
+    is $shook.slurp, $text, 'the shared hook is not written to';
+    nok $s.add('.git/hooks/pre-commit').e, 'and no hook is written where Git would not run it';
+    like iz4($s, 'status')[1], / 'commits' \h+ 'checked' \h+ 'the commit hook asks you before a promise changes' /, 'status then says commits are checked';
+    like gate($s, '--install-hook', '--enforce')[1], /'pre-commit hook: unchanged'/, 'asking again changes nothing';
+
+    # a shared hooks directory that is not this hook is still left alone
+    $shook.spurt("#!/bin/sh\necho theirs\n");
+    g($s, 'config', '--local', '--unset', 'iz4.gate');
+    ($rc, $out, $err) = gate($s, '--install-hook', '--enforce');
+    is $rc, 1, 'any other shared hook is never written to';
+    like $err, / 'core.hooksPath' .* 'next: add this line' /, 'and iz4 says what to add by hand';
+    is g($s, 'config', '--local', '--get', 'iz4.gate'), '', 'and opts nothing in';
+}
+
 # ---- an invariant is compared by its name and nothing else -----------------
 # The comparisons themselves, document against document; the same through
 # the command follows.

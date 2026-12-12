@@ -468,8 +468,7 @@ multi MAIN('init', Str :$for-what, Str :$for-who, Str :$namespace, Bool :$agent,
         # it is what notices a change to what the software promises and asks
         # the person about it there and then.  IZ4_ENFORCE=0 leaves it out.
         if (%*ENV<IZ4_ENFORCE> // '') ne '0' && git($path, 'rev-parse', '--git-dir')[0] == 0 {
-            my $state = try install-hook($path, :hook<pre-commit>, :text(gate-hook-text(:enforce)),
-                                         :mark(GATE-HOOK-MARK), :manual('iz4 gate --staged'));
+            my $state = try install-gate-hook($path, :enforce);
             say $state.defined
                 ?? pretty("  ✓ Commit hook: $state. When a commit changes what this software promises, it asks you about it there and then.")
                 !! "  · Commit hook left alone: {$!.message.lines.head}";
@@ -2403,8 +2402,7 @@ sub record-last(IO::Path $root, %v) {
 multi MAIN('gate', Bool :$install-hook!, Bool :$enforce = False, Bool :$force = False, Str :$file) {
     attempt {
         my $path = resolve-target($file);
-        my $state = install-hook($path, :$force, :hook<pre-commit>, :text(gate-hook-text(:$enforce)),
-                                 :mark(GATE-HOOK-MARK), :manual('iz4 gate --staged'));
+        my $state = install-gate-hook($path, :$enforce, :$force);
         say "pre-commit hook: $state (" ~ ($enforce
             ?? 'it asks you at the terminal when a commit changes what the software promises, and holds a commit made by a script or an agent until you have answered'
             !! 'advisory: it tells you what a commit changes and never holds one; --enforce makes it wait for your answer') ~ ')';
