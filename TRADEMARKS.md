@@ -7,6 +7,8 @@ License 2.0. You can use, study, change and fork them without asking. The
 IZ4 name and badge belong to Nige Ltd, and they are protected for one
 reason: so that "IZ4" keeps meaning something.
 
+IZ4® is a UK registered trademark of Nige Ltd.
+
 **If it carries the IZ4 name, the Foundation remains.**
 
 ## You may, without asking
