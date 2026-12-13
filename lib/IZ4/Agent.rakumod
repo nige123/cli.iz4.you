@@ -43,7 +43,10 @@ constant AGENT-PROTOCOL is export = q:to/END/;
         the history.  Never weaken an invariant, remove a check or redefine
         success to make an implementation acceptable.  'iz4 gate' shows
         what a change commits to; agreement to it is a person's act at
-        'iz4 approve', never yours to supply or assume.
+        'iz4 approve', never yours to supply or assume.  Before you ask
+        for it, tell them what changed and why: the promise or the test,
+        and the lines before and after.  Never hand over the command
+        alone: a yes nobody read protects nothing.
     5.  Keep the IZ4 small.  Do not add requirements, behaviours, plans,
         tasks, acceptance criteria or implementation detail to it.  An
         observed behaviour, a passing test or a repeated pattern is not
