@@ -62,7 +62,7 @@ like $out, / 'At a terminal, they run:   iz4 approve' /, 'and names the one comm
 # three things change in a first IZ4, and they are asked about one at a time
 ($rc, $out, $err) = iz4-talk($r, "y\nn\n", 'approve', :env(%known));
 is $rc, 2, 'a no to any one of them agrees to nothing';
-like $out, / '1 of 3' .* 'Is that right? [y/n]' .* '2 of 3' /, 'each change is its own small question';
+like $out, / '1 of 3' .* 'Is that right? [y yes / n no / s show the change]' .* '2 of 3' /, 'each change is its own small question';
 unlike $out, / '3 of 3' /, 'and nothing more is asked after a no';
 like $out, / 'nothing is agreed and nothing was recorded' /, 'said plainly';
 is g($r, 'for-each-ref', 'refs/iz4/approvals/'), '', 'and no approval exists';
@@ -90,7 +90,7 @@ g($r, 'commit', '-qm', 'two');
 change($r);
 ($rc, $out, $err) = iz4-talk($r, "\na\nn\n", 'approve', :env(%known));
 is $rc, 0, 'an empty answer is asked again, not taken as revise';
-like $out, / 'Type y if that is what you mean, n if it is not.' /, 'with the choices spelled out';
+like $out, / 'Type y if that is what you mean, n if it is not, s to see the whole change.' /, 'with the choices spelled out';
 g($r, 'commit', '-qm', 'three');
 
 # ---- no key the gate knows: said once, remembered ---------------------------
@@ -209,6 +209,49 @@ unlike gate-hook-text(), / 'approve' /, 'an advisory hook asks nothing';
     g($r, 'stash', '-q'); g($r, 'rebase', '-q', 'main'); g($r, 'stash', 'pop', '-q'); g($r, 'add', '-A');
     ($rc, $out, $) = iz4-talk($r, "n\n", 'approve', :env(%known));
     nok $out.contains('Rebase first'), 'and not once the change is up to date';
+}
+
+# ---- a person is shown the change they are asked about ----------------------
+# One test that protects three promises changes by one line.  That is one
+# question, with the line that changed under it, and 's' shows the whole
+# change: three identical questions with nothing to read teach a person to
+# say yes without looking.
+subtest 'a changed test is one question, shown with what changed in it', {
+    my $t = temp-dir;
+    g($t, 'init', '-q'); g($t, 'config', 'user.email', 't@test'); g($t, 'config', 'user.name', 'Test');
+    my $sp = minimal-iz4(:dir($t), :domain('shop.example.com'));
+    my @ids = <first second third>.map({ $_ ~ '-kept.shop.example.com' });
+    add-invariant($sp, "The {$_} thing is kept.", :name($_ ~ '-kept.shop.example.com'), :reach('it applies'), :established, :because('A buyer\'s order.')) for <first second third>;
+    $t.add('tests').mkdir;
+    $t.add('layout.txt').spurt("layout: mind\nlayout: terrain\n");
+    my $head = "#!/bin/sh\n" ~ @ids.map({ "# INVARIANT $_\n" }).join;
+    $t.add('tests/all.sh').spurt($head ~ "grep -q 'layout: mind' layout.txt\n");
+    g($t, 'add', '-A'); g($t, 'commit', '-qm', 'init');
+    $t.add('tests/all.sh').spurt($head ~ "grep -q 'layout: terrain' layout.txt\n");
+    g($t, 'add', '-A');
+
+    my ($rc, $out, $err) = iz4($t, 'approve', :env(%known));
+    is $rc, 2, 'with no person at a terminal nothing is recorded';
+    like $out, / 'Protection of 3 promises: ' /, 'the listing names the three promises once';
+    like $out, / "- grep -q 'layout: mind' layout.txt" .* "+ grep -q 'layout: terrain' layout.txt" /, 'and carries the line that changed, for whoever relays it';
+
+    ($rc, $out, $err) = iz4-talk($t, "s\ny\n", 'approve', :env(%known));
+    is $rc, 0, 'one yes agrees to it' or diag "$out\n$err";
+    unlike $out, / '1 of ' /, 'it is one question, not one for each promise the test names';
+    like $out, / 'Protection of 3 promises: ' .* "first-kept.shop.example.com" .* "second-kept.shop.example.com" .* "third-kept.shop.example.com" /, 'which names all three';
+    like $out, / 'What changed in tests/all.sh:' \s+ "- grep -q 'layout: mind' layout.txt" \s+ "+ grep -q 'layout: terrain' layout.txt" /, 'and shows the line that changed before it asks';
+    like $out, / '[y yes / n no / s show the change]' /, 'the answers are said in words';
+    like $out, / '@@' .* "-grep -q 'layout: mind' layout.txt" /, 's shows the whole change as Git has it';
+    is +$out.comb('[y yes / n no / s show the change]'), 2, 'and then the same question is asked again, once';
+    like $out, / 'Your yes is recorded' /, 'the yes is recorded after it';
+    is +g($t, 'for-each-ref', 'refs/iz4/approvals/').lines, 1, 'as one approval';
+
+    # many changed lines are cut short, and the person is told how to see the rest
+    g($t, 'commit', '-qm', 'agreed', '--no-verify');
+    $t.add('tests/all.sh').spurt($head ~ (1..12).map({ "grep -q 'layout: terrain' layout.txt # $_\n" }).join);
+    g($t, 'add', '-A');
+    ($rc, $out, $err) = iz4($t, 'approve', :env(%known));
+    like $out, / '... and ' \d+ ' more changed line' 's'? '; s shows them all' /, 'a long change is cut short, with the way to see all of it';
 }
 
 done-testing;

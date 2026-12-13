@@ -125,7 +125,7 @@ my %sh = IZ4_CHECK_CMD => 'sh {file}';
     like $out, / 't/charged-once.t checks the old words. Take it out' /, 'its old test is asked about, once';
     like $r.add('IZ4').slurp, / "PROMISE $ID" .* 'An order is charged once per delivery.' .* 'It costs trust.' /, 'the name and the reason are kept';
     nok $r.add('t/charged-once.t').e, 'and the test of the old words is gone';
-    like $out, / "$ID revised" .* 'Is that right? [y/n]' /, 'the change is then put to the person like any other';
+    like $out, / "$ID revised" .* 'Is that right? [y yes / n no / s show the change]' /, 'the change is then put to the person like any other';
     like $out, / 'Your yes is recorded' /, 'and their yes is recorded';
     ($rc, $out, $err) = iz4($r, 'gate', '--staged', :env(%sh), '--json');
     like $out, / '"outcome":"pass"' /, 'after which the gate passes';
@@ -146,7 +146,7 @@ my %sh = IZ4_CHECK_CMD => 'sh {file}';
     is $rc, 0, 'withdrawing ends in an agreement' or diag "$out\n$err";
     like $out, / "$ID is withdrawn; its name is retired" /, 'said plainly';
     unlike $r.add('IZ4').slurp, / ^^ "PROMISE $ID" /, 'the invariant is out of the file';
-    like $out, / "$ID removed" .* 'Is that right? [y/n]' /, 'and its going is agreed to like any other change';
+    like $out, / "$ID removed" .* 'Is that right? [y yes / n no / s show the change]' /, 'and its going is agreed to like any other change';
 }
 {
     my $r = shop;

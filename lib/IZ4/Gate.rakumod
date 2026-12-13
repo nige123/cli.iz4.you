@@ -139,6 +139,30 @@ sub unstaged-of(IO::Path $root, @paths --> List) is export {
     @want.grep({ %found{$_} }).List;
 }
 
+#| The tree to compare from: the base, or the empty tree when there is none.
+sub from-tree(IO::Path $root, Str $base --> Str) {
+    return $base if $base.defined && $base ne 'none' && $base ne '';
+    my ($rc, $out, $) = g($root, 'hash-object', '-t', 'tree', '/dev/null');
+    $out.trim;
+}
+
+#| What changed in one file between two trees, as the removed and added
+#| lines alone ('- old', '+ new'), in the order they come.  It is what a
+#| person is shown before they are asked about the change.  Empty when the
+#| file reads the same in both or cannot be compared.
+sub changed-lines(IO::Path $root, Str $base, Str $candidate, Str $file --> List) is export {
+    my ($rc, $out, $) = g($root, 'diff', '--no-color', '--no-ext-diff', '-U0', from-tree($root, $base), $candidate, '--', $file);
+    return () if $rc != 0;
+    $out.lines.grep({ $_ ~~ /^ <[+-]> / && $_ !~~ /^ [ '+++' | '---' ] / })
+        .map({ .substr(0, 1) ~ ' ' ~ .substr(1).trim }).grep({ .chars > 2 }).List;
+}
+
+#| The whole change to these files between two trees, as Git shows it.
+sub whole-change(IO::Path $root, Str $base, Str $candidate, @files --> Str) is export {
+    my ($rc, $out, $) = g($root, 'diff', '--no-color', '--no-ext-diff', '-U3', from-tree($root, $base), $candidate, '--', |@files);
+    $rc == 0 ?? $out !! '';
+}
+
 #| The unstaged paths, as a person reads them.
 sub unstaged-words(@paths --> Str) is export {
     my @p = @paths.head(3);

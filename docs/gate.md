@@ -56,13 +56,29 @@ $ git commit -m "..."
 PROMISE charged-once.orders.honeywillow.com added: A customer is charged once for an order.
   WHEN every order
   PROTECTS a customer's money
-Is that right? [y/n]
+Is that right? [y yes / n no / s show the change]
 ```
 
-`iz4 approve` walks each change, one at a time. `y` agrees, `a` agrees to the
-rest, `n` stops. It finds your key, signs the approval for that exact tree,
-and offers to push it. An approval covers only what was shown: a changed
-file is a new proposal. It is a person's act; an agent never supplies it.
+`iz4 approve` walks each change, one at a time. `y` agrees, `n` stops, and
+`s` shows the whole change as Git has it, then asks again. It finds your
+key, signs the approval for that exact tree, and offers to push it. An
+approval covers only what was shown: a changed file is a new proposal. It
+is a person's act; an agent never supplies it.
+
+A yes is only worth having if you saw what you agreed to. A changed test
+is shown with the lines that changed in it, and a test that protects
+several promises is one question, not one for each:
+
+```text
+  Protection of 3 promises: rewritten - the assertions in t/end-to-end.t changed; whether it still protects each of them is for a person to say
+    authority-is-intersection.cli.example.com
+    confidential-learning.cli.example.com
+    work-package-immutable.cli.example.com
+  What changed in t/end-to-end.t:
+    - $m.layout = 'mind';
+    + $m.layout = 'terrain';
+Does it still protect them? [y yes / n no / s show the change]
+```
 
 Where a test says a promise no longer holds, approve asks which is right:
 the software, the promise, or neither yet. Choosing the promise lets you

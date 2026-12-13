@@ -2583,6 +2583,51 @@ sub gate-command(Str :$base, Str :$candidate, Bool :$enforce, Bool :$json, Bool 
     }
 }
 
+#| What a person is asked about, one thing at a time.  A change to the IZ4
+#| is one question each.  A test that protects several promises and changed
+#| once is one question, not one for each promise it names: the same change
+#| asked three times teaches a person to say yes without reading.
+sub approve-items(%r --> List) {
+    my @items = |%r<changes>.map({ %( changes => ($_,), protections => (), files => (ROOT-NAME,), question => 'Is that right?' ) });
+    my %group; my @order;
+    for |%r<protections> -> %t {
+        my $key = (%t<kind>, |(%t<files> // ())).join("\0");
+        unless %group{$key}:exists { %group{$key} = []; @order.push: $key }
+        %group{$key}.push: %t;
+    }
+    for @order -> $key {
+        my @p = %group{$key}.list;
+        @items.push: %( changes => (), protections => @p.List, files => (@p[0]<files> // ()).List,
+                        question => @p[0]<kind> eq 'protection-rewritten'
+                            ?? "Does it still protect {@p == 1 ?? 'it' !! 'them'}?" !! 'Is that right?' );
+    }
+    @items.List;
+}
+
+#| One item in words, and under a changed test the lines that changed in
+#| it: a person agreeing to a change is shown the change.
+sub approve-item-lines(IO::Path $root, %r, %item --> List) {
+    my @p = |%item<protections>;
+    my @l;
+    if @p > 1 {
+        my $detail = @p[0]<detail>.subst(@p[0]<id>, 'each of them');
+        @l.push: "Protection of {+@p} promises: {@p[0]<kind>.subst('protection-', '')} - $detail";
+        @l.push: "  $_" for @p.map(*.<id>);
+    }
+    else { @l.append: proposal-lines(%item) }
+    if @p {
+        for |%item<files> -> $f {
+            my @changed = changed-lines($root, %r<base>, %r<candidate>, $f);
+            next unless @changed;
+            my @shown = @changed.head(8);
+            @l.push: "What changed in $f:";
+            @l.push: '  ' ~ (.chars > 110 ?? .substr(0, 107) ~ '...' !! $_) for @shown;
+            @l.push: "  ... and {@changed - @shown} more changed line{@changed - @shown == 1 ?? '' !! 's'}; s shows them all" if @changed > @shown;
+        }
+    }
+    @l.List;
+}
+
 multi MAIN('approve', Str :$base, Str :$candidate, Bool :$staged = False, Str :$sign, Str :$by, Str :$out, Str :$note = '', Str :$file) {
     attempt :intent, { approve-command(:$base, :$candidate, :$sign, :$by, :$out, :$note, :$file) }
 }
@@ -2626,13 +2671,12 @@ sub approve-command(Str :$base, Str :$candidate, Str :$sign, Str :$by, Str :$out
             }
             return 0;
         }
-        # one thing at a time: each change is its own small question
-        my @items = |%r<changes>.map({ %( changes => ($_,), protections => () ) }),
-                    |%r<protections>.map({ %( changes => (), protections => ($_,) ) });
+        # one thing at a time: each change is its own small question, shown with what changed
+        my @items = approve-items(%r);
         say "$_\n" with behind-main($root, $candidate);
         unless person-here() {
             say "This change alters what the software promises:";
-            say "  $_" for proposal-lines(%p);
+            for @items -> %item { say "  $_" for approve-item-lines($root, %r, %item) }
             say '';
             say 'pending: agreement needs a person. At a terminal, they run:   iz4 approve';
             say 'Nothing was recorded.';
@@ -2648,16 +2692,26 @@ sub approve-command(Str :$base, Str :$candidate, Str :$sign, Str :$by, Str :$out
         for @items.kv -> $i, %item {
             say '';
             say "{$i + 1} of {+@items}" if @items > 1;
-            say "  $_" for proposal-lines(%item);
+            say "  $_" for approve-item-lines($root, %r, %item);
             my $yes = Bool;
-            for ^3 {
-                my $said = ask('Is that right? [y/n] ');
+            my $tries = 0;
+            loop {
+                my $said = ask(%item<question> ~ ' [y yes / n no / s show the change] ');
                 last without $said;                         # end of input: no answer
                 my $a = $said.trim.lc;
+                if $a.starts-with('s') {
+                    # the whole change, as Git shows it, then the same question again
+                    my $diff = whole-change($root, %r<base>, %r<candidate>, %item<files>.list);
+                    say '';
+                    print $diff ne '' ?? $diff !! "  (Git shows no difference in {%item<files>.join(', ')})\n";
+                    say '';
+                    next;
+                }
                 $yes = True  if $a.starts-with('y') || $a.starts-with('a');
                 $yes = False if $a.starts-with('n') || $a.starts-with('r') || $a.starts-with('v');
                 last if $yes.defined;
-                say 'Type y if that is what you mean, n if it is not.';
+                last if ++$tries >= 3;
+                say 'Type y if that is what you mean, n if it is not, s to see the whole change.';
             }
             unless $yes {
                 say '';
