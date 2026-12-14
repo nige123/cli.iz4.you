@@ -6,6 +6,8 @@ use IZ4;
 use IZ4::Help;
 use IZ4::Screen;
 
+#| Stop the command with a mistake a person can put right: said in one
+#| line, with exit code 1, by whatever is running the command.
 sub user-error(Str $message) is export { X::IZ4.new(:$message).throw }
 
 #| The pipeline form: --brief on the command line, or IZ4_BRIEF=1.  Stdout
@@ -29,6 +31,8 @@ sub interactive(--> Bool) is export {
 #| nobody's presence; only a key that needs a person's touch would.
 sub person-here(--> Bool) is export { $*IN.t && $*OUT.t }
 
+#| Put a question and read the answer.  No answer at all (the end of input)
+#| is an undefined Str, so a caller can tell it from an empty line.
 sub ask(Str $prompt --> Str) is export {
     print $prompt;
     my $line = read-line();
@@ -98,6 +102,7 @@ sub keep-or-type(Str $lead, Str $draft, Str $what --> Str) is export {
     $said.trim eq '' ?? $draft !! $said.trim;
 }
 
+#| Ask until there is an answer, three times at most.
 sub ask-required(Str $prompt, Str $what --> Str) is export {
     for ^3 {
         my $answer = (ask($prompt) // user-error("$what: no answer")).trim;
@@ -117,7 +122,14 @@ sub say-next(@steps, Str :$then) is export {
     say "  then: $then again" with $then;
 }
 
+#| A long answer cut to fit one row of a checklist.
 sub short(Str $s --> Str) is export { $s.chars > 60 ?? $s.substr(0, 57).trim-trailing ~ '...' !! $s }
+
+#| 's' unless there is exactly one: "1 test", "2 tests".
+sub s-for($n --> Str) is export { $n == 1 ?? '' !! 's' }
+
+#| A count with its noun: "1 test", "3 tests".
+sub counted($n, Str $noun --> Str) is export { "$n $noun" ~ s-for($n) }
 
 #| One plain glyph: green tick, red cross, yellow question; coloured only
 #| on a terminal that has not asked for no colour.

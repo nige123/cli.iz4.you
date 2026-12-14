@@ -4,72 +4,116 @@ unit module IZ4::CLI::Progress;
 
 use IZ4::Help;
 
-#| What a person sees while the protecting tests run, so a slow test is
-#| movement and not silence: one line as the run begins, the file under
-#| test while it runs (overwritten by its result where tests run one at
-#| a time), and each result as it lands with its time.  Only on a
-#| terminal (or with IZ4_PROGRESS=1); into a pipe, nothing: what a tool
-#| reads is byte for byte what it always was.  Callable when there is
-#| nobody to tell.
+# ------------------------------------------------------------ the live line
+
+#| Write over the live line.  Nothing is left behind when the work ends.
+sub rewrite-line(Str $line) { print "\r\e[2K" ~ $line; $*OUT.flush }
+sub wipe-line()             { rewrite-line('') }
+
+#| Minutes and seconds, as a timer shows them.
+sub clock(Int $seconds --> Str) is export { sprintf('%d:%02d', $seconds div 60, $seconds mod 60) }
+
+#| Whether this terminal shows more than plain ASCII.
+sub draws-well(--> Bool) { diamond() eq '◈' }
+
+#| How wide the terminal is: what it says, else COLUMNS, else 80.  Asked once.
+sub terminal-width(--> Int) {
+    state $width = do {
+        my $stty = try run 'sh', '-c', 'stty size </dev/tty 2>/dev/null', :out, :err;
+        my $said = $stty.defined ?? ($stty.out.slurp(:close).words[1] // '') !! '';
+        usable-width($said) // usable-width(%*ENV<COLUMNS> // '') // 80;
+    };
+}
+sub usable-width(Str $columns --> Int) { $columns ~~ /^ \d+ $/ && $columns >= 20 ?? +$columns !! Int }
+
+#| A live line cut to the terminal's width, so rewriting it in place
+#| clears all of it: a line that wraps leaves its first row behind.
+#| What is kept (a timer) stays whole; the rest gives way.
+sub fit-line(Str $line, Str :$keep = '' --> Str) {
+    my $room = terminal-width() - 1 - $keep.chars;
+    ($line.chars <= $room ?? $line !! $line.substr(0, $room - 1) ~ '…') ~ $keep;
+}
+
+# ------------------------------------------------------------ the tests
+
+#| The run of the protecting tests, as a person watching it sees it: a bar
+#| for work of known size, how much is done, and for how long.
+class TestProgress {
+    has Bool $.as-lines;                    # one line per test, left where it is
+    has      $!total = 0;
+    has      $!done  = 0;
+    has      $!began = now;
+    has Str  $!full  = draws-well() ?? '█' !! '#';
+    has Str  $!empty = draws-well() ?? '░' !! '-';
+
+    #| Each thing the run reports as it happens.
+    method hears(%event) {
+        given %event<kind> {
+            when 'begin' { self!begins(%event) }
+            when 'start' { self!bar("{%event<file>} running") unless $!as-lines }
+            when 'retry' { self!retries(%event) }
+            when 'done'  { self!one-done(%event) }
+        }
+    }
+
+    method !begins(%event) {
+        $!total = %event<files>;
+        $!done  = 0;
+        $!began = now;
+        return self!bar() unless $!as-lines;
+        say '';
+        say pretty("checking {tests($!total)} from the candidate tree ...");
+    }
+
+    #| A test that failed beside the others is run again alone before it is called broken.
+    method !retries(%event) {
+        $!total += %event<files>;
+        my $what = "{%event<files>} failed beside the others: running {%event<files> == 1 ?? 'it' !! 'them'} alone ...";
+        $!as-lines ?? say(pretty("  $what")) !! self!bar($what);
+    }
+
+    method !one-done(%event) {
+        $!done++;
+        return say pretty(result-line(%event)) if $!as-lines;
+        return wipe-line() if $!done >= $!total;
+        self!bar();
+    }
+
+    method !bar(Str $tail = '') {
+        my $width  = 20;
+        my $filled = $!total ?? ($width * $!done / $!total).floor min $width !! 0;
+        my $drawn  = ($!full x $filled) ~ ($!empty x ($width - $filled));
+        my $timer  = clock((now - $!began).Int);
+        rewrite-line(pretty(fit-line("  $drawn  {$!done}/{tests($!total)}  $timer" ~ ($tail ?? "  $tail" !! ''))));
+    }
+}
+
+sub tests($n --> Str) { "$n protecting test" ~ ($n == 1 ?? '' !! 's') }
+
+sub result-line(%event --> Str) {
+    my $glyph = do given %event<outcome> {
+        when 'passed' { '✓' }
+        when 'failed' { '✗' }
+        default       { '?' }
+    };
+    "  $glyph {%event<file>}  ({%event<invariants>.join(', ')})  {%event<outcome>}, {sprintf('%.1f', %event<seconds>)}s";
+}
+
 #| What a person waiting on the protecting tests sees.  On a terminal,
 #| one line, rewritten as the run moves and wiped when it ends, so the
 #| screen that follows starts clean and nothing reads like a log.
 #| IZ4_PROGRESS=1 asks instead for one line per test, left where it is,
 #| for a pipe that wants the record.  Into a pipe with nothing asked,
-#| nothing: what a tool reads is unchanged.
-#| A live line cut to the terminal's width, so rewriting it in place
-#| clears all of it: a line that wraps leaves its first row behind.
-#| What is kept (a timer) stays whole; the rest gives way.
-sub fit-line(Str $s, Str :$keep = '' --> Str) {
-    state $cols = do {
-        my $p = try run 'sh', '-c', 'stty size </dev/tty 2>/dev/null', :out, :err;
-        my $w = ($p.defined ?? ($p.out.slurp(:close).words[1] // '') !! '');
-        my $env = %*ENV<COLUMNS> // '';
-        $w ~~ /^ \d+ $/ && $w >= 20 ?? +$w !! $env ~~ /^ \d+ $/ && $env >= 20 ?? +$env !! 80;
-    };
-    my $room = $cols - 1 - $keep.chars;
-    ($s.chars <= $room ?? $s !! $s.substr(0, $room - 1) ~ '…') ~ $keep;
+#| nothing: what a tool reads is unchanged.  Callable when there is nobody
+#| to tell.
+sub check-progress(--> Callable) is export {
+    my $as-lines = (%*ENV<IZ4_PROGRESS> // '') eq '1';
+    return Callable unless $as-lines || $*OUT.t;
+    my $progress = TestProgress.new(:$as-lines);
+    sub (%event) { $progress.hears(%event) }
 }
 
-sub check-progress(--> Callable) is export {
-    my $lines = (%*ENV<IZ4_PROGRESS> // '') eq '1';
-    return Callable unless $lines || $*OUT.t;
-    my ($total, $done, $t0) = 0, 0, now;
-    my $full = diamond() eq '◈';
-    my sub live(Str $s) { print "\r\e[2K" ~ $s; $*OUT.flush }
-    my sub tests(Int $n) { "$n protecting test" ~ ($n == 1 ?? '' !! 's') }
-    # a bar for work of known size: how much is done, of how much, and for how long
-    my sub bar(Str $tail = '') {
-        my $w = 20;
-        my $f = $total ?? ($w * $done / $total).floor min $w !! 0;
-        my $s = (now - $t0).Int;
-        live(pretty(fit-line("  {($full ?? '█' !! '#') x $f}{($full ?? '░' !! '-') x ($w - $f)}  $done/{tests($total)}  {sprintf('%d:%02d', $s div 60, $s mod 60)}" ~ ($tail ?? "  $tail" !! ''))));
-    }
-    sub (%e) {
-        given %e<kind> {
-            when 'begin' {
-                $total = %e<files>; $done = 0; $t0 = now;
-                if $lines { say ''; say pretty("checking {tests($total)} from the candidate tree ...") }
-                else { bar() }
-            }
-            when 'start' { bar("{%e<file>} running") unless $lines }
-            when 'retry' {
-                $total += %e<files>;
-                my $what = "{%e<files>} failed beside the others: running {%e<files> == 1 ?? 'it' !! 'them'} alone ...";
-                if $lines { say pretty("  $what") } else { bar($what) }
-            }
-            when 'done' {
-                $done++;
-                if $lines {
-                    my $glyph = %e<outcome> eq 'passed' ?? '✓' !! %e<outcome> eq 'failed' ?? '✗' !! '?';
-                    say pretty("  $glyph {%e<file>}  ({%e<invariants>.join(', ')})  {%e<outcome>}, {sprintf('%.1f', %e<seconds>)}s");
-                }
-                elsif $done >= $total { print "\r\e[2K"; $*OUT.flush }
-                else { bar() }
-            }
-        }
-    }
-}
+# ------------------------------------------------------------ an agent
 
 #| Who answers, in a word: the person's own command or 321.
 sub agent-short(--> Str) is export { (%*ENV<IZ4_AGENT_CMD> // '').trim ?? 'IZ4_AGENT_CMD' !! '321' }
@@ -80,15 +124,14 @@ sub agent-short(--> Str) is export { (%*ENV<IZ4_AGENT_CMD> // '').trim ?? 'IZ4_A
 #| when the answer comes.  Into a pipe, nothing: the work just runs.
 sub while-waiting(Str $what, &work) is export {
     return work() unless $*OUT.t;
-    my @frames = diamond() eq '◈' ?? <⠋ ⠙ ⠹ ⠸ ⠼ ⠴ ⠦ ⠧ ⠇ ⠏> !! < | / - \\ >;
-    my ($t0, $i) = now, 0;
-    my $p = start { work() };
-    while $p.status ~~ Planned {
-        my $s = (now - $t0).Int;
-        print "\r\e[2K" ~ pretty(fit-line("  {@frames[$i++ % @frames]} $what", :keep("  {sprintf('%d:%02d', $s div 60, $s mod 60)}")));
-        $*OUT.flush;
+    my @frames = draws-well() ?? <⠋ ⠙ ⠹ ⠸ ⠼ ⠴ ⠦ ⠧ ⠇ ⠏> !! < | / - \\ >;
+    my ($began, $turn) = now, 0;
+    my $answer = start { work() };
+    while $answer.status ~~ Planned {
+        my $timer = clock((now - $began).Int);
+        rewrite-line(pretty(fit-line("  {@frames[$turn++ % @frames]} $what", :keep("  $timer"))));
         sleep 0.1;
     }
-    print "\r\e[2K"; $*OUT.flush;
-    $p.result;    # a failure is thrown here, as if the work had run in place
+    wipe-line();
+    $answer.result;    # a failure is thrown here, as if the work had run in place
 }

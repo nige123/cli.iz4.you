@@ -30,7 +30,8 @@ my @COMMANDS    = <IZ4::CLI IZ4::CLI::Air IZ4::CLI::Attempt IZ4::CLI::Marks IZ4:
                    IZ4::Command::Add IZ4::Command::Agents IZ4::Command::Approve IZ4::Command::Check IZ4::Command::Gate
                    IZ4::Command::Gate::Screens IZ4::Command::Init IZ4::Command::Machine IZ4::Command::Promise
                    IZ4::Command::Read IZ4::Command::Register IZ4::Command::Review IZ4::Command::Seen IZ4::Command::Settle
-                   IZ4::Command::Status IZ4::Command::Suggest IZ4::Command::Test IZ4::Command::Upgrade>;
+                   IZ4::Command::Status IZ4::Command::Status::Standing
+                   IZ4::Command::Suggest IZ4::Command::Test IZ4::Command::Upgrade>;
 
 sub file-of(Str $module --> IO::Path) { $lib.add($module.subst('::', '/', :g) ~ '.rakumod') }
 sub modules-on-disk(--> List) {

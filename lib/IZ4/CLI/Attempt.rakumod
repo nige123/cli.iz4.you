@@ -6,33 +6,22 @@ use IZ4;
 use IZ4::Launcher;
 use IZ4::CLI::Talk;
 
-# Run a command body; user errors become one-line messages and exit 1.
 constant INACTIVE-NOTE = 'The IZ4 intent is recorded, but harness enforcement is currently inactive.';
 
+#| Run a command's body and leave with its exit code.  A mistake a person
+#| can put right is said in one line and exits 1.  A command that changes
+#| intent (:intent) is followed, when it worked and really changed
+#| something, by making sure enforcement is in place.
 sub attempt(&body, Bool :$intent = False) is export {
-    # A command that changes intent is followed, when it succeeded and
-    # really changed something, by making sure enforcement is in place.
-    my $*IZ4-INTENT-CHANGED = False;
+    my $*IZ4-INTENT-CHANGED = False;      # a command sets this when a person agreed to a change
     my $before = $intent ?? intent-digest() !! '';
+
     my $rc = body() // 0;
-    if $intent && $rc == 0 && ($*IZ4-INTENT-CHANGED || intent-digest() ne $before) {
-        try { activate-enforcement(); CATCH { default { note "enforcement: {.message.lines.head}"; note INACTIVE-NOTE } } }
-    }
+    make-sure-of-enforcement() if $intent && $rc == 0 && intent-changed-since($before);
     exit $rc;
+
     CATCH {
-        when X::IZ4 {
-            my $message = .message.trim-trailing;
-            # a command that writes the IZ4 says what became of it, as far as the file shows
-            if $intent {
-                my $after = intent-digest();
-                my $creating = (@*ARGS[0] // '') eq 'init';
-                $message ~= $before eq '' && $after eq '' ?? ($creating ?? "\nNo IZ4 was written." !! '')
-                          !! $after eq $before ?? "\nThe IZ4 is unchanged."
-                          !! "\nThe IZ4 changed before this stopped: 'git diff IZ4' shows how.";
-            }
-            note brief-mode() ?? $message.lines.join(' ') !! $message;
-            exit 1;
-        }
+        when X::IZ4 { note refusal(.message, :$intent, :$before); exit 1 }
         # A closed pipe (iz4 ... | head) is normal, never a stack trace.
         when *.message.contains('Broken pipe') { try $*OUT.close; exit 0 }
     }
@@ -46,6 +35,37 @@ sub intent-digest(--> Str) {
     $path.f ?? (try sha256-file($path)) // '' !! '';
 }
 
+sub intent-changed-since(Str $before --> Bool) {
+    so $*IZ4-INTENT-CHANGED || intent-digest() ne $before;
+}
+
+#| What a refused command says: the reason, and for a command that writes
+#| the IZ4, what became of the file.
+sub refusal(Str $reason, Bool :$intent, Str :$before --> Str) {
+    my $message = $reason.trim-trailing;
+    $message ~= what-became-of-the-iz4($before) if $intent;
+    brief-mode() ?? $message.lines.join(' ') !! $message;
+}
+
+#| As far as the file shows: whether a command that stopped part way left
+#| the IZ4 as it found it.
+sub what-became-of-the-iz4(Str $before --> Str) {
+    my $after    = intent-digest();
+    my $creating = (@*ARGS[0] // '') eq 'init';
+    return $creating ?? "\nNo IZ4 was written." !! '' if $before eq '' && $after eq '';
+    return "\nThe IZ4 is unchanged." if $after eq $before;
+    "\nThe IZ4 changed before this stopped: 'git diff IZ4' shows how.";
+}
+
+# ------------------------------------------------------------ enforcement
+
+#| Enforcement that cannot be activated never undoes the change of intent
+#| that was just made: it is said, and the command still succeeds.
+sub make-sure-of-enforcement() {
+    activate-enforcement();
+    CATCH { default { note "enforcement: {.message.lines.head}"; note INACTIVE-NOTE } }
+}
+
 #| After a successful change of intent: make sure the environment driver
 #| is there (installing the official 321 when it is not), ask it to
 #| activate enforcement, and report what is really in place.  Nothing
@@ -55,36 +75,46 @@ sub activate-enforcement() {
     return if enforcement-disabled();
     my $path = try resolve-target(Str);
     return without $path;
-    my $root = $path.parent;
-    my %r = ensure-enforcement(:$root);
-    my %d = %r<driver>;
-    given %d<state> {
-        when 'installed' { say "321 {%d<version>} installed at {%d<path>}: the environment driver iz4 uses to activate enforcement." }
-        when 'updated'   { say "321 updated from {%d<from>} to {%d<version>} at {%d<path>}." }
-    }
-    if %d<state> eq any(<failed too-old foreign>) {
-        my $why = %d<state> eq 'failed'  ?? "321 could not be installed ({%d<note>})"
-               !! %d<state> eq 'too-old' ?? "{%d<note>}"
-               !!                           "321 was left alone ({%d<note>})";
-        quiet("$why, so agent enforcement could not be activated.");
-        quiet(INACTIVE-NOTE);
-        return;
-    }
-    with %r<error> {
-        quiet("321 {%d<version>} could not activate enforcement ($_).");
-        quiet(INACTIVE-NOTE);
-        return;
-    }
-    if !%r<detected> {
-        say "enforcement: 321 {%d<version>} found no agent harness here, so there is nothing to wire.";
-        return;
-    }
-    # wiring that was already in place and stayed so is nothing to tell a person
-    my @h = @(%r<report><harnesses> // []).grep(*.<detected>);
-    return if %d<state> eq 'ready' && %r<active> && @h
-           && !@h.grep({ (.<action> // '') ne 'unchanged' || (.<error> // '') ne '' });
+
+    my %result = ensure-enforcement(:root($path.parent));
+    my %driver = %result<driver>;
+    say-what-became-of-the-driver(%driver);
+    return say-inactive(why-no-driver(%driver)) if %driver<state> eq any(<failed too-old foreign>);
+    return say-inactive("321 {%driver<version>} could not activate enforcement ($_).") with %result<error>;
+    return say "enforcement: 321 {%driver<version>} found no agent harness here, so there is nothing to wire."
+        unless %result<detected>;
+    return if nothing-new-was-wired(%result);
+
     say '';
-    say "enforcement, as 321 {%d<version>} wired it and read it back:";
-    say "  $_" for driver-lines(%r<report>);
-    note INACTIVE-NOTE if !%r<active>;
+    say "enforcement, as 321 {%driver<version>} wired it and read it back:";
+    say "  $_" for driver-lines(%result<report>);
+    note INACTIVE-NOTE if !%result<active>;
+}
+
+sub say-what-became-of-the-driver(%driver) {
+    given %driver<state> {
+        when 'installed' { say "321 {%driver<version>} installed at {%driver<path>}: the environment driver iz4 uses to activate enforcement." }
+        when 'updated'   { say "321 updated from {%driver<from>} to {%driver<version>} at {%driver<path>}." }
+    }
+}
+
+sub why-no-driver(%driver --> Str) {
+    my $why = do given %driver<state> {
+        when 'failed'  { "321 could not be installed ({%driver<note>})" }
+        when 'too-old' { "{%driver<note>}" }
+        default        { "321 was left alone ({%driver<note>})" }
+    };
+    "$why, so agent enforcement could not be activated.";
+}
+
+sub say-inactive(Str $why) {
+    quiet($why);
+    quiet(INACTIVE-NOTE);
+}
+
+#| Wiring that was already in place and stayed so is nothing to tell a person.
+sub nothing-new-was-wired(%result --> Bool) {
+    my @harnesses = @(%result<report><harnesses> // []).grep(*.<detected>);
+    return False unless %result<driver><state> eq 'ready' && %result<active> && @harnesses;
+    !@harnesses.grep({ (.<action> // '') ne 'unchanged' || (.<error> // '') ne '' });
 }

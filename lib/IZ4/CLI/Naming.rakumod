@@ -6,6 +6,12 @@ use IZ4;
 use IZ4::Document;
 use IZ4::CLI::Talk;
 
+#| A promise's name as people say it: without the project's domain.
+sub short-name(Str $id, Str $domain --> Str) is export {
+    return $id unless ($domain // '') ne '' && $id.ends-with(".$domain");
+    $id.substr(0, * - $domain.chars - 1);
+}
+
 #| The namespace a project's invariants are named under: from the file's
 #| first line, or the option.  It is never asked for: every IZ4 says it.
 sub choose-namespace(IO::Path $path, Str :$namespace --> Str) {
@@ -21,27 +27,31 @@ sub choose-namespace(IO::Path $path, Str :$namespace --> Str) {
 #| a name is a person's choice and is never made up here.
 sub choose-identity(IO::Path $path, Str $name? is copy, Str :$namespace, Str :$text = '', Str :$for = 'it' --> List) is export {
     my $known = project-namespace($path, :given($namespace));
-    without $name {
-        user-error("an invariant needs a name: --name=a-few-words (lower case, joined by hyphens), which is how people and tools will refer to it")
-            unless interactive();
-        say "Name $for: a few lower-case words joined by hyphens, like owner-adjusted.";
-        say "The name is how people, tests and tools refer to it, and it never changes.";
-        for ^3 {
-            my $answer = (ask("> ") // user-error('no name given')).trim;
-            my $trial = is-identity($answer) ?? $answer !! $answer ~ '.' ~ ($known // 'example.com');
-            if $answer ne '' && identity-problem($trial) eq '' { $name = $answer; last }
-            say $answer eq '' ?? 'A name, like owner-adjusted.' !! "'$answer' cannot be used: {identity-problem($trial)}";
-        }
-        user-error('no name given') without $name;
-    }
+    $name //= ask-for-a-name($known, :$for);
     $name = $name.trim;
     return ($name, $known) if is-identity($name) && (!$known || $name.ends-with(".$known"));
+
     if is-identity($name) && $known {
         note "note: $name is outside this project's namespace ($known); taken as the whole name";
         return ($name, Str);
     }
     my $ns = choose-namespace($path, :$namespace);
     (full-identity($name, $ns), $ns);
+}
+
+#| Ask a person at a terminal for the name, up to three times.
+sub ask-for-a-name(Str $known, Str :$for --> Str) {
+    user-error("an invariant needs a name: --name=a-few-words (lower case, joined by hyphens), which is how people and tools will refer to it")
+        unless interactive();
+    say "Name $for: a few lower-case words joined by hyphens, like owner-adjusted.";
+    say "The name is how people, tests and tools refer to it, and it never changes.";
+    for ^3 {
+        my $answer = (ask("> ") // user-error('no name given')).trim;
+        my $trial  = is-identity($answer) ?? $answer !! $answer ~ '.' ~ ($known // 'example.com');
+        return $answer if $answer ne '' && identity-problem($trial) eq '';
+        say $answer eq '' ?? 'A name, like owner-adjusted.' !! "'$answer' cannot be used: {identity-problem($trial)}";
+    }
+    user-error('no name given');
 }
 
 #| The heading a project's own invariant has in this file: PROMISE on a
@@ -58,11 +68,13 @@ sub which-invariant(IO::Path $path, Str $ref --> Str) is export {
 #| (without the domain) or the start of either where that is unambiguous.
 sub pick-invariant(IZ4::Document $doc, Str $which) is export {
     my @own = $doc.invariants.grep(*.id.defined);
-    my $tail = '.' ~ ($doc.domain // '');
-    my sub short($id) { $doc.domain && $id.ends-with($tail) ?? $id.substr(0, * - $tail.chars) !! $id }
+    my sub short($id) { short-name($id, $doc.domain) }
+
     my @exact = @own.grep({ .id eq $which || short(.id) eq $which });
     return @exact[0] if @exact == 1;
-    my @pre = @own.grep({ .id.starts-with($which) || short(.id).starts-with($which) });
-    return @pre[0] if @pre == 1;
-    user-error(@pre > 1 ?? "'$which' could be any of {@pre.map({ short(.id) }).join(', ')}: say more of the name" !! "no promise of this project is named '$which'");
+    my @starting = @own.grep({ .id.starts-with($which) || short(.id).starts-with($which) });
+    return @starting[0] if @starting == 1;
+
+    user-error("no promise of this project is named '$which'") unless @starting;
+    user-error("'$which' could be any of {@starting.map({ short(.id) }).join(', ')}: say more of the name");
 }

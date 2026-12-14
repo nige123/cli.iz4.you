@@ -5,6 +5,7 @@ unit module IZ4::CLI::Marks;
 use IZ4;
 use IZ4::Document;
 use IZ4::Help;
+use IZ4::CLI::Naming;
 use IZ4::CLI::Repository;
 
 #| The map behind the marks: the foundation is held word for word; each of
@@ -13,22 +14,27 @@ use IZ4::CLI::Repository;
 #| nothing yet shows.  Names are mapped short and long, as the file writes
 #| them.  Returns the map; the checks come from the caller or the record.
 sub mark-states(IZ4::Document $doc, IO::Path $root, :@checks = recorded-checks($root) --> Hash) is export {
+    my %outcomes;      # an invariant's name -> the outcome of each test that names it
+    for @checks -> %check { %outcomes{$_}.push(%check<outcome>) for |(%check<invariants> // ()) }
+
     my %state = |foundation-ids().map(* => 'held');
-    my %by-id;
-    for @checks -> %c { %by-id{$_}.push(%c<outcome>) for |(%c<invariants> // ()) }
-    my $tail = '.' ~ ($doc.domain // '');
     for $doc.invariants.grep(*.id.defined) -> $inv {
-        my @o = |(%by-id{$inv.id} // ());
-        my $s = !@o ?? 'promised' !! @o.grep(* eq 'failed') ?? 'broken' !! @o.all eq 'passed' ?? 'held' !! 'unknown';
-        %state{$inv.id} = $s;
-        %state{$inv.id.substr(0, * - $tail.chars)} = $s if $doc.domain && $inv.id.ends-with($tail);
+        my $mark = mark-from(|(%outcomes{$inv.id} // ()));
+        %state{$inv.id} = $mark;
+        %state{short-name($inv.id, $doc.domain)} = $mark;
     }
     %state;
 }
 
+#| One invariant's mark, from the outcomes of the tests that name it.
+sub mark-from(*@outcomes --> Str) {
+    return 'promised' unless @outcomes;
+    return 'broken'   if @outcomes.grep(* eq 'failed');
+    @outcomes.all eq 'passed' ?? 'held' !! 'unknown';
+}
+
 #| Tell the renderer which invariants are held, so the diamond before each
 #| name is closed (a test names it, or it is the foundation) or open.
-
 sub mark-held(IO::Path $path) is export {
     my $doc = check-doc($path);
     return unless $doc.ok;
