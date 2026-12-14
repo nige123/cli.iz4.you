@@ -59,24 +59,35 @@ constant DIGEST-RULE is export = 'iz4-digest/1';
 sub canonical-digest(IO::Path $f --> Str) is export {
     my $raw = $f.slurp(:bin);
     return Nil without try $raw.decode('utf8');
-    my @b = $raw.list;
-    @b.splice(0, 3) if @b.elems >= 3 && @b[0] == 0xEF && @b[1] == 0xBB && @b[2] == 0xBF;
-    my @out;
-    my $i = 0;
-    while $i < @b.elems {
-        if @b[$i] == 0x0D {
-            @out.push(0x0A);
-            $i++ if $i + 1 < @b.elems && @b[$i + 1] == 0x0A;
-        }
-        else { @out.push(@b[$i]) }
-        $i++;
-    }
-    @out.pop while @out.elems && @out.tail == 0x0A;
-    @out.push(0x0A);
+    my @bytes = with-one-final-newline(with-unix-line-ends(without-byte-order-mark($raw.list)));
     my $tmp = $*TMPDIR.add("iz4-canon-{$*PID}-{(^1_000_000).pick}");
     LEAVE { try $tmp.unlink }
-    $tmp.spurt(Blob.new(@out));
+    $tmp.spurt(Blob.new(@bytes));
     sha256-file($tmp);
+}
+
+sub without-byte-order-mark(@bytes --> List) {
+    my $marked = @bytes.elems >= 3 && @bytes[0] == 0xEF && @bytes[1] == 0xBB && @bytes[2] == 0xBF;
+    $marked ?? @bytes[3 .. *].List !! @bytes.List;
+}
+
+#| CRLF, then a CR alone, becomes LF.
+sub with-unix-line-ends(@bytes --> List) {
+    my @out;
+    my $after-a-return = False;
+    for @bytes -> $byte {
+        my $ends-a-crlf = $after-a-return && $byte == 0x0A;      # its CR already became the line end
+        $after-a-return = $byte == 0x0D;
+        @out.push($byte == 0x0D ?? 0x0A !! $byte) unless $ends-a-crlf;
+    }
+    @out.List;
+}
+
+sub with-one-final-newline(@bytes --> List) {
+    my @out = @bytes;
+    @out.pop while @out.elems && @out.tail == 0x0A;
+    @out.push(0x0A);
+    @out.List;
 }
 
 # ---------------------------------------------------------------- discovery
@@ -164,36 +175,59 @@ my @OLD-HEADERS =
 #| IS FOR WHAT?, else at the end.
 sub with-foundation(IZ4::Document $doc, @source --> List) {
     my @lines = @source;
+    replace-an-old-opening-comment(@lines, $_) for @OLD-HEADERS;
+    my %drop = lines-of-the-foundation($doc, @lines);
+    my @placed = with-the-foundation-at(where-the-foundation-goes($doc, @lines, %drop), @lines, %drop);
+    without-doubled-blank-lines(@placed);
+}
+
+#| An opening comment as an earlier version wrote it, brought up to date.
+sub replace-an-old-opening-comment(@lines, @old) {
+    for @lines.kv -> $i, $line {
+        @lines[$i .. $i + 2] = INHERITANCE-COMMENT.lines
+            if $line eq @old[0] && $i + 2 < @lines && @lines[$i + 1] eq @old[1] && @lines[$i + 2] eq @old[2];
+    }
+}
+
+#| How the comment above the foundation has begun its lines, in every
+#| version that wrote one; the last two are from before an action was a word.
+my @FOUNDATION-COMMENT-BEGINS =
+    '# The foundation, Invariants 0-4.',
+    '# The foundation. Every IZ4 carries these five invariants',
+    '# The foundation, Invariants 0 to 4:',
+    '# The foundation: the same words in every IZ4.',
+    '# Invariant Zero, humans-first.iz4.you, is the foundation',
+    "# 'iz4 check' refuses a file where any of it is missing",
+    "# 'iz4 foundation restore' puts it back",
+    '# If any of it goes missing or changes,',
+    "# 'iz4 check' refuses a file where they are missing",
+    "# 'iz4 foundation restore' puts them back",
+    "# 'iz4 foundation --restore' puts it back",
+    "# 'iz4 foundation --restore' puts them back";
+
+#| The line numbers to take out: every foundation card, in any state, and
+#| the foundation's own comment and rule-off.
+sub lines-of-the-foundation(IZ4::Document $doc, @lines --> Hash) {
     my %drop;
     for $doc.foundation-spans -> ($from, $to) { %drop{$_} = True for $from .. $to }
-    for @OLD-HEADERS -> @old {
-        for @lines.kv -> $i, $l {
-            if $l eq @old[0] && $i + 2 < @lines && @lines[$i + 1] eq @old[1] && @lines[$i + 2] eq @old[2] {
-                @lines[$i .. $i + 2] = INHERITANCE-COMMENT.lines;
-            }
-        }
+    for @lines.kv -> $i, $line {
+        %drop{$i + 1} = True if $line eq FOUNDATION-RULE-OFF || @FOUNDATION-COMMENT-BEGINS.first({ $line.starts-with($_) }).defined;
     }
-    for @lines.kv -> $i, $l {
-        %drop{$i + 1} = True if $l eq FOUNDATION-RULE-OFF
-            || $l.starts-with('# The foundation, Invariants 0-4.')
-            || $l.starts-with('# The foundation. Every IZ4 carries these five invariants')
-            || $l.starts-with('# The foundation, Invariants 0 to 4:')
-            || $l.starts-with('# The foundation: the same words in every IZ4.')
-            || $l.starts-with('# Invariant Zero, humans-first.iz4.you, is the foundation')
-            || $l.starts-with("# 'iz4 check' refuses a file where any of it is missing")
-            || $l.starts-with("# 'iz4 foundation restore' puts it back")
-            || $l.starts-with('# If any of it goes missing or changes,')
-            || $l.starts-with("# 'iz4 check' refuses a file where they are missing")
-            || $l.starts-with("# 'iz4 foundation restore' puts them back")
-            # as written before an action was a word
-            || $l.starts-with("# 'iz4 foundation --restore' puts it back")
-            || $l.starts-with("# 'iz4 foundation --restore' puts them back");
-    }
+    %drop;
+}
+
+#| The line the foundation is written after: where its first card stood,
+#| else after IS FOR WHO?, else after IS FOR WHAT?, else the end.  The
+#| comment directly above the first card goes with it.
+sub where-the-foundation-goes(IZ4::Document $doc, @lines, %drop --> Int) {
     my $anchor = $doc.blocks.first(*.kind eq 'IS FOR WHO') // $doc.blocks.first(*.kind eq 'IS FOR WHAT');
     my $at = $doc.foundation-spans ?? $doc.foundation-spans.map(*[0]).min - 1
           !! $anchor.defined ?? $anchor.last-line !! @lines.elems;
-    # the comment directly above the first block goes with it
     $at-- while $at > 0 && %drop{$at};
+    $at;
+}
+
+sub with-the-foundation-at(Int $at, @lines, %drop --> List) {
     my @out;
     my $placed = False;
     my sub place() {
@@ -203,13 +237,17 @@ sub with-foundation(IZ4::Document $doc, @source --> List) {
         $placed = True;
     }
     place() if $at == 0;
-    for @lines.kv -> $i, $l {
-        @out.push($l) unless %drop{$i + 1};
+    for @lines.kv -> $i, $line {
+        @out.push($line) unless %drop{$i + 1};
         place() if $i + 1 == $at && !$placed;
     }
     place() unless $placed;
+    @out.List;
+}
+
+sub without-doubled-blank-lines(@lines --> List) {
     my @tidy;
-    for @out -> $l { @tidy.push($l) unless $l eq '' && @tidy && @tidy.tail eq '' }
+    for @lines -> $line { @tidy.push($line) unless $line eq '' && @tidy && @tidy.tail eq '' }
     @tidy.pop while @tidy && @tidy.tail eq '';
     @tidy;
 }
@@ -568,19 +606,20 @@ sub names-ever-used(IO::Path $path --> List) is export {
     my $doc = cards-of($path);
     my @names = |$doc.invariants.map(*.id).grep(*.defined), |$doc.retired;
     my ($rc, $log, $) = git($path, 'log', '-p', '--follow', '--format=', '--', $path.basename);
-    if $rc == 0 {
-        for $log.lines -> $l {
-            # a card's PROMISE heading, or the INVARIANT heading of a file's earlier history
-            @names.push(~$0) if $l ~~ /^ <[+\-]> [ 'PROMISE' || 'INVARIANT' ] \h+ (\S+) \h* $/ && !numbered-label(~$0);
-            # earlier still in its history: a name and a colon, made whole
-            # under the file's domain
-            if $l ~~ /^ <[+\-]> (<[a..z 0..9]> <[\w.\-]>*) ':' \h* $/ {
-                my $n = ~$0;
-                @names.push($doc.domain.defined ?? clauses-identity($n, $doc.domain) !! $n);
-            }
-        }
-    }
+    @names.append: names-in-a-history($log, $doc.domain) if $rc == 0;
     @names.unique.List;
+}
+
+#| The names a file's history shows being added or taken out: a card's
+#| PROMISE heading, the INVARIANT heading of an earlier form, and, earlier
+#| still, a name and a colon, made whole under the file's domain.
+sub names-in-a-history(Str $log, $domain --> List) {
+    my @names;
+    for $log.lines -> $line {
+        @names.push(~$0) if $line ~~ /^ <[+\-]> [ 'PROMISE' || 'INVARIANT' ] \h+ (\S+) \h* $/ && !numbered-label(~$0);
+        @names.push($domain.defined ?? clauses-identity(~$0, $domain) !! ~$0) if $line ~~ /^ <[+\-]> (<[a..z 0..9]> <[\w.\-]>*) ':' \h* $/;
+    }
+    @names.List;
 }
 
 #| The namespace a new invariant's name goes under: the one the file's
@@ -951,23 +990,9 @@ sub suggest-prompt(Str :$current = '', Str :$evidence = '' --> Str) is export {
 #| and possible candidates are capped so a flood never reaches the person.
 sub parse-suggestions(Str $reply, Int :$cap = 5 --> Hash) is export {
     my %s = strong => [], possible => [], implementation => [], not-iz4 => [];
-    for $reply.lines -> $raw {
-        my $line = $raw.trim.subst(/^ <[\-*•]> \s* /, '');
-        my @f = $line.split(/\s* '|' \s*/)».trim;
-        next unless @f >= 2 && @f[1] ne '';
-        my $label = @f[0].uc.subst(/<[\-_]>/, ' ', :g).words.join(' ');
-        given $label {
-            when 'STRONG' {
-                %s<strong>.push: %( text => @f[1],
-                    because => (@f[2] // '').subst(/:i^ 'because' ':'? \s* /, ''),
-                    evidence => @f[3] // '' );
-            }
-            when 'POSSIBLE'       { %s<possible>.push: %( text => @f[1], question => @f[2] // '' ) }
-            when 'IMPLEMENTATION' { %s<implementation>.push: %( text => @f[1], belongs => @f[2] // '' ) }
-            when 'NOT IZ4' | 'DOES NOT BELONG' | 'NOT IN IZ4' {
-                %s<not-iz4>.push: %( text => @f[1], belongs => @f[2] // '' );
-            }
-        }
+    for $reply.lines -> $line {
+        my $found = suggestion-on($line) // next;
+        %s{$found.key}.push: $found.value;
     }
     %s<found> = %( strong => +%s<strong>, possible => +%s<possible> );
     %s<strong>   = [%s<strong>.head($cap)];
@@ -975,16 +1000,30 @@ sub parse-suggestions(Str $reply, Int :$cap = 5 --> Hash) is export {
     %s;
 }
 
+#| One line of the reply: which list it belongs in and what it says, or
+#| nothing when it is not a classified line.
+sub suggestion-on(Str $raw) {
+    my $line   = $raw.trim.subst(/^ <[\-*•]> \s* /, '');
+    my @fields = $line.split(/\s* '|' \s*/)».trim;
+    return Nil unless @fields >= 2 && @fields[1] ne '';
+    my $text  = @fields[1];
+    my $label = @fields[0].uc.subst(/<[\-_]>/, ' ', :g).words.join(' ');
+    given $label {
+        when 'STRONG'         { strong         => %( :$text, because => (@fields[2] // '').subst(/:i^ 'because' ':'? \s* /, ''), evidence => @fields[3] // '' ) }
+        when 'POSSIBLE'       { possible       => %( :$text, question => @fields[2] // '' ) }
+        when 'IMPLEMENTATION' { implementation => %( :$text, belongs => @fields[2] // '' ) }
+        when 'NOT IZ4' | 'DOES NOT BELONG' | 'NOT IN IZ4' { not-iz4 => %( :$text, belongs => @fields[2] // '' ) }
+        default               { Nil }
+    }
+}
+
 #| Bounded evidence for the agent: the codebase's own account of itself
 #| (README, changelog, file layout), never the whole tree.
 sub gather-context(IO::Path $dir --> Str) is export {
     my @parts;
     for <README.md README.txt README>, <CHANGES.md CHANGELOG.md Changes> -> @names {
-        for @names -> $f {
-            next unless $dir.add($f).f;
-            @parts.push: "--- $f (head) ---\n" ~ $dir.add($f).slurp.lines.head(80).join("\n");
-            last;
-        }
+        my $name = @names.first({ $dir.add($_).f }) // next;
+        @parts.push: "--- $name (head) ---\n" ~ $dir.add($name).slurp.lines.head(80).join("\n");
     }
     my @files = walk($dir, 3).map(*.relative($dir)).sort.head(60);
     @parts.push: "--- file layout (up to 60 files) ---\n" ~ @files.join("\n");
@@ -1083,10 +1122,10 @@ sub fetch(Str $url, IO::Path $to --> Bool) {
 
 #| Update a standalone iz4 in place from the published files.
 sub binary-update(Bool :$check = False --> Hash) is export {
-    my $asset = own-asset() // return %( state => 'failed',
-        note => "no published iz4 for {$*KERNEL.name} on {$*KERNEL.hardware}; install from source with the install script" );
-    my $tag = latest-tag() // return %( state => 'failed', note => "could not find the latest release at {RELEASES}" );
-    my $from = "v{VERSION}";
+    my sub failed(Str $note --> Hash) { %( state => 'failed', :$note ) }
+    my $asset = own-asset() // return failed("no published iz4 for {$*KERNEL.name} on {$*KERNEL.hardware}; install from source with the install script");
+    my $tag   = latest-tag() // return failed("could not find the latest release at {RELEASES}");
+    my $from  = "v{VERSION}";
     return %( state => 'current', :$from, n => 0 ) if $tag eq $from;
     return %( state => 'behind', :$from, n => 1, commits => ("release $tag",) ) if $check;
 
@@ -1094,36 +1133,49 @@ sub binary-update(Bool :$check = False --> Hash) is export {
     $tmp.mkdir;
     my $new = $tmp.add($asset);
     fetch("{release-base($tag)}/$asset", $new) && fetch("{release-base($tag)}/$asset.sha256", $tmp.add("$asset.sha256"))
-        or return %( state => 'failed', note => "could not download $asset $tag from {release-base($tag)}" );
+        or return failed("could not download $asset $tag from {release-base($tag)}");
     my $expected = $tmp.add("$asset.sha256").slurp.lc.match(/ <[0..9a..f]> ** 64 /);
-    my $got = sha256-file($new);
-    return %( state => 'failed', note => "checksum mismatch for $asset $tag; nothing was replaced" )
-        unless $expected && ~$expected eq $got;
+    my $sha256   = sha256-file($new);
+    return failed("checksum mismatch for $asset $tag; nothing was replaced") unless $expected && ~$expected eq $sha256;
     $new.chmod(0o755);
-    my $probe = run $new.Str, 'version', :out, :err;
-    my $said = $probe.out.slurp(:close).trim; $probe.err.slurp(:close);
-    return %( state => 'failed', note => "the downloaded $asset does not run here; nothing was replaced" ) if $probe.exitcode != 0;
-    # it must answer as the version it was published as, before it takes this one's place
-    my $want = 'iz4 ' ~ $tag.subst(/^ 'v'/, '');
-    return %( state => 'failed', note => "the downloaded $asset says it is '{$said.lines.head // ''}', not $want; nothing was replaced" )
-        unless $said eq $want || $said.starts-with("$want ");
+    my $why-not = why-it-cannot-take-over($new, $asset, $tag);
+    return failed($why-not) if $why-not;
 
     my $self = $*PROGRAM.resolve;
-    # the one being replaced is kept beside it, so going back is one copy
-    my $kept;
-    if $*KERNEL.name.lc ~~ /win/ {
-        # a running .exe cannot be overwritten, but it can be renamed
-        $kept = $self.parent.add($self.basename ~ '.old');
-        $kept.unlink if $kept.e;
-        $self.rename($kept);
-    }
-    else {
-        $kept = $self.parent.add("iz4-{VERSION}");
-        unless $kept.e { (try { $self.copy($kept); $kept.chmod(0o755); True }) or $kept = IO::Path }
-    }
-    $new.rename($self) or return %( state => 'failed', note => "could not replace {$self}; is it writable?" );
-    %( state => 'updated', :$from, to => $tag, n => 1, commits => ("release $tag",), sha256 => $got,
+    my $kept = keep-the-one-being-replaced($self);
+    $new.rename($self) or return failed("could not replace {$self}; is it writable?");
+    %( state => 'updated', :$from, to => $tag, n => 1, commits => ("release $tag",), :$sha256,
        |($kept.defined ?? (kept => $kept.Str) !! ()) );
+}
+
+#| A downloaded iz4 must run here, and answer as the version it was
+#| published as, before it takes this one's place.  Says why it cannot, or
+#| nothing.
+sub why-it-cannot-take-over(IO::Path $new, Str $asset, Str $tag --> Str) {
+    my $probe = run $new.Str, 'version', :out, :err;
+    my $said  = $probe.out.slurp(:close).trim;
+    $probe.err.slurp(:close);
+    return "the downloaded $asset does not run here; nothing was replaced" if $probe.exitcode != 0;
+    my $want = 'iz4 ' ~ $tag.subst(/^ 'v'/, '');
+    return '' if $said eq $want || $said.starts-with("$want ");
+    "the downloaded $asset says it is '{$said.lines.head // ''}', not $want; nothing was replaced";
+}
+
+#| The one being replaced is kept beside it, so going back is one copy.
+#| Says where it is kept, or nothing when it could not be.
+sub keep-the-one-being-replaced(IO::Path $self --> IO::Path) {
+    return moved-aside($self) if $*KERNEL.name.lc ~~ /win/;
+    my $kept = $self.parent.add("iz4-{VERSION}");
+    return $kept if $kept.e;
+    (try { $self.copy($kept); $kept.chmod(0o755); True }) ?? $kept !! IO::Path;
+}
+
+#| A running .exe cannot be overwritten, but it can be renamed.
+sub moved-aside(IO::Path $self --> IO::Path) {
+    my $kept = $self.parent.add($self.basename ~ '.old');
+    $kept.unlink if $kept.e;
+    $self.rename($kept);
+    $kept;
 }
 
 #| The command that brings a package-installed iz4 up to date: the tool
