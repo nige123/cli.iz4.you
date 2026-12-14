@@ -49,7 +49,8 @@ sub sh(*@cmd, :$cwd = $*CWD, :%env, Str :$in --> List) {
             HOME => $HOME.Str, GIT_CONFIG_GLOBAL => $HOME.add('gitconfig').Str, IZ4_SSH_DIR => $HOME.add('no-keys').Str,
             IZ4_CHECK_CMD => "$RAKU -Ilib \{file}", |%env;
     my $p = run |@cmd, :cwd($cwd.Str), :env(%e), :out, :err, :in($in.defined);
-    if $in.defined { $p.in.print($in); try $p.in.close }
+    # a command may fail on purpose here: closing its input must not throw for it, and the code is read below
+    if $in.defined { $p.in.print($in); my $ = try $p.in.close }
     my $out = $p.out.slurp(:close); my $err = $p.err.slurp(:close);
     ($p.exitcode, $out, $err);
 }
