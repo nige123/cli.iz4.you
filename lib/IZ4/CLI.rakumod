@@ -34,35 +34,49 @@ proto MAIN(|) is export {*}
 #| and otherwise the first screen.
 sub USAGE() is export {
     my @words = @*ARGS.grep({ !.starts-with('-') });
-    my $wanted = so @*ARGS.grep('--help' | '-h' | '-?');
-    # the longest leading run of words that names a command
-    my $t;
-    for (2, 1) -> $n { last if $t.defined; $t = topic(@words.head($n).join(' ')) if @words >= $n }
-    if $wanted { print $t.defined ?? help-topic($t) !! help-index(); return }
+    my $topic = the-command-named(@words);
+    if @*ARGS.grep('--help' | '-h' | '-?') {
+        print $topic.defined ?? help-topic($topic) !! help-index();
+        return;
+    }
     my $json = so @*ARGS.grep('--json');
-    # a program that asked for JSON gets JSON, failure included
-    my sub machine(Str $message, Str $next) {
-        say json-encode(%( schema => 'iz4-error/1', outcome => 'usage',
-                           error => %( code => 'usage', message => $message, next => $next ) ));
-    }
-    if $t.defined {
-        # the flags its help never mentions: name them, since they are what it did not understand
-        my $usage = $t.usage.join(' ');
-        my @odd = @*ARGS.grep(*.starts-with('-')).map({ .subst(/ '=' .* /, '') })
-                        .grep({ $_ ne '--json' && !$usage.contains(.subst(/ ^ '--' ['/' | 'no-'] /, '--')) });
-        my $what = @odd ?? "iz4 {$t.name} did not understand {@odd.join(', ')}"
-                        !! "iz4 {$t.name} was not given what it needs";
-        return machine($what, "iz4 help {$t.name}") if $json;
-        note "$what. Here is how it is called:";
-        note help-topic($t).trim-trailing;
-    }
-    elsif @words {
-        my $text = help-for([@words[0]], :command)[0];
-        return machine($text.lines.head, 'iz4 help') if $json;
-        note $text;
-    }
-    else { print help-index() }
+    return say-how-it-is-called($topic, :$json) if $topic.defined;
+    return print help-index() unless @words;
+
+    my $text = help-for([@words[0]], :command)[0];
+    return usage-as-json($text.lines.head, 'iz4 help') if $json;
+    note $text;
 }
+
+#| The longest leading run of words that names a command: two, else one.
+sub the-command-named(@words) {
+    for (2, 1) -> $n {
+        next unless @words >= $n;
+        my $topic = topic(@words.head($n).join(' '));
+        return $topic if $topic.defined;
+    }
+    Nil;
+}
+
+#| A command we know, called in a way we do not.  The flags its help never
+#| mentions are named, since they are what it did not understand.
+sub say-how-it-is-called($topic, Bool :$json) {
+    my $usage = $topic.usage.join(' ');
+    my @odd = @*ARGS.grep(*.starts-with('-')).map({ .subst(/ '=' .* /, '') })
+                    .grep({ $_ ne '--json' && !$usage.contains(.subst(/ ^ '--' ['/' | 'no-'] /, '--')) });
+    my $what = @odd ?? "iz4 {$topic.name} did not understand {@odd.join(', ')}"
+                    !! "iz4 {$topic.name} was not given what it needs";
+    return usage-as-json($what, "iz4 help {$topic.name}") if $json;
+    note "$what. Here is how it is called:";
+    note help-topic($topic).trim-trailing;
+}
+
+#| A program that asked for JSON gets JSON, failure included.
+sub usage-as-json(Str $message, Str $next) {
+    say json-encode(%( schema => 'iz4-error/1', outcome => 'usage',
+                       error => %( code => 'usage', message => $message, next => $next ) ));
+}
+
 #| 'iz4' alone, and 'iz4 help': the first screen.  'iz4 help add': one
 #| command.  'iz4 help more': the rest.  Always short.
 multi MAIN() { print pretty(help-index()); exit 0 }

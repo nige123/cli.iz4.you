@@ -173,21 +173,19 @@ sub the-person-says-yes-to-each(IO::Path $root, %gate, @items --> Bool) {
 
 #| Yes, no, or undefined for no answer.  s shows the whole change, as Git
 #| has it, and asks the same question again; three unclear answers end it.
-sub the-answer-about(IO::Path $root, %gate, %item) {
-    my $tries = 0;
-    loop {
-        my $said = ask(%item<question> ~ ' [y yes / n no / s show the change] ');
-        return Bool without $said;                         # end of input: no answer
-        my $answer = $said.trim.lc;
-        if $answer.starts-with('s') {
-            show-the-whole-change($root, %gate, %item);
-            next;
-        }
-        return True  if $answer.starts-with('y') || $answer.starts-with('a');
-        return False if $answer.starts-with('n') || $answer.starts-with('r') || $answer.starts-with('v');
-        return Bool  if ++$tries >= 3;
-        say 'Type y if that is what you mean, n if it is not, s to see the whole change.';
+sub the-answer-about(IO::Path $root, %gate, %item, Int :$tries = 0) {
+    my $said = ask(%item<question> ~ ' [y yes / n no / s show the change] ');
+    return Bool without $said;                         # end of input: no answer
+    my $answer = $said.trim.lc;
+    if $answer.starts-with('s') {
+        show-the-whole-change($root, %gate, %item);
+        return the-answer-about($root, %gate, %item, :$tries);
     }
+    return True  if $answer.starts-with('y') || $answer.starts-with('a');
+    return False if $answer.starts-with('n') || $answer.starts-with('r') || $answer.starts-with('v');
+    return Bool  if $tries + 1 >= 3;
+    say 'Type y if that is what you mean, n if it is not, s to see the whole change.';
+    the-answer-about($root, %gate, %item, :tries($tries + 1));
 }
 
 sub show-the-whole-change(IO::Path $root, %gate, %item) {
