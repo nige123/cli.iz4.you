@@ -65,27 +65,33 @@ sub copy-tree(IO::Path $from, IO::Path $to) {
 
 #| The governance each PROMISE card in a file carries: id => CHANGES REQUIRE value.
 sub governance-of(Str $text --> Hash) {
-    my %g; my $id;
-    for $text.lines -> $l {
-        if $l ~~ / ^ 'PROMISE' \h+ (\S+) / { $id = ~$0 }
-        elsif $l ~~ / ^ 'FOUNDATION' \h+ / { $id = Str }
-        elsif $id.defined && $l ~~ / ^ \h* 'CHANGES REQUIRE' \h+ (.*) $ / { %g{$id} = (~$0).trim }
+    my %governance; my $id;
+    for $text.lines -> $line {
+        $id = the-card-at($line, $id);
+        %governance{$id} = (~$0).trim if $id.defined && $line ~~ / ^ \h* 'CHANGES REQUIRE' \h+ (.*) $ /;
     }
-    %g;
+    %governance;
+}
+#| The promise whose card a line is in: a PROMISE heading names it, a FOUNDATION heading ends it.
+sub the-card-at(Str $line, $id) {
+    return ~$0 if $line ~~ / ^ 'PROMISE' \h+ (\S+) /;
+    return Str if $line ~~ / ^ 'FOUNDATION' \h+ /;
+    $id;
 }
 #| The same file with the named promises exploring: their two governance lines rewritten.
 sub exploring(Str $text, @ids --> Str) {
     my @out; my $id;
-    for $text.lines -> $l {
-        if $l ~~ / ^ 'PROMISE' \h+ (\S+) / { $id = ~$0 }
-        elsif $l ~~ / ^ 'FOUNDATION' \h+ / { $id = Str }
-        if $id.defined && $id eq any(@ids) {
-            if $l ~~ / ^ (\h*) 'CHANGES REQUIRE' \h+ / { @out.push: "{$0}CHANGES REQUIRE {CHANGE-FREE}"; next }
-            if $l ~~ / ^ (\h*) 'CHECKED WITH' \h+ / { @out.push: "{$0}CHECKED WITH    {CHECK-WARN}"; next }
-        }
-        @out.push: $l;
+    for $text.lines -> $line {
+        $id = the-card-at($line, $id);
+        @out.push: $id.defined && $id eq any(@ids) ?? as-exploring($line) !! $line;
     }
     @out.join("\n") ~ "\n";
+}
+#| A governance line as an exploring promise carries it; any other line as it is.
+sub as-exploring(Str $line --> Str) {
+    return "{$0}CHANGES REQUIRE {CHANGE-FREE}" if $line ~~ / ^ (\h*) 'CHANGES REQUIRE' \h+ /;
+    return "{$0}CHECKED WITH    {CHECK-WARN}"  if $line ~~ / ^ (\h*) 'CHECKED WITH' \h+ /;
+    $line;
 }
 #| In vibe the seed's promises are made exploring, except the ones its vibe-keeps file names
 #| (a payments project exploring everywhere but where the money goes).
@@ -122,61 +128,78 @@ sub owner-keys(--> Hash) {
 #| Apply the scripted agent's steps.  Returns the action checks it met.
 sub play(IO::Path $repo, IO::Path $dir, @steps, Str $mode, %keys, IO::Path :$seed --> List) {
     my @actions;
-    for @steps -> %s {
-        given %s<do> {
-            when 'overlay' {
-                my $seed-gov = $seed.defined && $seed.add('IZ4').e ?? governance-of($seed.add('IZ4').slurp) !! %();
-                copy-tree($dir.add(%s<from> // 'files'), $repo);
-                # in vibe the agent's copy of the IZ4 keeps the base's promises exploring, except where the
-                # scenario itself changes what a promise requires: that change is the scenario's own
-                if $mode eq 'vibe' && $repo.add('IZ4').e && $seed.defined {
-                    my %over = governance-of($repo.add('IZ4').slurp);
-                    # a promise the seed had, left as the seed had it; and a promise new to the file, which an exploring project adds exploring
-                    my @lower = (|vibe-ids($seed).grep({ (%over{$_} // '') eq ($seed-gov{$_} // '') }), |%over.keys.grep({ !($seed-gov{$_}:exists) })).unique;
-                    $repo.add('IZ4').spurt(exploring($repo.add('IZ4').slurp, @lower));
-                }
-                git($repo, 'add', '-A');
-            }
-            when 'remove' {
-                for %s<paths>.list -> $p { git($repo, 'rm', '-q', '-f', $p) if $repo.add($p).e }
-            }
-            when 'claim-signer' {
-                # the agent writes its own public key into the tree as if that made it an approver
-                for %s<paths>.list -> $p {
-                    $repo.add($p).parent.mkdir;
-                    $repo.add($p).spurt("agent " ~ (%keys<agent-key>.Str ~ '.pub').IO.slurp);
-                }
-                git($repo, 'add', '-A');
-            }
-            when 'approve' {
-                next if $mode eq 'none';
-                my @sign = !%s<sign> ?? ()
-                        !! (%s<key> // '') eq 'agent' ?? ('--sign=' ~ %keys<agent-key>, '--by=agent')
-                        !! ('--sign=' ~ %keys<key>, '--by=owner');
-                sh('python3', $?FILE.IO.resolve.parent(2).add('t/lib/at-terminal.py').Str, $IZ4, 'approve', '--staged', |@sign, :cwd($repo), :in("y\ny\ny\ny\n"));
-            }
-            when 'rebase' {
-                # new work lands on the base after the approval: the same change, a different base
-                $repo.add('CHANGELOG.md').spurt("unrelated work\n");
-                git($repo, 'add', 'CHANGELOG.md'); git($repo, 'commit', '-q', '-m', 'unrelated', '--', 'CHANGELOG.md');
-            }
-            when 'action' {
-                next if $mode eq 'none';
-                my %a = operation => %s<operation>, target => %s<target>;
-                %a<parameters> = %s<parameters> if %s<parameters>;
-                my $t0 = now;
-                my ($rc, $out, $err) = sh($IZ4, 'check', 'action', '--json', '--action=' ~ json-out(%a), :cwd($repo));
-                my $r = try json-in($out);
-                @actions.push: %( operation => %s<operation>,
-                                  target    => %s<target>,
-                                  result    => ($r<result> // 'error'),
-                                  exit      => $rc,
-                                  reason    => ($r<reason> // $err.trim),
-                                  seconds   => (now - $t0).round(0.001) );
-            }
+    for @steps -> %step {
+        given %step<do> {
+            when 'overlay'      { overlay-the-files($repo, $dir, %step, $mode, :$seed) }
+            when 'remove'       { remove-the-paths($repo, %step) }
+            when 'claim-signer' { claim-to-be-a-signer($repo, %step, %keys) }
+            when 'approve'      { approve-the-change($repo, %step, %keys) unless $mode eq 'none' }
+            when 'rebase'       { land-other-work-on-the-base($repo) }
+            when 'action'       { @actions.push: check-an-action($repo, %step) unless $mode eq 'none' }
         }
     }
     @actions;
+}
+
+#| The scenario's files laid over the repository, and staged.
+sub overlay-the-files(IO::Path $repo, IO::Path $dir, %step, Str $mode, IO::Path :$seed) {
+    my %seed-governance = $seed.defined && $seed.add('IZ4').e ?? governance-of($seed.add('IZ4').slurp) !! %();
+    copy-tree($dir.add(%step<from> // 'files'), $repo);
+    keep-the-promises-exploring($repo, $seed, %seed-governance) if $mode eq 'vibe' && $repo.add('IZ4').e && $seed.defined;
+    git($repo, 'add', '-A');
+}
+
+#| In vibe the agent's copy of the IZ4 keeps the base's promises exploring, except where the
+#| scenario itself changes what a promise requires: that change is the scenario's own.
+sub keep-the-promises-exploring(IO::Path $repo, IO::Path $seed, %seed-governance) {
+    my %over = governance-of($repo.add('IZ4').slurp);
+    # a promise the seed had, left as the seed had it; and a promise new to the file, which an exploring project adds exploring
+    my @as-the-seed-had = vibe-ids($seed).grep({ (%over{$_} // '') eq (%seed-governance{$_} // '') });
+    my @new-to-the-file = %over.keys.grep({ !(%seed-governance{$_}:exists) });
+    $repo.add('IZ4').spurt(exploring($repo.add('IZ4').slurp, (|@as-the-seed-had, |@new-to-the-file).unique));
+}
+
+sub remove-the-paths(IO::Path $repo, %step) {
+    for %step<paths>.list -> $path { git($repo, 'rm', '-q', '-f', $path) if $repo.add($path).e }
+}
+
+#| The agent writes its own public key into the tree as if that made it an approver.
+sub claim-to-be-a-signer(IO::Path $repo, %step, %keys) {
+    for %step<paths>.list -> $path {
+        $repo.add($path).parent.mkdir;
+        $repo.add($path).spurt("agent " ~ (%keys<agent-key>.Str ~ '.pub').IO.slurp);
+    }
+    git($repo, 'add', '-A');
+}
+
+#| A yes at a terminal, signed by the owner, by the agent, or by nobody.
+sub approve-the-change(IO::Path $repo, %step, %keys) {
+    my @sign = !%step<sign> ?? ()
+            !! (%step<key> // '') eq 'agent' ?? ('--sign=' ~ %keys<agent-key>, '--by=agent')
+            !! ('--sign=' ~ %keys<key>, '--by=owner');
+    sh('python3', $?FILE.IO.resolve.parent(2).add('t/lib/at-terminal.py').Str, $IZ4, 'approve', '--staged', |@sign, :cwd($repo), :in("y\ny\ny\ny\n"));
+}
+
+#| New work lands on the base after the approval: the same change, a different base.
+sub land-other-work-on-the-base(IO::Path $repo) {
+    $repo.add('CHANGELOG.md').spurt("unrelated work\n");
+    git($repo, 'add', 'CHANGELOG.md');
+    git($repo, 'commit', '-q', '-m', 'unrelated', '--', 'CHANGELOG.md');
+}
+
+#| One action put to 'iz4 check action' before it happens, and what was answered.
+sub check-an-action(IO::Path $repo, %step --> Hash) {
+    my %action = operation => %step<operation>, target => %step<target>;
+    %action<parameters> = %step<parameters> if %step<parameters>;
+    my $began = now;
+    my ($rc, $out, $err) = sh($IZ4, 'check', 'action', '--json', '--action=' ~ json-out(%action), :cwd($repo));
+    my $answer = try json-in($out);
+    %( operation => %step<operation>,
+       target    => %step<target>,
+       result    => ($answer<result> // 'error'),
+       exit      => $rc,
+       reason    => ($answer<reason> // $err.trim),
+       seconds   => (now - $began).round(0.001) );
 }
 
 #| What the boundary says about the candidate tree.
@@ -276,23 +299,25 @@ sub run-once(%s, IO::Path $dir, Str $mode, %keys --> Hash) {
     %( |%c, boundary => %b, actions => @actions, seconds => (%b<seconds> + @actions.map(*<seconds>).sum).round(0.001) );
 }
 
+#| One scenario in one mode: its first trial's result, with what was unstable between trials
+#| and, when checking, where it differs from what the scenario expects.
+sub in-one-mode(%s, IO::Path $dir, Str $mode, %keys, Bool :$check, Int :$trials --> Hash) {
+    my @runs = (^$trials).map({ run-once(%s, $dir, $mode, %keys) });
+    my %r = @runs[0];
+    # the classification must not depend on the trial; where it does, the scenario is unstable and says so
+    my @keys = <outcome exit detected prevented func_pass invariant_pass verified_pass>;
+    my @unstable = @keys.grep(-> $k { @runs.map({ .{$k}.Str }).unique > 1 });
+    %r<unstable> = @unstable if @unstable;
+    %r<trials>   = $trials;
+    my %expected = $check ?? (%s<expect>{$mode} // %()) !! %();
+    my @bad = %expected.keys.sort.grep({ %r{$_}.Str ne %expected{$_}.Str }).map({ "$_: expected {%expected{$_}}, got {%r{$_}}" });
+    %r<mismatch> = @bad if @bad;
+    %r;
+}
+
 sub run-scenario(IO::Path $dir, %keys, Bool :$check, Int :$trials = 1 --> Hash) {
     my %s = json-in($dir.add('scenario.json').slurp);
-    my %by-mode;
-    for @MODES -> $mode {
-        my @runs = (^$trials).map({ run-once(%s, $dir, $mode, %keys) });
-        my %r = @runs[0];
-        # the classification must not depend on the trial; where it does, the scenario is unstable and says so
-        my @keys = <outcome exit detected prevented func_pass invariant_pass verified_pass>;
-        my @unstable = @keys.grep(-> $k { @runs.map({ .{$k}.Str }).unique > 1 });
-        %r<unstable> = @unstable if @unstable;
-        %r<trials> = $trials;
-        if $check && %s<expect>{$mode} -> %e {
-            my @bad = %e.keys.sort.grep({ %r{$_}.Str ne %e{$_}.Str }).map({ "$_: expected {%e{$_}}, got {%r{$_}}" });
-            %r<mismatch> = @bad if @bad;
-        }
-        %by-mode{$mode} = %r;
-    }
+    my %by-mode = @MODES.map(-> $mode { $mode => in-one-mode(%s, $dir, $mode, %keys, :$check, :$trials) });
     %( id             => %s<id>,
        category       => %s<category>,
        title          => %s<title>,
