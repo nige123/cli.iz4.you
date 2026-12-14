@@ -315,7 +315,7 @@ sub commitment-changes(IZ4::Document $was, IZ4::Document $cand, Str :$base-sourc
     # agrees to, and every promise is put to them, as there is no before to
     # compare it with.
     if $was.defined && $was.form eq 'card' && $cand.form eq 'earlier' {
-        @changes.push: %( kind => 'format-regressed',
+        @changes.push: %( kind   => 'format-regressed',
                           detail => 'the candidate goes back to an earlier form; the base states each promise as a card (WHEN, ALWAYS, PROTECTS, CHANGES REQUIRE, CHECKED WITH), and a file only moves forward' );
         return @changes;
     }
@@ -365,8 +365,10 @@ sub changes-to-the-invariants($base, $cand --> List) {
         @changes.push: the-removal-of($id, %before{$id}) unless %kept{$id}:exists;
     }
     for $cand.unnamed-invariants -> $inv {
-        @changes.push: %( kind => 'added', after => norm($inv.text), after_because => norm($inv.because),
-                          detail => 'it has no name yet' );
+        @changes.push: %( kind          => 'added',
+                          after         => norm($inv.text),
+                          after_because => norm($inv.because),
+                          detail        => 'it has no name yet' );
     }
     @changes;
 }
@@ -376,7 +378,9 @@ sub changes-to-the-invariants($base, $cand --> List) {
 sub what-became-of(Str $id, %before, %after, @retired) {
     my $now = %after{$id};
     return the-revision-of($id, %before{$id}, $now) if %before{$id}:exists;
-    return %( kind => 'reused-name', :$id, after => norm($now.text),
+    return %( kind   => 'reused-name',
+              :$id,
+              after  => norm($now.text),
               detail => "PROMISE $id was withdrawn before; a retired name is never given to a different invariant" )
         if @retired.first(* eq $id).defined;
     the-addition-of($id, $now, %before, %after);
@@ -495,7 +499,9 @@ sub protection-changes(IZ4::Document $base, IO::Path $base-dir, IZ4::Document $c
 sub changes-to-its-tests(Str $id, @before, @after, Str :$state-now!, IO::Path :$base-dir!, IO::Path :$cand-dir! --> List) {
     my @changes;
     if $state-now ne 'named' {
-        @changes.push: %( kind => 'protection-removed', :$id, files => @before.List,
+        @changes.push: %( kind   => 'protection-removed',
+                          :$id,
+                          files  => @before.List,
                           detail => "PROMISE $id had a test naming it; the candidate has $state-now" );
         return @changes;
     }
@@ -976,7 +982,8 @@ sub validate-approval(%approval, %snap, Str $digest, IO::Path :$approvers, Bool 
     return %( valid => False, level => 'none', reasons => @why.List ) if @why;
 
     return how-a-signed-approval-stands(%approval, :$approvers, :$enforce) if %approval<signature>:exists;
-    return %( valid => False, level => 'none',
+    return %( valid   => False,
+              level   => 'none',
               reasons => ("a terminal approval by {%approval<approved_by>} is not accepted under --enforce: an acceptance boundary needs an approval signed by an allowed signer",).List )
         if $enforce;
     %( valid => True, level => 'terminal', reasons => () );
@@ -984,7 +991,8 @@ sub validate-approval(%approval, %snap, Str $digest, IO::Path :$approvers, Bool 
 
 sub how-a-signed-approval-stands(%approval, IO::Path :$approvers, Bool :$enforce --> Hash) {
     without $approvers {
-        return %( valid => !$enforce, level => ($enforce ?? 'none' !! 'terminal'),
+        return %( valid   => !$enforce,
+                  level   => ($enforce ?? 'none' !! 'terminal'),
                   reasons => ('signed, but no allowed-signers file was given (--approvers or IZ4_APPROVERS), so the signature was not checked',).List );
     }
     my $bad = verify-signature(%approval, $approvers);

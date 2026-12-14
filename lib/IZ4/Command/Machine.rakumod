@@ -113,9 +113,15 @@ sub verify-command(Bool :$staged = False, Bool :$worktree = False, Str :$base, S
 sub change-options(Bool :$staged, Bool :$worktree, Str :$base, Str :$candidate, Bool :$checks, Int :$timeout, Str :$check-cmd,
                    Str :$approval, Str :$approvers --> Hash) {
     user-error('choose one of --worktree, --staged or --candidate=REV') if ($worktree, $staged, $candidate.defined).grep(?*).elems > 1;
-    %( staged => $staged, worktree => $worktree, base => $base, candidate => $candidate, checks => $checks, timeout => $timeout,
-       check-cmd => the-check-command($check-cmd), approval-file => ($approval.defined ?? $approval.IO !! IO::Path),
-       approvers => ($approvers.defined ?? $approvers.IO !! IO::Path) );
+    %( staged        => $staged,
+       worktree      => $worktree,
+       base          => $base,
+       candidate     => $candidate,
+       checks        => $checks,
+       timeout       => $timeout,
+       check-cmd     => the-check-command($check-cmd),
+       approval-file => ($approval.defined ?? $approval.IO !! IO::Path),
+       approvers     => ($approvers.defined ?? $approvers.IO !! IO::Path) );
 }
 
 #| The command that runs one linked test: the flag or IZ4_CHECK_CMD, else
@@ -136,9 +142,15 @@ sub record-last(IO::Path $root, %verdict) {
     my $mark   = %( pass => '◈', warn => '!', block => '◇', needs_human => '?' ){%verdict<result>} // '?';
     try {
         $file.parent.mkdir;
-        $file.spurt(json-encode(%( schema => 'iz4-last/1', at => DateTime.now.utc.truncated-to('second').Str, tool => %verdict<tool>,
-                                    check => 'verify', result => %verdict<result>, reason => %verdict<reason>, mark => $mark,
-                                    line => "$mark IZ4: {%verdict<reason>}", unseen => +unseen-of($root)<items>.keys,
-                                    tree => ((%verdict<evidence><gate> // {})<candidate> // '') )) ~ "\n");
+        $file.spurt(json-encode(%( schema => 'iz4-last/1',
+                                   at     => DateTime.now.utc.truncated-to('second').Str,
+                                   tool   => %verdict<tool>,
+                                   check  => 'verify',
+                                   result => %verdict<result>,
+                                   reason => %verdict<reason>,
+                                   mark   => $mark,
+                                   line   => "$mark IZ4: {%verdict<reason>}",
+                                   unseen => +unseen-of($root)<items>.keys,
+                                   tree   => ((%verdict<evidence><gate> // {})<candidate> // '') )) ~ "\n");
     }
 }

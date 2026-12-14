@@ -61,8 +61,13 @@ sub gate-command(Str :$base, Str :$candidate, Bool :$enforce, Bool :$json, Bool 
 
 #| The check could not complete, which is never a pass.
 sub say-it-could-not-run(Str $why, Bool :$enforce, Bool :$json --> Int) {
-    my %result = schema => GATE-SCHEMA, outcome => 'error', mode => ($enforce ?? 'enforce' !! 'advisory'),
-                 detail => $why, exit_code => 1, next => ('fix the cause above, then run iz4 gate again',).List;
+    my %result =
+        schema    => GATE-SCHEMA,
+        outcome   => 'error',
+        mode      => ($enforce ?? 'enforce' !! 'advisory'),
+        detail    => $why,
+        exit_code => 1,
+        next      => ('fix the cause above, then run iz4 gate again',).List;
     if $json {
         say json-encode(%result);
         return 1;

@@ -76,10 +76,18 @@ like $bare.errors[0].Str, /'holds.shop.example.com has no PROTECTS'/, 'and is na
 for <owner-adjusted.honeywillow.com owner-adjusted.prices.honeywillow.com a.b.co x-1.shop2.example.com> -> $good {
     is identity-problem($good), '', "$good is a name an invariant can have";
 }
-for ('Owner.shop.example.com' => 'lower case', 'owner adjusted.shop.example.com' => 'space', 'owner_adjusted.shop.example.com' => 'a-z, 0-9',
-     'owner..example.com' => 'both sides', '-owner.shop.example.com' => 'hyphen', 'owner.com' => 'a name and a domain',
-     'owner-adjusted' => 'a name and a domain', '7' => 'a name and a domain', 'a.b.42' => 'has a letter', '5.shop.example.com' => 'a number is not a name',
-     '2024.shop.example.com' => 'a number is not a name', '' => 'empty') -> (:key($bad), :value($why)) {
+for ('Owner.shop.example.com'          => 'lower case',
+     'owner adjusted.shop.example.com' => 'space',
+     'owner_adjusted.shop.example.com' => 'a-z, 0-9',
+     'owner..example.com'              => 'both sides',
+     '-owner.shop.example.com'         => 'hyphen',
+     'owner.com'                       => 'a name and a domain',
+     'owner-adjusted'                  => 'a name and a domain',
+     '7'                               => 'a name and a domain',
+     'a.b.42'                          => 'has a letter',
+     '5.shop.example.com'              => 'a number is not a name',
+     '2024.shop.example.com'           => 'a number is not a name',
+     ''                                => 'empty') -> (:key($bad), :value($why)) {
     ok identity-problem($bad).contains($why), "'$bad' is refused: $why";
 }
 ok is-identity('x.cli.iz4.you') && !reserved-identity('x.cli.iz4.you'), 'a deeper name under iz4.you is an ordinary name';

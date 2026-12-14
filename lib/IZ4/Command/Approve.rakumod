@@ -115,8 +115,10 @@ sub changed-once(@protections --> List) {
 sub one-question-for(@protections --> Hash) {
     my %first     = @protections[0];
     my $rewritten = %first<kind> eq 'protection-rewritten';
-    %( changes => (), protections => @protections.List, files => (%first<files> // ()).List,
-       question => $rewritten ?? "Does it still protect {@protections == 1 ?? 'it' !! 'them'}?" !! 'Is that right?' );
+    %( changes     => (),
+       protections => @protections.List,
+       files       => (%first<files> // ()).List,
+       question    => $rewritten ?? "Does it still protect {@protections == 1 ?? 'it' !! 'them'}?" !! 'Is that right?' );
 }
 
 #| One item in words, and under a changed test the lines that changed in

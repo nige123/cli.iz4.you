@@ -381,19 +381,24 @@ sub ensure-driver(--> Hash) is export {
 #| The newest published 321 is here: it drives a harness, or it is too old to.
 sub what-the-published-one-can-do(%installed --> Hash) {
     with driver-binary() {
-        return %( state => (%installed<state> eq 'current' ?? 'ready' !! %installed<state>), binary => $_, version => launcher-version($_),
-                  from => (%installed<from> // ''), path => (%installed<path> // $_) );
+        return %( state   => (%installed<state> eq 'current' ?? 'ready' !! %installed<state>),
+                  binary  => $_,
+                  version => launcher-version($_),
+                  from    => (%installed<from> // ''),
+                  path    => (%installed<path> // $_) );
     }
     my $version = %installed<version> // '';
-    %( state => 'too-old', :$version, path => (%installed<path> // ''),
-       note => "321 {$version || '(unknown version)'} is the newest published, and driving an agent harness needs {DRIVER-MIN-VERSION} or later" );
+    %( state => 'too-old',
+       :$version,
+       path  => (%installed<path> // ''),
+       note  => "321 {$version || '(unknown version)'} is the newest published, and driving an agent harness needs {DRIVER-MIN-VERSION} or later" );
 }
 
 #| A 321 someone else put here is left alone, and said to be too old.
 sub one-iz4-did-not-install(%installed --> Hash) {
     my $here = launcher-binary();
     %( state => 'foreign',
-       note => %installed<note> ~ ($here.defined ?? "; it is {launcher-version($here)}, and driving an agent harness needs {DRIVER-MIN-VERSION} or later" !! '') );
+       note  => %installed<note> ~ ($here.defined ?? "; it is {launcher-version($here)}, and driving an agent harness needs {DRIVER-MIN-VERSION} or later" !! '') );
 }
 
 #| The whole step: ensure the driver, then ask it to wire and verify iz4 in
@@ -409,6 +414,10 @@ sub ensure-enforcement(IO::Path :$root! --> Hash) is export {
     my @h = @(%e<harnesses> // []);
     my $failed = so @h.grep({ (.<action> // '') eq 'failed' });
     my $level = driver-level(%e);
-    %( driver => %d, report => %e, level => $level, failed => $failed, detected => so(@h.grep({ .<detected> })),
-       active => !$failed && $level ne 'none' );
+    %( driver   => %d,
+       report   => %e,
+       level    => $level,
+       failed   => $failed,
+       detected => so(@h.grep({ .<detected> })),
+       active   => !$failed && $level ne 'none' );
 }

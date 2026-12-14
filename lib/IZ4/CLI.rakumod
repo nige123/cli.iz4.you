@@ -73,8 +73,9 @@ sub say-how-it-is-called($topic, Bool :$json) {
 
 #| A program that asked for JSON gets JSON, failure included.
 sub usage-as-json(Str $message, Str $next) {
-    say json-encode(%( schema => 'iz4-error/1', outcome => 'usage',
-                       error => %( code => 'usage', message => $message, next => $next ) ));
+    say json-encode(%( schema  => 'iz4-error/1',
+                       outcome => 'usage',
+                       error   => %( code => 'usage', message => $message, next => $next ) ));
 }
 
 #| 'iz4' alone, and 'iz4 help': the first screen.  'iz4 help add': one

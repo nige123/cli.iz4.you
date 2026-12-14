@@ -41,8 +41,14 @@ class Wiring is export {
 
         with $launcher { %status<launcher> = %( binary => $_, version => launcher-version($_) ) }
         %status<hooks> = %enforcement ?? driver-level(%enforcement) !! @legacy ?? 'aware' !! 'unknown';
-        %status<legacy_hooks> = %( harness => 'claude_code', file => LEGACY-SETTINGS, events => [ |@legacy ],
-            managed_by => 'legacy iz4 wiring', enforcement => 'aware', migration => legacy-migration() ) if @legacy;
+        %status<legacy_hooks> = %(
+            harness     => 'claude_code',
+            file        => LEGACY-SETTINGS,
+            events      => [ |@legacy ],
+            managed_by  => 'legacy iz4 wiring',
+            enforcement => 'aware',
+            migration   => legacy-migration(),
+        ) if @legacy;
         %status<enforcement> = %enforcement if %enforcement;
         self.new(:$path, :$root, :%status, :$launcher, :$driver, :%enforcement, :@legacy);
     }

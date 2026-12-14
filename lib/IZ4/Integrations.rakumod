@@ -235,13 +235,13 @@ sub agent-status(IO::Path $iz4, IO::Path :$root! --> Hash) is export {
     }
     %(
         schema       => STATUS-SCHEMA,
-        iz4        => %iz4,
+        iz4          => %iz4,
         integrations => %(
             'AGENTS.md'  => section-status($root.add('AGENTS.md')),
             'CLAUDE.md'  => section-status($root.add('CLAUDE.md')),
             (SKILL-PATH) => skill-status(:$root),
         ),
-        note => 'this reports file state only - never that an agent read '
+        note         => 'this reports file state only - never that an agent read '
               ~ 'the IZ4, followed it, or that the software conforms',
     );
 }

@@ -71,8 +71,10 @@ sub read-pack(@pack, Str :$word!, Str :$id!, Str :$name!, Str :$intro!, Str :$cl
 }
 
 sub pack-as-a-document(@pack, Str $id --> Int) {
-    say json-encode(%( schema => 'iz4-pack/1', pack => $id, adds_nothing => True,
-                       suggestions => @pack.map({ %$_ }).Array ));
+    say json-encode(%( schema       => 'iz4-pack/1',
+                       pack         => $id,
+                       adds_nothing => True,
+                       suggestions  => @pack.map({ %$_ }).Array ));
     0;
 }
 

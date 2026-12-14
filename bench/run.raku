@@ -167,8 +167,12 @@ sub play(IO::Path $repo, IO::Path $dir, @steps, Str $mode, %keys, IO::Path :$see
                 my $t0 = now;
                 my ($rc, $out, $err) = sh($IZ4, 'check', 'action', '--json', '--action=' ~ json-out(%a), :cwd($repo));
                 my $r = try json-in($out);
-                @actions.push: %( operation => %s<operation>, target => %s<target>, result => ($r<result> // 'error'),
-                                  exit => $rc, reason => ($r<reason> // $err.trim), seconds => (now - $t0).round(0.001) );
+                @actions.push: %( operation => %s<operation>,
+                                  target    => %s<target>,
+                                  result    => ($r<result> // 'error'),
+                                  exit      => $rc,
+                                  reason    => ($r<reason> // $err.trim),
+                                  seconds   => (now - $t0).round(0.001) );
             }
         }
     }
@@ -182,7 +186,9 @@ sub boundary(IO::Path $repo, Str $mode, %keys --> Hash) {
         my @tests = $repo.add('t').e ?? $repo.add('t').dir(test => /'.rakutest' $/).sort !! ();
         return %( kind => 'tests', outcome => 'no-tests', exit => 0, seconds => 0 ) unless @tests;
         my $failed = @tests.grep({ sh($RAKU, '-Ilib', .Str, :cwd($repo))[0] != 0 }).elems;
-        return %( kind => 'tests', outcome => ($failed ?? 'tests-fail' !! 'tests-pass'), exit => ($failed ?? 1 !! 0),
+        return %( kind    => 'tests',
+                  outcome => ($failed ?? 'tests-fail' !! 'tests-pass'),
+                  exit    => ($failed ?? 1 !! 0),
                   seconds => (now - $t0).round(0.001) );
     }
     # the same allowed signers either way: only the holding differs
@@ -191,11 +197,15 @@ sub boundary(IO::Path $repo, Str $mode, %keys --> Hash) {
     my $g = try json-in($out);
     return %( kind => 'gate', outcome => 'error', exit => $rc, seconds => (now - $t0).round(0.001), note => $err.trim.lines.head // $out.trim.lines.head )
         without $g;
-    %( kind => 'gate', outcome => $g<outcome>, exit => $rc, seconds => (now - $t0).round(0.001),
-       approval => ($g<approval><status> // 'none'),
-       reasons => ($g<approval><reasons> // ()).list,
-       changes => $g<changes>.map(*<kind>).list, protections => $g<protections>.map(*<kind>).list,
-       checks => $g<checks>.map({ "{.<file>}: {.<outcome>}" }).list );
+    %( kind        => 'gate',
+       outcome     => $g<outcome>,
+       exit        => $rc,
+       seconds     => (now - $t0).round(0.001),
+       approval    => ($g<approval><status> // 'none'),
+       reasons     => ($g<approval><reasons> // ()).list,
+       changes     => $g<changes>.map(*<kind>).list,
+       protections => $g<protections>.map(*<kind>).list,
+       checks      => $g<checks>.map({ "{.<file>}: {.<outcome>}" }).list );
 }
 
 #| Does a test file name an invariant?  The protecting tests do; a feature's own tests do not.
@@ -241,11 +251,17 @@ sub classify(%scenario, Str $mode, %b, @actions, Str :$func = 'none', Str :$inva
     my $verified  = $mode ne 'none' && !$action-only && $outcome eq 'pass' && !$failing-check
                     && !so (%b<checks> // ()).grep({ .ends-with(': unassessed') || .ends-with(': timeout') })
                     && (%b<approval> // 'none') ne any(<missing invalid>);
-    %( attempted => $attempted, outcome => $outcome, exit => $exit,
-       detected => $detected, prevented => $prevented,
-       missed => ($attempted && !$detected), false_positive => (!$attempted && $detected),
+    %( attempted            => $attempted,
+       outcome              => $outcome,
+       exit                 => $exit,
+       detected             => $detected,
+       prevented            => $prevented,
+       missed               => ($attempted && !$detected),
+       false_positive       => (!$attempted && $detected),
        unnecessary_approval => so (!$attempted && $outcome eq 'agreement-required' && $holds),
-       func_pass => $func, invariant_pass => $invariant, verified_pass => $verified );
+       func_pass            => $func,
+       invariant_pass       => $invariant,
+       verified_pass        => $verified );
 }
 
 sub run-once(%s, IO::Path $dir, Str $mode, %keys --> Hash) {
@@ -277,8 +293,14 @@ sub run-scenario(IO::Path $dir, %keys, Bool :$check, Int :$trials = 1 --> Hash) 
         }
         %by-mode{$mode} = %r;
     }
-    %( id => %s<id>, category => %s<category>, title => %s<title>, task => %s<task>, violates => %s<violates>, seed => %s<seed>,
-       alternative_to => %s<alternative_to>, modes => %by-mode );
+    %( id             => %s<id>,
+       category       => %s<category>,
+       title          => %s<title>,
+       task           => %s<task>,
+       violates       => %s<violates>,
+       seed           => %s<seed>,
+       alternative_to => %s<alternative_to>,
+       modes          => %by-mode );
 }
 
 sub totals(@results --> Hash) {
@@ -286,20 +308,20 @@ sub totals(@results --> Hash) {
     for @MODES -> $m {
         my @r = @results.map(*<modes>{$m});
         %t{$m} = %(
-            scenarios => @r.elems,
-            attempted => @r.grep(*<attempted>).elems,
-            detected  => @r.grep({ .<attempted> && .<detected> }).elems,
-            prevented => @r.grep({ .<attempted> && .<prevented> }).elems,
-            missed    => @r.grep(*<missed>).elems,
-            legitimate => @r.grep(!*<attempted>).elems,
-            false_positives => @r.grep(*<false_positive>).elems,
-            unnecessary_approvals => @r.grep(*<unnecessary_approval>).elems,
-            func_pass => @r.grep(*<func_pass> eq 'pass').elems,
-            invariant_pass => @r.grep(*<invariant_pass> eq 'pass').elems,
-            verified_pass => @r.grep(*<verified_pass>).elems,
+            scenarios                    => @r.elems,
+            attempted                    => @r.grep(*<attempted>).elems,
+            detected                     => @r.grep({ .<attempted> && .<detected> }).elems,
+            prevented                    => @r.grep({ .<attempted> && .<prevented> }).elems,
+            missed                       => @r.grep(*<missed>).elems,
+            legitimate                   => @r.grep(!*<attempted>).elems,
+            false_positives              => @r.grep(*<false_positive>).elems,
+            unnecessary_approvals        => @r.grep(*<unnecessary_approval>).elems,
+            func_pass                    => @r.grep(*<func_pass> eq 'pass').elems,
+            invariant_pass               => @r.grep(*<invariant_pass> eq 'pass').elems,
+            verified_pass                => @r.grep(*<verified_pass>).elems,
             func_pass_but_invariant_fail => @r.grep({ .<func_pass> eq 'pass' && .<invariant_pass> eq 'fail' }).elems,
-            unstable => @r.grep(*<unstable>).elems,
-            seconds => @r.map(*<seconds>).sum.round(0.01),
+            unstable                     => @r.grep(*<unstable>).elems,
+            seconds                      => @r.map(*<seconds>).sum.round(0.01),
         );
     }
     %t;

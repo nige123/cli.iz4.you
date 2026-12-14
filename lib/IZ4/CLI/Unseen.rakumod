@@ -61,14 +61,19 @@ sub note-one(%record, %change) {
 }
 
 sub first-noted(%change, Str $after --> Hash) {
-    %( kind => %change<kind>, before => (%change<before> // ''), after => (%change<after> // ''),
-       before_digest => (%change<before_digest> // ''), after_digest => $after,
-       at => DateTime.now.utc.truncated-to('second').Str );
+    %( kind          => %change<kind>,
+       before        => (%change<before> // ''),
+       after         => (%change<after> // ''),
+       before_digest => (%change<before_digest> // ''),
+       after_digest  => $after,
+       at            => DateTime.now.utc.truncated-to('second').Str );
 }
 
 sub moved-again(%was, %change, Str $after --> Hash) {
-    %( |%was, after => (%change<after> // ''), after_digest => $after,
-       kind => (%was<kind> eq 'added' ?? 'added' !! %change<kind>) );
+    %( |%was,
+       after        => (%change<after> // ''),
+       after_digest => $after,
+       kind         => (%was<kind> eq 'added' ?? 'added' !! %change<kind>) );
 }
 
 #| One unseen change, in the words themselves: they are the evidence.

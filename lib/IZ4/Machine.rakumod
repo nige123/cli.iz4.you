@@ -49,9 +49,17 @@ sub machine-error(Str $message) { X::IZ4.new(:$message).throw }
 #| answer.
 sub discover(IO::Path $dir = $*CWD --> Hash) is export {
     my $file = find-root($dir);
-    my %r = schema => DISCOVER-SCHEMA, tool => "iz4/{VERSION}", present => False,
-            file => Str, sha256 => Str, valid => False, errors => [], invariants => [],
-            format => Str, namespace => Str;
+    my %r =
+        schema     => DISCOVER-SCHEMA,
+        tool       => "iz4/{VERSION}",
+        present    => False,
+        file       => Str,
+        sha256     => Str,
+        valid      => False,
+        errors     => [],
+        invariants => [],
+        format     => Str,
+        namespace  => Str;
     return %r without $file;
     my $doc = IZ4::Document.load($file);
     %r<present> = True;
@@ -73,15 +81,21 @@ sub discover(IO::Path $dir = $*CWD --> Hash) is export {
 sub effective-list(IZ4::Document $doc --> Array) {
     my @out;
     for (FOUNDATION-CARD) -> %f {
-        @out.push: %( id => %f<id>, foundation => True, summary => %f<always>.list[0], reach => %f<when>,
-                      digest => sha256-text(canonical-card(%f<id>, %f<when>, %f<always>.list, %f<protects>.list)), foundation_order => %f<legacy> );
+        @out.push: %( id               => %f<id>,
+                      foundation       => True,
+                      summary          => %f<always>.list[0],
+                      reach            => %f<when>,
+                      digest           => sha256-text(canonical-card(%f<id>, %f<when>, %f<always>.list, %f<protects>.list)),
+                      foundation_order => %f<legacy> );
     }
     my %seen;
     for $doc.invariants.grep(*.id.defined) -> $inv {
         next if %seen{$inv.id}++;
-        @out.push: %( id => $inv.id, foundation => False, summary => first-sentence($inv.text),
+        @out.push: %( id         => $inv.id,
+                      foundation => False,
+                      summary    => first-sentence($inv.text),
                       |($inv.reach.defined ?? (reach => $inv.reach) !! ()),
-                      digest => invariant-digest-of($inv) );
+                      digest     => invariant-digest-of($inv) );
     }
     @out;
 }
@@ -132,17 +146,17 @@ sub context(IO::Path $iz4 --> Hash) is export {
 
 sub result-doc(Str $check, Str $result, Str $reason, IO::Path $iz4?, :@invariants, :%evidence, :$proposed, Str :$limits = '' --> Hash) {
     %(
-        schema => CHECK-SCHEMA,
-        tool   => "iz4/{VERSION}",
-        check  => $check,
-        result => $result,
-        reason => $reason,
+        schema                    => CHECK-SCHEMA,
+        tool                      => "iz4/{VERSION}",
+        check                     => $check,
+        result                    => $result,
+        reason                    => $reason,
         invariants_considered     => @invariants.map(*.Str).unique.sort.Array,
         evidence                  => %evidence,
         proposed_invariant_change => $proposed,
-        iz4    => ($iz4.defined ?? %( file => $iz4.Str, sha256 => sha256-file($iz4) ) !! %( file => Str, sha256 => Str )),
-        limits => $limits,
-        exit_code => result-exit($result),
+        iz4                       => ($iz4.defined ?? %( file => $iz4.Str, sha256 => sha256-file($iz4) ) !! %( file => Str, sha256 => Str )),
+        limits                    => $limits,
+        exit_code                 => result-exit($result),
     );
 }
 
@@ -218,9 +232,12 @@ sub it-changes-the-iz4(%action, IO::Path $iz4, IZ4::Document $doc, Str :$operati
         "this action changes $what, which records what the project's owner decided must remain true; only a person who owns the project can agree to that",
         $iz4, :invariants($doc.invariants.map(*.id).grep(*.defined)),
         :evidence(%( rule => 'iz4-file', operation => $operation, target => $what )),
-        :proposed(%( kind => 'edit', target => $what,
-            summary => "the action would $operation $what",
-            agree_with => "make the change, then let a person run 'iz4 approve' on it; 'iz4 check change' shows exactly what it alters" )),
+        :proposed(%(
+            kind       => 'edit',
+            target     => $what,
+            summary    => "the action would $operation $what",
+            agree_with => "make the change, then let a person run 'iz4 approve' on it; 'iz4 check change' shows exactly what it alters",
+        )),
         :limits('the content of the change was not examined; check change does that once the change exists'));
 }
 
@@ -243,8 +260,10 @@ sub nothing-to-decide(%action, IO::Path $iz4, IZ4::Document $doc, Str :$operatio
     my @touched = $text.trim ?? touched-invariants($doc, "+++ b/$rel\n" ~ $text.lines.map({ "+$_" }).join("\n")) !! ();
     result-doc('action', PASS, 'nothing about this action needs an invariant decision',
         $iz4, :invariants(@touched.map(*<id>).grep(*.defined)),
-        :evidence(%( rule => 'none', operation => $operation, target => $rel,
-                     touched => @touched.map({ %( id => .<id>, terms => .<terms>.Array ) }).Array )),
+        :evidence(%( rule      => 'none',
+                     operation => $operation,
+                     target    => $rel,
+                     touched   => @touched.map({ %( id => .<id>, terms => .<terms>.Array ) }).Array )),
         :limits('whether this action honours the invariants was not assessed: only that it does not change the IZ4 or a test that names an invariant. Invariants listed as considered are those whose own words appear in the action, as a pointer for review'));
 }
 
@@ -512,17 +531,31 @@ sub check-lines(%r --> List) is export {
 #| The three questions, in order, with what each is for.
 sub draft-questions(--> Hash) is export {
     %(
-        schema => DRAFT-SCHEMA, tool => "iz4/{VERSION}", kind => 'questions',
-        questions => [
-            %( id => 'where',    clause => 'WHERE',    prompt => REACH-QUESTION, required => True, max_words => DRAFT-REACH-WORDS,
-               help => 'The situation this applies in: which data, actions or moments. Not who benefits, and not "the system".' ),
-            %( id => 'always',   clause => 'ALWAYS',   prompt => 'What must remain true there, whatever is rebuilt?', required => True, max_words => DRAFT-WORDS,
-               help => 'One or two sentences: a state about the system, or a duty on whoever acts. Must, never and only are welcome. ' ~ REWRITE-TEST ),
-            %( id => 'protects', clause => 'PROTECTS', prompt => PROTECTS-QUESTION, required => True, max_words => DRAFT-BECAUSE-WORDS,
-               help => 'What must not be defeated: a durable interest or boundary, as a noun phrase, never a sentence. Prefer the owner\'s privacy and control over disclosure to one consequence of losing it. ' ~ NOTHING-PROTECTED ),
+        schema      => DRAFT-SCHEMA,
+        tool        => "iz4/{VERSION}",
+        kind        => 'questions',
+        questions   => [
+            %( id        => 'where',
+               clause    => 'WHERE',
+               prompt    => REACH-QUESTION,
+               required  => True,
+               max_words => DRAFT-REACH-WORDS,
+               help      => 'The situation this applies in: which data, actions or moments. Not who benefits, and not "the system".' ),
+            %( id        => 'always',
+               clause    => 'ALWAYS',
+               prompt    => 'What must remain true there, whatever is rebuilt?',
+               required  => True,
+               max_words => DRAFT-WORDS,
+               help      => 'One or two sentences: a state about the system, or a duty on whoever acts. Must, never and only are welcome. ' ~ REWRITE-TEST ),
+            %( id        => 'protects',
+               clause    => 'PROTECTS',
+               prompt    => PROTECTS-QUESTION,
+               required  => True,
+               max_words => DRAFT-BECAUSE-WORDS,
+               help      => 'What must not be defeated: a durable interest or boundary, as a noun phrase, never a sentence. Prefer the owner\'s privacy and control over disclosure to one consequence of losing it. ' ~ NOTHING-PROTECTED ),
         ],
         golden_test => GOLDEN-TEST,
-        note => 'a person decides what must remain true; these questions help them say it',
+        note        => 'a person decides what must remain true; these questions help them say it',
     );
 }
 

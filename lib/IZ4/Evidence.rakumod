@@ -137,8 +137,17 @@ sub opening-words(Str $text --> Str) is export {
 #| extension says nothing.  .t is Perl's and Raku's alike: the file says
 #| which.
 sub file-language(IO::Path $f --> Str) is export {
-    my %by-ext = rakutest => 'raku', t => 'perl', go => 'go', py => 'python',
-        rb => 'ruby', rs => 'rust', ts => 'typescript', tsx => 'typescript', js => 'javascript', mjs => 'javascript';
+    my %by-ext =
+        rakutest => 'raku',
+        t        => 'perl',
+        go       => 'go',
+        py       => 'python',
+        rb       => 'ruby',
+        rs       => 'rust',
+        ts       => 'typescript',
+        tsx      => 'typescript',
+        js       => 'javascript',
+        mjs      => 'javascript';
     my $ext = $f.extension;
     return Str unless %by-ext{$ext}:exists;
     if $ext eq 't' {

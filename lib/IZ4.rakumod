@@ -1144,7 +1144,12 @@ sub binary-update(Bool :$check = False --> Hash) is export {
     my $self = $*PROGRAM.resolve;
     my $kept = keep-the-one-being-replaced($self);
     $new.rename($self) or return failed("could not replace {$self}; is it writable?");
-    %( state => 'updated', :$from, to => $tag, n => 1, commits => ("release $tag",), :$sha256,
+    %( state   => 'updated',
+       :$from,
+       to      => $tag,
+       n       => 1,
+       commits => ("release $tag",),
+       :$sha256,
        |($kept.defined ?? (kept => $kept.Str) !! ()) );
 }
 
@@ -1195,8 +1200,9 @@ sub self-update(Bool :$check = False --> Hash) is export {
     # package manager installed (zef, from raku.land).  Replacing it with a
     # downloaded file would corrupt that installation, so say whose job the
     # update is and touch nothing.
-    return %( state => 'managed', from => VERSION,
-              note => "this iz4 was installed as a Raku distribution; upgrade it with: {package-update-command()}" )
+    return %( state => 'managed',
+              from  => VERSION,
+              note  => "this iz4 was installed as a Raku distribution; upgrade it with: {package-update-command()}" )
         if !own-checkout().defined && !program-is-binary();
     my $root = own-checkout() // return binary-update(:$check);
     my $marker = $root.add('bin').add('iz4');

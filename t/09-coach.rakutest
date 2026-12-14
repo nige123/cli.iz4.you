@@ -15,8 +15,8 @@ sub coach(@answers, *%opts) {
     my @said;
     my @queue = @answers;
     my %r = coach-invariant(
-        ask  => -> $prompt { @said.push: $prompt; @queue ?? @queue.shift !! Str },
-        tell => -> $line   { @said.push: $line },
+        ask      => -> $prompt { @said.push: $prompt; @queue ?? @queue.shift !! Str },
+        tell     => -> $line   { @said.push: $line },
         for-what => 'Helping people find work they love to do.',
         for-who  => 'People looking for work.',
         |%opts);
@@ -79,7 +79,8 @@ like $said, /'WHEN' .* 'PROTECTS'/, 'then what it covers and whose what it prote
 is $r<because>, 'A hidden search for work can cost someone their current job.', 'PROTECTS kept';
 nok $r<name>.defined || $r<id>.defined || $r<number>.defined, 'the coach settles the words; it never makes up a name';
 ($r, $said) = coach(['y', 'a profile is private', 'A hidden search for work can cost someone their current job.', 'y'],
-    candidate => 'Private profiles never appear in public search.', name => 'private-profiles.shop.example.com');
+    candidate => 'Private profiles never appear in public search.',
+    name      => 'private-profiles.shop.example.com');
 like $said, /'Add it as PROMISE private-profiles.shop.example.com? [Y/n]'/, 'a name already chosen is shown whole at the confirmation';
 
 ($r, $said) = coach(['n'], candidate => 'Profile photos are square.');
@@ -103,7 +104,8 @@ is $r<outcome>, 'add', 'but never refused: the person decides';
 is $r<because>, 'They are private.', 'and their second answer stands';
 ($r, $said) = coach(['y', 'a profile is private', 'They must be private.', '', 'y'], candidate => 'Private profiles are private.');
 is $r<because>, 'They must be private.', 'enter keeps it as written';
-($r, $said) = coach(['y', 'a profile is private', 'They must be private.', '', 'y'], candidate => 'Private profiles are private.',
+($r, $said) = coach(['y', 'a profile is private', 'They must be private.', '', 'y'],
+    candidate         => 'Private profiles are private.',
     suggested-because => 'A person looking for work keeps it from their employer.');
 like $said, /'suggestion: A person looking for work'/, 'a suggestion that explains something is offered';
 is $r<because>, 'A person looking for work keeps it from their employer.', 'and enter takes it';

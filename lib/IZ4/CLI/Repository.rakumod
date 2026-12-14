@@ -102,8 +102,13 @@ sub record-checks(IO::Path $root, @checks, Str :$tree = tree-id($root), :%enforc
     my $record = checks-record($root) // return;
     $record.parent.mkdir;
     $record.spurt(json-encode(%(
-        schema => 'iz4-checks/2', at => DateTime.now.utc.Str, tree => $tree, checks => @checks.List,
-        enforcement => %enforcement, launcher => ($launcher // ''), cmd => $cmd )));
+        schema      => 'iz4-checks/2',
+        at          => DateTime.now.utc.Str,
+        tree        => $tree,
+        checks      => @checks.List,
+        enforcement => %enforcement,
+        launcher    => ($launcher // ''),
+        cmd         => $cmd )));
 }
 
 #| The last run, if it still speaks for this tree: the tree is the same,

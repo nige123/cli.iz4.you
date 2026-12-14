@@ -36,8 +36,14 @@ sub stub-launcher(IO::Path :$dir = temp-dir() --> IO::Path) {
 }
 
 sub receipt-line(Str $status, Str :$summary = '', Str :$blocked = '' --> Str) {
-    json-encode(%( schema => 'run-receipt.v1', status => $status, summary => $summary, blockedOn => $blocked,
-        denied => %( reason => 'the work package is invalid', details => ['objective: is required'] ), evidence => %( errors => ['boom'] ) )) ~ "\n";
+    json-encode(%(
+        schema    => 'run-receipt.v1',
+        status    => $status,
+        summary   => $summary,
+        blockedOn => $blocked,
+        denied    => %( reason => 'the work package is invalid', details => ['objective: is required'] ),
+        evidence  => %( errors => ['boom'] ),
+    )) ~ "\n";
 }
 
 # ---- with 321 installed --------------------------------------------------------

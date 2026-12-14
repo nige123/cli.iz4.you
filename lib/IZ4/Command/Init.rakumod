@@ -53,7 +53,7 @@ sub say-what-every-iz4-carries() {
     calm("What every IZ4 carries",
          'The foundation, word for word, beginning with Invariant Zero: humans first.',
          'Your own promises say when they apply (WHEN), what must remain true (ALWAYS), whose what they protect (PROTECTS), what a change to them requires and how they are checked.',
-         :next(['add' => 'one promise, one question at a time',
+         :next(['add'        => 'one promise, one question at a time',
                 'establish NAME' => 'when a promise is agreed: a change to it then waits for your yes',
                 'foundation' => 'the words every IZ4 carries']));
 }

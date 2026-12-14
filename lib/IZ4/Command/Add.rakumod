@@ -71,7 +71,8 @@ sub coach-into(IO::Path $path, Str :$candidate, Str :$suggested-because, Str :$n
     my $doc = cards-of($path);
     my %coached = coach-invariant(
         :&ask, :&tell, :$candidate, :$suggested-because,
-        for-what => $doc.for-what, for-who => $doc.for-who);
+        for-what => $doc.for-what,
+        for-who  => $doc.for-who);
     given %coached<outcome> {
         when 'add'     { add-what-was-coached($path, %coached, :$name, :$namespace) }
         when 'skipped' { say ''; say '  · Nothing added.' }
@@ -195,8 +196,12 @@ sub promises-of-file(IZ4::Document $doc --> List) {
         $short eq $id ?? $id.split('.')[0] !! $short.split('.').tail;
     }
     $doc.invariants.grep({ .id.defined && (.kind // '') eq 'PROMISE' }).map({
-        %( short => short-of(.id), id => .id, when => .reach // '',
-           always => .always-items.List, protects => .protects-items.List, origin => .id )
+        %( short    => short-of(.id),
+           id       => .id,
+           when     => .reach // '',
+           always   => .always-items.List,
+           protects => .protects-items.List,
+           origin   => .id )
     }).List;
 }
 
@@ -205,8 +210,10 @@ sub promises-of-file(IZ4::Document $doc --> List) {
 sub list-what-is-offered(@offered, Str :$source!, Str :$label!, Bool :$json, Bool :$brief --> Int) {
     if $json {
         say json-encode(%(
-            schema => 'iz4-add-from/1', source => $source, adds_nothing => True,
-            promises => @offered.map({ %( name => .<short>, when => .<when>, always => .<always>.Array, protects => .<protects>.Array ) }).Array ));
+            schema       => 'iz4-add-from/1',
+            source       => $source,
+            adds_nothing => True,
+            promises     => @offered.map({ %( name => .<short>, when => .<when>, always => .<always>.Array, protects => .<protects>.Array ) }).Array ));
         return 0;
     }
     if brief-wanted($brief) {
