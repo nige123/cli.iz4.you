@@ -2,6 +2,7 @@
 # short, and the whole table for whoever asks for it.
 unit module IZ4::Command::Gate::Screens;
 
+use IZ4::Settings;
 use IZ4::Gate;
 use IZ4::Help;
 use IZ4::Screen;
@@ -242,8 +243,8 @@ sub the-table(%gate, Bool :$present --> List) {
     with the-approval-in-words(%gate<approval>) { @table.push: ['approval', $_] }
     @table.push: ['touches', "{%gate<touches>.map(*.<id>).join(', ')} (by their own words, for a person to look at, not a finding)"] if %gate<touches>;
     @table.push: ['not judged', unstaged-words(%gate<unstaged>.List)] if %gate<unstaged>;
-    my $base = %gate<base> eq 'none' ?? 'no base (initial)' !! "{%gate<base_ref>} {%gate<base>.substr(0, 12)}";
-    @table.push: ['compared', "{%gate<candidate_ref>} {%gate<candidate>.substr(0, 12)} against $base"];
+    my $base = %gate<base> eq 'none' ?? 'no base (initial)' !! "{%gate<base_ref>} {%gate<base>.substr(0, SHORT-ID)}";
+    @table.push: ['compared', "{%gate<candidate_ref>} {%gate<candidate>.substr(0, SHORT-ID)} against $base"];
     @table.push: ['mode', %gate<mode> eq 'enforce' ?? "enforce: exit {%gate<exit_code>}" !! 'advisory: refuses nothing; --enforce makes the outcome the exit code'];
     @table.List;
 }

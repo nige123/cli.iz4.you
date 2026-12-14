@@ -2,6 +2,7 @@
 # time, each shown with what changed.
 unit module IZ4::Command::Approve;
 
+use IZ4::Settings;
 use IZ4;
 use IZ4::Register;
 use IZ4::Git;
@@ -67,7 +68,7 @@ sub say-it-is-blocked(%gate --> Int) {
 }
 
 sub say-nothing-needs-agreement(%gate --> Int) {
-    say "Nothing needs agreement for candidate tree {%gate<candidate>.substr(0, 12)}: no commitment or protection changed.";
+    say "Nothing needs agreement for candidate tree {%gate<candidate>.substr(0, SHORT-ID)}: no commitment or protection changed.";
     return 0 unless %gate<unstaged>;
     # the staged tree is what an approval binds to: an edit that is not in it was not looked at
     say pretty("? Not judged: {unstaged-words(%gate<unstaged>.List)}.");
@@ -143,10 +144,10 @@ sub one-test-for-several-promises(@protections --> List) {
 sub what-changed-in(IO::Path $root, %gate, $file --> List) {
     my @changed = changed-lines($root, %gate<base>, %gate<candidate>, $file);
     return () unless @changed;
-    my @shown = @changed.head(8);
+    my @shown = @changed.head(CHANGED-LINES-SHOWN);
     my $more  = @changed - @shown;
     ("What changed in $file:",
-     |@shown.map({ '  ' ~ (.chars > 110 ?? .substr(0, 107) ~ '...' !! $_) }),
+     |@shown.map({ '  ' ~ (.chars > CHANGED-LINE ?? .substr(0, CHANGED-LINE - 3) ~ '...' !! $_) }),
      |("  ... and {counted($more, 'more changed line')}; s shows them all" if $more)).List;
 }
 

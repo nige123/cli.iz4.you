@@ -3,6 +3,7 @@
 # module named for it.  bin/iz4 only loads this.
 unit module IZ4::CLI;
 
+use IZ4::Settings;
 use IZ4::Register;
 use IZ4::Help;
 use IZ4::CLI::Air;
@@ -134,7 +135,7 @@ multi MAIN('agent', 'install', *@what where { .elems > 0 }, Bool :$strict = Fals
          |(:hooks if @what.grep('hooks')), :$strict, |(:$file if $file.defined));
 }
 multi MAIN('foundation', Str $file?, Bool :$restore = False) { attempt { foundation-command($file, :$restore) } }
-multi MAIN('status', Bool :$json = False, Bool :$checks is copy = True, Bool :$no-checks = False, Bool :$recheck = False, Int :$timeout = 300,
+multi MAIN('status', Bool :$json = False, Bool :$checks is copy = True, Bool :$no-checks = False, Bool :$recheck = False, Int :$timeout = CHECK-TIMEOUT,
            Str :$check-cmd = %*ENV<IZ4_CHECK_CMD> // Str, Str :$file, Bool :brief($brief-flag) = False) {
     attempt { status-command(:$json, :$checks, :$no-checks, :$recheck, :$timeout, :$check-cmd, :$file, :brief($brief-flag)) }
 }
@@ -193,12 +194,12 @@ multi MAIN('check', 'action', Bool :$json = False, Str :$action, Str :$dir) {
     attempt { check-action-command(:$json, :$action, :$dir) }
 }
 multi MAIN('check', 'change', Bool :$staged = False, Bool :$worktree = False, Str :$base, Str :$candidate, Bool :$json = False,
-           Bool :$checks = True, Int :$timeout = 300, Str :$check-cmd = %*ENV<IZ4_CHECK_CMD> // Str,
+           Bool :$checks = True, Int :$timeout = CHECK-TIMEOUT, Str :$check-cmd = %*ENV<IZ4_CHECK_CMD> // Str,
            Str :$approval, Str :$approvers = %*ENV<IZ4_APPROVERS> // Str, Str :$file) {
     attempt { check-change-command(:$staged, :$worktree, :$base, :$candidate, :$json, :$checks, :$timeout, :$check-cmd, :$approval, :$approvers, :$file) }
 }
 multi MAIN('verify', Bool :$staged = False, Bool :$worktree = False, Str :$base, Str :$candidate, Str :$summary,
-           Bool :$json = False, Bool :$checks = True, Int :$timeout = 300, Str :$check-cmd = %*ENV<IZ4_CHECK_CMD> // Str,
+           Bool :$json = False, Bool :$checks = True, Int :$timeout = CHECK-TIMEOUT, Str :$check-cmd = %*ENV<IZ4_CHECK_CMD> // Str,
            Str :$approval, Str :$approvers = %*ENV<IZ4_APPROVERS> // Str, Str :$file) {
     attempt { verify-command(:$staged, :$worktree, :$base, :$candidate, :$summary, :$json, :$checks, :$timeout, :$check-cmd, :$approval, :$approvers, :$file) }
 }
@@ -207,7 +208,7 @@ multi MAIN('gate', Bool :$install-hook!, Bool :$enforce = False, Bool :$force = 
     attempt { gate-install-command(:$enforce, :$force, :$file) }
 }
 multi MAIN('gate', Str :$base, Str :$candidate, Bool :$staged = False, Bool :$enforce = False, Bool :$json = False,
-           Bool :$checks = True, Int :$timeout = 300, Str :$check-cmd = %*ENV<IZ4_CHECK_CMD> // Str,
+           Bool :$checks = True, Int :$timeout = CHECK-TIMEOUT, Str :$check-cmd = %*ENV<IZ4_CHECK_CMD> // Str,
            Str :$approval, Str :$approvers = %*ENV<IZ4_APPROVERS> // Str, Str :$file, Bool :$brief = False, Bool :$ask = False, Bool :$verbose = False) {
     attempt { gate-command(:$base, :$candidate, :$enforce, :$json, :$checks, :$timeout, :$check-cmd, :$approval, :$approvers, :$file, :$brief, :$ask, :$verbose) }
 }

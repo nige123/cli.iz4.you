@@ -3,6 +3,7 @@
 # environment and calls these.
 unit module IZ4::Command::Machine;
 
+use IZ4::Settings;
 use IZ4;
 use IZ4::Document;
 use IZ4::Register;
@@ -89,14 +90,14 @@ sub check-action-command(Bool :$json = False, Str :$action, Str :$dir) is export
 }
 
 sub check-change-command(Bool :$staged = False, Bool :$worktree = False, Str :$base, Str :$candidate, Bool :$json = False,
-                         Bool :$checks = True, Int :$timeout = 300, Str :$check-cmd = %*ENV<IZ4_CHECK_CMD> // Str,
+                         Bool :$checks = True, Int :$timeout = CHECK-TIMEOUT, Str :$check-cmd = %*ENV<IZ4_CHECK_CMD> // Str,
                          Str :$approval, Str :$approvers = %*ENV<IZ4_APPROVERS> // Str, Str :$file) is export {
     my %which = change-options(:$staged, :$worktree, :$base, :$candidate, :$checks, :$timeout, :$check-cmd, :$approval, :$approvers);
     say-check(check-change(gate-root($file), |%which), $json);
 }
 
 sub verify-command(Bool :$staged = False, Bool :$worktree = False, Str :$base, Str :$candidate, Str :$summary,
-                   Bool :$json = False, Bool :$checks = True, Int :$timeout = 300, Str :$check-cmd = %*ENV<IZ4_CHECK_CMD> // Str,
+                   Bool :$json = False, Bool :$checks = True, Int :$timeout = CHECK-TIMEOUT, Str :$check-cmd = %*ENV<IZ4_CHECK_CMD> // Str,
                    Str :$approval, Str :$approvers = %*ENV<IZ4_APPROVERS> // Str, Str :$file) is export {
     my %which = change-options(:$staged, :$worktree, :$base, :$candidate, :$checks, :$timeout, :$check-cmd, :$approval, :$approvers);
     my $root = gate-root($file);

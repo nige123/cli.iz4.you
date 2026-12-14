@@ -4,6 +4,7 @@
 # facts and test results, never that the software is safe.
 unit module IZ4::Command::Status::Standing;
 
+use IZ4::Settings;
 use IZ4;
 use IZ4::Document;
 use IZ4::Git;
@@ -51,7 +52,7 @@ class Standing is export {
     has          $.doc  is required;
     has Bool     $.checks-wanted = True;  # --no-checks reads the last run and runs nothing
     has Bool     $.recheck = False;       # run the tests even if nothing changed
-    has Int      $.timeout = 300;
+    has Int      $.timeout = CHECK-TIMEOUT;
     has Str      $.check-cmd;             # as given; else the repository's own setting
     has Bool     $.quiet = False;         # a program is reading: no progress line
 
@@ -141,7 +142,7 @@ class Standing is export {
     #| broken.  The gate, which holds commits, keeps the safe default of one.
     method !run-the-tests(--> List) {
         my $root = self.root;
-        run-checks($!doc, $root, :timeout($!timeout), :cmd($!cmd), :jobs(check-jobs(:$root, :default(8))),
+        run-checks($!doc, $root, :timeout($!timeout), :cmd($!cmd), :jobs(check-jobs(:$root, :default(STATUS-JOBS))),
                    :progress($!quiet ?? Callable !! check-progress())).List;
     }
 

@@ -2,6 +2,7 @@
 # rewritten in place and wiped when the work ends.  A pipe gets nothing.
 unit module IZ4::CLI::Progress;
 
+use IZ4::Settings;
 use IZ4::Help;
 
 # ------------------------------------------------------------ the live line
@@ -16,15 +17,15 @@ sub clock(Int $seconds --> Str) is export { sprintf('%d:%02d', $seconds div 60, 
 #| Whether this terminal shows more than plain ASCII.
 sub draws-well(--> Bool) { diamond() eq '◈' }
 
-#| How wide the terminal is: what it says, else COLUMNS, else 80.  Asked once.
+#| How wide the terminal is: what it says, else COLUMNS, else SCREEN-WIDTH.  Asked once.
 sub terminal-width(--> Int) {
     state $width = do {
         my $stty = try run 'sh', '-c', 'stty size </dev/tty 2>/dev/null', :out, :err;
         my $said = $stty.defined ?? ($stty.out.slurp(:close).words[1] // '') !! '';
-        usable-width($said) // usable-width(%*ENV<COLUMNS> // '') // 80;
+        usable-width($said) // usable-width(%*ENV<COLUMNS> // '') // SCREEN-WIDTH;
     };
 }
-sub usable-width(Str $columns --> Int) { $columns ~~ /^ \d+ $/ && $columns >= 20 ?? +$columns !! Int }
+sub usable-width(Str $columns --> Int) { $columns ~~ /^ \d+ $/ && $columns >= NARROWEST-SCREEN ?? +$columns !! Int }
 
 #| A live line cut to the terminal's width, so rewriting it in place
 #| clears all of it: a line that wraps leaves its first row behind.
@@ -80,7 +81,7 @@ class TestProgress {
     }
 
     method !bar(Str $tail = '') {
-        my $width  = 20;
+        my $width  = PROGRESS-BAR-WIDTH;
         my $filled = $!total ?? ($width * $!done / $!total).floor min $width !! 0;
         my $drawn  = ($!full x $filled) ~ ($!empty x ($width - $filled));
         my $timer  = clock((now - $!began).Int);
@@ -130,7 +131,7 @@ sub while-waiting(Str $what, &work) is export {
     while $answer.status ~~ Planned {
         my $timer = clock((now - $began).Int);
         rewrite-line(pretty(fit-line("  {@frames[$turn++ % @frames]} $what", :keep("  $timer"))));
-        sleep 0.1;
+        sleep SPINNER-PAUSE;
     }
     wipe-line();
     $answer.result;    # a failure is thrown here, as if the work had run in place

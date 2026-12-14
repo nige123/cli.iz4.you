@@ -1,4 +1,5 @@
 unit module IZ4::Help;
+use IZ4::Settings;
 
 #| Help a person can hold in their head.
 #|
@@ -300,7 +301,7 @@ sub wrap-at(Str $text, Int $width --> List) {
 sub help-topic(Topic $t --> Str) is export {
     my @l = '', "{diamond()} iz4 {$t.name}: {$t.summary}", '';
     @l.push: "  $_" for $t.usage;
-    if $t.more ne '' { @l.push: ''; @l.append: wrap-at($t.more, 76) }
+    if $t.more ne '' { @l.push: ''; @l.append: wrap-at($t.more, HELP-WIDTH) }
     if $t.example ne '' { @l.push: '', 'For example:', "  {$t.example}" }
     @l.push: '';
     @l.join("\n") ~ "\n";
@@ -341,16 +342,11 @@ sub pretty-on(--> Bool) is export {
 
 
 #| The brand's green, as this terminal can show it; ink stays the terminal's own.
-my sub green(--> Str) { (%*ENV<COLORTERM> // '') eq 'truecolor' | '24bit' ?? "\e[38;2;31;145;86m" !! "\e[38;5;29m" }
-my constant BOLD  = "\e[1m";
-my constant DIM   = "\e[2m";
-my constant RED   = "\e[31m";
-my constant AMBER = "\e[33m";
-my constant OFF   = "\e[0m";
+my sub green(--> Str) { (%*ENV<COLORTERM> // '') eq 'truecolor' | '24bit' ?? INK-GREEN !! INK-GREEN-NEAREST }
 
 #| The icon that marks an invariant: a diamond holding a diamond, the
 #| brand's mark in one character.
-sub diamond(--> Str) is export { utf8-terminal() ?? '◈' !! '*' }
+sub diamond(--> Str) is export { utf8-terminal() ?? BRAND-MARK !! BRAND-MARK-PLAIN }
 
 #| Before a name, one of four marks says what is known of the invariant.
 #| Each is a different shape, so it reads without colour, and each has a
@@ -363,7 +359,6 @@ sub diamond(--> Str) is export { utf8-terminal() ?? '◈' !! '*' }
 #| the map does not know keeps the icon: this command assessed nothing.
 my %SOLID;
 sub mark-solid(%solid) is export { %SOLID = %solid }
-my constant %GLYPH = held => ('◆', '*'), promised => ('◇', 'o'), broken => ('✕', 'x'), unknown => ('?', '?');
 #| The state behind a name: held, promised, broken, unknown, or '' when the
 #| map does not know it.  True and False still mean held and promised.
 sub mark-state(Str $name --> Str) is export {
@@ -374,19 +369,19 @@ sub mark-state(Str $name --> Str) is export {
 sub mark-for(Str $name --> Str) is export {
     my $s = mark-state($name);
     return diamond() unless $s;
-    %GLYPH{$s}[utf8-terminal() ?? 0 !! 1];
+    STATE-MARKS{$s}[utf8-terminal() ?? 0 !! 1];
 }
 #| The mark with its colour, for a line a command builds itself: green when
 #| held, red when broken, plain otherwise; plain throughout when colour is off.
 sub mark-shown(Str $name, Bool :$on = pretty-on() --> Str) is export {
     my $m = mark-for($name);
     return $m unless $on;
-    given mark-state($name) { when 'held' | '' { green() ~ $m ~ OFF }; when 'broken' { RED ~ $m ~ OFF }; default { $m } }
+    given mark-state($name) { when 'held' | '' { green() ~ $m ~ INK-OFF }; when 'broken' { INK-RED ~ $m ~ INK-OFF }; default { $m } }
 }
 #| The marks and what each means, one line, as this terminal draws them.
 sub marks-legend(--> Str) is export {
     my $i = utf8-terminal() ?? 0 !! 1;
-    "{%GLYPH<held>[$i]} held  {%GLYPH<promised>[$i]} promised, nothing shows it yet  {%GLYPH<broken>[$i]} broken  {%GLYPH<unknown>[$i]} not checked";
+    "{STATE-MARKS<held>[$i]} held  {STATE-MARKS<promised>[$i]} promised, nothing shows it yet  {STATE-MARKS<broken>[$i]} broken  {STATE-MARKS<unknown>[$i]} not checked";
 }
 
 #| Text as a person sees it on a terminal: a promise's name under a
@@ -398,8 +393,8 @@ sub marks-legend(--> Str) is export {
 #| letter first and two dots or more, so a version or a file is not one)
 #| and the keywords, in bold.
 my sub emphasise(Str $s --> Str) {
-    $s.subst(/ <!after <[\w / : . \-]>> (<[a..z]> <[a..z 0..9 \-]>* ['.' <[a..z 0..9 \-]>+] ** 2..*) <!before <[\w /]>> /, { "{BOLD}{$0}{OFF}" }, :g)
-      .subst(/ <!after \w> ('IS FOR WHAT' '?'? | 'IS FOR WHO' '?'? | 'INVARIANT' | 'PROMISE' | 'FOUNDATION' | 'WHEN' | 'ALWAYS' | 'PROTECTS' | 'CHANGES REQUIRE' | 'CHECKED WITH') <!before \w> /, { "{BOLD}{$0}{OFF}" }, :g)
+    $s.subst(/ <!after <[\w / : . \-]>> (<[a..z]> <[a..z 0..9 \-]>* ['.' <[a..z 0..9 \-]>+] ** 2..*) <!before <[\w /]>> /, { "{INK-BOLD}{$0}{INK-OFF}" }, :g)
+      .subst(/ <!after \w> ('IS FOR WHAT' '?'? | 'IS FOR WHO' '?'? | 'INVARIANT' | 'PROMISE' | 'FOUNDATION' | 'WHEN' | 'ALWAYS' | 'PROTECTS' | 'CHANGES REQUIRE' | 'CHECKED WITH') <!before \w> /, { "{INK-BOLD}{$0}{INK-OFF}" }, :g)
 }
 
 sub pretty(Str $text, Bool :$on = pretty-on() --> Str) is export {
@@ -414,31 +409,31 @@ sub pretty(Str $text, Bool :$on = pretty-on() --> Str) is export {
 #| decides, so the order below matters.
 my sub dressed(Str $l, Str $green --> Str) {
     # the lines that open a section, before a heading could be taken for one
-    return "{BOLD}{$0}:{OFF}{emphasise(~$1)}"
+    return "{INK-BOLD}{$0}:{INK-OFF}{emphasise(~$1)}"
         if $l ~~ / ^ ('outcome' | 'next' | 'gate' | 'commitments and protections' | 'checks' | 'touches' | 'approval' | 'checked' | 'All held') ':' (.*) $ /;
     # the gate's proposal lines, which lead with PROMISE and go on in the same line
-    return "{$0}{mark-shown(~$2, :on)} {BOLD}{$2}{OFF}{emphasise(~$3)}" if $l ~~ / ^ (\h*) ('PROMISE') ' ' (\S+) (.*) $ /;
+    return "{$0}{mark-shown(~$2, :on)} {INK-BOLD}{$2}{INK-OFF}{emphasise(~$3)}" if $l ~~ / ^ (\h*) ('PROMISE') ' ' (\S+) (.*) $ /;
     # a card's heading: the mark stands in for PROMISE or FOUNDATION
-    return "{mark-shown(~$1, :on)} {BOLD}{$1}{OFF}{$2}" if $l ~~ / ^ ('PROMISE' | 'FOUNDATION') ' ' (\S+) (\h*) $ /;
+    return "{mark-shown(~$1, :on)} {INK-BOLD}{$1}{INK-OFF}{$2}" if $l ~~ / ^ ('PROMISE' | 'FOUNDATION') ' ' (\S+) (\h*) $ /;
     # the field labels, wherever they lead a line, and the two questions
-    return "{$0}{BOLD}{$1}{OFF}{$2}{$3}"
+    return "{$0}{INK-BOLD}{$1}{INK-OFF}{$2}{$3}"
         if $l ~~ / ^ (\h*) ('CHANGES REQUIRE' | 'CHECKED WITH' | 'WHEN' | 'ALWAYS' | 'PROTECTS') (':' | ' before:' | ' after:' | \h | $) (.*) $ /;
-    return "{BOLD}{$0}{OFF}{$1}" if $l ~~ / ^ ('IS FOR WHAT?' | 'IS FOR WHO?') (.*) $ /;
+    return "{INK-BOLD}{$0}{INK-OFF}{$1}" if $l ~~ / ^ ('IS FOR WHAT?' | 'IS FOR WHO?') (.*) $ /;
     # comments, dimmed; the rule-off too
-    return "{DIM}{$l}{OFF}" if $l ~~ / ^ '#' /;
+    return "{INK-DIM}{$l}{INK-OFF}" if $l ~~ / ^ '#' /;
     # the check's marks, and the gate's
-    return "{$0}{$green}✓{OFF}{emphasise(~$1)}"   if $l ~~ / ^ (\h*) '✓' (.*) $ /;
-    return "{$0}{RED}✗{OFF}{emphasise(~$1)}"      if $l ~~ / ^ (\h*) '✗' (.*) $ /;
-    return "{$0}{AMBER}?{OFF} {emphasise(~$1)}"   if $l ~~ / ^ (\h*) '?' ' ' (.*) $ /;
+    return "{$0}{$green}✓{INK-OFF}{emphasise(~$1)}"   if $l ~~ / ^ (\h*) '✓' (.*) $ /;
+    return "{$0}{INK-RED}✗{INK-OFF}{emphasise(~$1)}"      if $l ~~ / ^ (\h*) '✗' (.*) $ /;
+    return "{$0}{INK-AMBER}?{INK-OFF} {emphasise(~$1)}"   if $l ~~ / ^ (\h*) '?' ' ' (.*) $ /;
     # verdicts
-    return "{BOLD}{$l}{OFF}" if $l ~~ / ^ ('OK ' | 'NOT YET ') /;
+    return "{INK-BOLD}{$l}{INK-OFF}" if $l ~~ / ^ ('OK ' | 'NOT YET ') /;
     # every header: the icon, then 'iz4', the command and the colon in bold
-    return "{$green}{$0}{OFF}{BOLD}{$1}{OFF}{emphasise(~$2)}" if $l ~~ / ^ (['◈' | '*']) (' iz4' [' ' <-[:\s]>+]* ':') (.*) $ /;
+    return "{$green}{$0}{INK-OFF}{INK-BOLD}{$1}{INK-OFF}{emphasise(~$2)}" if $l ~~ / ^ (['◈' | '*']) (' iz4' [' ' <-[:\s]>+]* ':') (.*) $ /;
     # a block's title: the icon, then bold words
-    return "{$green}{$0}{OFF} {BOLD}{$1}{OFF}" if $l ~~ / ^ ('◈') ' ' (.*) $ /;
+    return "{$green}{$0}{INK-OFF} {INK-BOLD}{$1}{INK-OFF}" if $l ~~ / ^ ('◈') ' ' (.*) $ /;
     # the help's commands, and the text logo's green centre
-    return "{BOLD}{$0}{OFF}{$1}" if $l ~~ / ^ ('  iz4' [ ' ' <-[\h]>+ ]+?) (\h ** 2..* .*) $ /;
-    return "{BOLD}{$0}{OFF}{$1}" if $l ~~ / ^ ('  iz4 ' \S+) (.*) $ /;
+    return "{INK-BOLD}{$0}{INK-OFF}{$1}" if $l ~~ / ^ ('  iz4' [ ' ' <-[\h]>+ ]+?) (\h ** 2..* .*) $ /;
+    return "{INK-BOLD}{$0}{INK-OFF}{$1}" if $l ~~ / ^ ('  iz4 ' \S+) (.*) $ /;
     emphasise($l);
 }
 
@@ -463,7 +458,7 @@ sub help-for(@words, Bool :$command = False --> List) is export {
         return (@l.join("\n") ~ "\n", True);
     }
     my @near = topics().grep({ .name.contains($asked) || $asked.contains(.name.words[0])
-                               || distance($asked, .name) <= 2 }).head(3);
+                               || distance($asked, .name) <= TYPO-DISTANCE }).head(NEAR-COMMANDS-SHOWN);
     # a mistyped command is offered the command; a mistyped 'iz4 help X' the help
     my $hint = @near ?? " Did you mean: {@near.map({ ($command ?? 'iz4 ' !! 'iz4 help ') ~ .name }).join(', ')}?" !! '';
     # a command that took a new word: one line, with the word it has now

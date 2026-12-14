@@ -1,6 +1,7 @@
 # iz4 status: one screen that says where things stand.
 unit module IZ4::Command::Status;
 
+use IZ4::Settings;
 use IZ4;
 use IZ4::Register;
 use IZ4::Screen;
@@ -14,7 +15,7 @@ use IZ4::Command::Status::Standing;
 #| says what it checked, which is file facts and test results, never that
 #| the software is safe.
 sub status-command(Bool :$json = False, Bool :$checks = True, Bool :$no-checks = False, Bool :$recheck = False,
-                   Int :$timeout = 300, Str :$check-cmd, Str :$file, Bool :brief($brief-flag) = False) is export {
+                   Int :$timeout = CHECK-TIMEOUT, Str :$check-cmd, Str :$file, Bool :brief($brief-flag) = False) is export {
     my $brief = brief-wanted($brief-flag) && !$json;
     two-machine-forms() if $json && $brief-flag;
     my IO::Path $path = (try resolve-target($file)) // IO::Path;

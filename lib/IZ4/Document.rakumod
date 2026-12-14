@@ -24,6 +24,7 @@ unit class IZ4::Document;
 #| project's own promises are PROMISE cards, named under a domain the
 #| project answers for.
 
+use IZ4::Settings;
 use IZ4::CardGrammar;
 
 #| The last iz4 that reads the earlier forms and moves them to cards.
@@ -260,14 +261,11 @@ constant FOUNDATION-CARD-DIGEST is export =
 
 # --------------------------------------------------------------- format
 
-#| Text written by this tool is wrapped at this width.
-constant WRAP-WIDTH is export = 80;
-
 #| One field of a card as it is written: the label in its column and the
 #| words beside it, wrapping under them; or, for a list, the label alone and
 #| each item on a dashed line, wrapping under its words.  $col is where the
 #| words begin, counted from the start of the line.
-sub card-field-lines(Str $label, @items, Int :$col = 12 --> List) is export {
+sub card-field-lines(Str $label, @items, Int :$col = CARD-WORDS-COLUMN --> List) is export {
     @items.elems <= 1 ?? statement-lines($label, @items[0] // '', :$col) !! list-lines($label, @items);
 }
 
@@ -281,7 +279,7 @@ sub statement-lines(Str $label, Str $words, Int :$col --> List) {
 sub list-lines(Str $label, @items --> List) {
     my @lines = "  $label";
     for @items -> $item {
-        my @wrapped = wrap-safely($item, WRAP-WIDTH - 6);
+        my @wrapped = wrap-safely($item, WRAP-WIDTH - CARD-ITEM-INDENT);
         @wrapped = ('',) unless @wrapped;
         @lines.push: '    - ' ~ @wrapped[0];
         @lines.append: @wrapped[1 .. *].map({ ' ' x 6 ~ $_ });
@@ -513,7 +511,7 @@ method namespace(--> Str) { $!domain }
 #| One line saying what this parse established about the foundation.
 method foundation-status(--> Str) {
     $!foundation-intact
-        ?? "the foundation: in the file word for word (sha256 {FOUNDATION-CARD-DIGEST.substr(0, 12)})"
+        ?? "the foundation: in the file word for word (sha256 {FOUNDATION-CARD-DIGEST.substr(0, SHORT-ID)})"
         !! "the foundation is missing or altered - 'iz4 foundation restore' writes it back";
 }
 

@@ -10,6 +10,7 @@ unit module IZ4::Assist;
 #| asking is here, so no core module ever reaches an agent or a harness.
 #| What comes back is an opinion for a person to approve, never a finding.
 
+use IZ4::Settings;
 use IZ4;
 use IZ4::Document;
 use IZ4::Review;

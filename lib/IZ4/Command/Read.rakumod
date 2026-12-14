@@ -2,6 +2,7 @@
 # the file, its history, and iz4's own version.
 unit module IZ4::Command::Read;
 
+use IZ4::Settings;
 use IZ4;
 use IZ4::Document;
 use IZ4::Help;
@@ -26,7 +27,7 @@ sub foundation-command(Str $file?, Bool :$restore = False) is export {
     say '';
     print pretty(foundation-block());
     say '';
-    say "(sha256 of the foundation text: {FOUNDATION-CARD-DIGEST.substr(0, 12)}; every IZ4 carries it word for word, and no project can change it)";
+    say "(sha256 of the foundation text: {FOUNDATION-CARD-DIGEST.substr(0, SHORT-ID)}; every IZ4 carries it word for word, and no project can change it)";
     0;
 }
 

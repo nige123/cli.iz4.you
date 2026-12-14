@@ -1,5 +1,6 @@
 unit module IZ4;
 
+use IZ4::Settings;
 use IZ4::Document;
 use IZ4::Git;
 use IZ4::Evidence;
@@ -98,9 +99,9 @@ sub find-root(IO::Path $start = $*CWD --> IO::Path) is export {
     # The walk must end on every system.  At a root the parent is the
     # directory itself on some, and a path that only grows ('D:\..') on
     # others, so it stops when the path stops getting shorter, when it
-    # comes round to one already seen, and in any case after 128 levels.
+    # comes round to one already seen, and in any case after SEARCH-UP-LEVELS.
     my %seen;
-    for ^128 {
+    for ^(SEARCH-UP-LEVELS) {
         my $candidate = $dir.add(ROOT-NAME);
         return $candidate if $candidate.f;
         my $here = $dir.Str;
@@ -794,14 +795,6 @@ sub set-reach(IO::Path $path, Str $ref, Str $text --> Str) is export {
 
 # ---------------------------------------------------------------- suggest
 
-#| How long a drafted line may be, in words.  An IZ4 is read before every
-#| change; a line longer than this is skimmed, and a skimmed invariant is
-#| a lost one.  The budget is for drafts only: a person's own words are
-#| theirs to keep at any length.
-constant DRAFT-WORDS is export = 25;
-constant DRAFT-BECAUSE-WORDS is export = 20;
-constant DRAFT-REACH-WORDS is export = 15;
-
 #| How many words a draft runs to.
 sub draft-words(Str $text --> Int) is export { $text.words.elems }
 
@@ -988,7 +981,7 @@ sub suggest-prompt(Str :$current = '', Str :$evidence = '' --> Str) is export {
 
 #| Read the agent's classified reply.  Unknown lines are ignored; strong
 #| and possible candidates are capped so a flood never reaches the person.
-sub parse-suggestions(Str $reply, Int :$cap = 5 --> Hash) is export {
+sub parse-suggestions(Str $reply, Int :$cap = SUGGESTIONS-KEPT --> Hash) is export {
     my %s = strong => [], possible => [], implementation => [], not-iz4 => [];
     for $reply.lines -> $line {
         my $found = suggestion-on($line) // next;
@@ -1023,10 +1016,10 @@ sub gather-context(IO::Path $dir --> Str) is export {
     my @parts;
     for <README.md README.txt README>, <CHANGES.md CHANGELOG.md Changes> -> @names {
         my $name = @names.first({ $dir.add($_).f }) // next;
-        @parts.push: "--- $name (head) ---\n" ~ $dir.add($name).slurp.lines.head(80).join("\n");
+        @parts.push: "--- $name (head) ---\n" ~ $dir.add($name).slurp.lines.head(CONTEXT-HEAD-LINES).join("\n");
     }
-    my @files = walk($dir, 3).map(*.relative($dir)).sort.head(60);
-    @parts.push: "--- file layout (up to 60 files) ---\n" ~ @files.join("\n");
+    my @files = walk($dir, CONTEXT-DEPTH).map(*.relative($dir)).sort.head(CONTEXT-FILES);
+    @parts.push: "--- file layout (up to {CONTEXT-FILES} files) ---\n" ~ @files.join("\n");
     @parts.join("\n\n");
 }
 

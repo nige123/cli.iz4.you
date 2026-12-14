@@ -22,6 +22,7 @@ unit module IZ4::Evidence;
 #| different invariant.
 #|
 
+use IZ4::Settings;
 use IZ4::Document;
 
 #| The phrase a scaffold carries until it is written; its presence marks
@@ -125,7 +126,7 @@ sub the-stronger(Str $a, Str $b --> Str) {
 
 
 sub opening-words(Str $text --> Str) is export {
-    $text.lc.words.head(6).join(' ');
+    $text.lc.words.head(OPENING-WORDS).join(' ');
 }
 
 # --------------------------------------------------------------- scaffolds
@@ -298,7 +299,7 @@ sub comment-lines(Str $mark, Str $text --> Str) {
     my @lines; my $line = '';
     for $text.words -> $w {
         if $line eq '' { $line = $w }
-        elsif $line.chars + 1 + $w.chars <= 76 - $mark.chars { $line ~= ' ' ~ $w }
+        elsif $line.chars + 1 + $w.chars <= TEST-COMMENT-WIDTH - $mark.chars { $line ~= ' ' ~ $w }
         else { @lines.push($line); $line = $w }
     }
     @lines.push($line) if $line ne '';
@@ -397,8 +398,8 @@ sub parse-draft(Str $reply --> Hash) is export {
 sub example-test(IO::Path $root --> Str) is export {
     my @files = test-files($root).grep({ !.slurp.contains(PLACEHOLDER) && !.slurp.contains(DRAFT-MARK) });
     return '' unless @files;
-    my $f = @files.sort({ .s }).first({ .s > 200 }) // @files[0];
-    "--- {$f.relative($root)} ---\n" ~ $f.slurp.lines.head(60).join("\n");
+    my $f = @files.sort({ .s }).first({ .s > EXAMPLE-TEST-BYTES }) // @files[0];
+    "--- {$f.relative($root)} ---\n" ~ $f.slurp.lines.head(EXAMPLE-TEST-LINES).join("\n");
 }
 
 #| The draft as it is written: the review line first, in the language's

@@ -57,7 +57,8 @@
         "IZ4::Command::Test": "lib/IZ4/Command/Test.rakumod",
         "IZ4::Command::Test::Drafts": "lib/IZ4/Command/Test/Drafts.rakumod",
         "IZ4::Command::Upgrade": "lib/IZ4/Command/Upgrade.rakumod",
-        "IZ4::Screen": "lib/IZ4/Screen.rakumod"
+        "IZ4::Screen": "lib/IZ4/Screen.rakumod",
+        "IZ4::Settings": "lib/IZ4/Settings.rakumod"
     },
     "depends": [],
     "test-depends": [],

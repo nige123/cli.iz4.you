@@ -1,6 +1,7 @@
 # iz4 register, report and badge: the commands that reach the register.
 unit module IZ4::Command::Register;
 
+use IZ4::Settings;
 use IZ4;
 use IZ4::Register;
 use IZ4::Git;
@@ -119,7 +120,7 @@ sub record-checkpoint(IO::Path $path, Str $url, Str $token --> Int) {
         return 1;
     }
     my %report = collect-report($path);
-    my $rev    = %report<revision>.substr(0, 12);
+    my $rev    = %report<revision>.substr(0, SHORT-ID);
     return 1 unless the-evidence-went-first($url, $token, %report, :$name, :$rev);
 
     my ($code, $reply) = submit-checkpoint(registrations-url($url), $token, checkpoint-body(%report));
@@ -137,7 +138,7 @@ sub the-evidence-went-first(Str $url, Str $token, %report, Str :$name!, Str :$re
     }
     note $code == 0
         ?? "register unreachable: $reply"
-        !! "register answered $code to the report: {$reply.substr(0, 300)}";
+        !! "register answered $code to the report: {$reply.substr(0, REGISTER-REPLY)}";
     note 'No checkpoint recorded: the register needs evidence for this revision first.';
     False;
 }
@@ -170,7 +171,7 @@ sub say-the-checkpoint-did-not-reach(Str $reply --> Int) {
 #| The register said no: its own words, then the step that puts it right.
 sub say-why-it-was-turned-down($code, Str $reply, Str :$name!, Str :$rev! --> Int) {
     my $error   = json-field($reply, 'error') // '';
-    my $message = json-field($reply, 'message') // $reply.substr(0, 300);
+    my $message = json-field($reply, 'message') // $reply.substr(0, REGISTER-REPLY);
     note "register answered $code: $message";
     note do given $error {
         when 'not_registered'  { "No checkpoint recorded. Publish the project's card on iz4.you first (the IZ4 Trademark Licence is accepted there, never here), then: iz4 register" }
@@ -219,12 +220,12 @@ sub report-command(Str :$file, Str :$release, Str :$run-id,
 
     my ($code, $reply) = submit-report($url, $token, $body);
     if 200 <= $code < 300 {
-        say "submitted {%report<report_id>} ($name at {%report<revision>.substr(0, 12)})";
+        say "submitted {%report<report_id>} ($name at {%report<revision>.substr(0, SHORT-ID)})";
         return 0;
     }
     note $code == 0
         ?? "register unreachable: $reply"
-        !! "register answered $code: {$reply.substr(0, 300)}";
+        !! "register answered $code: {$reply.substr(0, REGISTER-REPLY)}";
     $strict ?? 1 !! 0;   # advisory by design: never blocks a pipeline
 }
 
@@ -237,10 +238,10 @@ sub preview-the-report(%report, Str $body, Str :$name!, Bool :$json --> Int) {
     }
     my sub row(Str $what, $value) { pretty(sprintf('%-13s %s', $what, $value)) }
     answer('report preview', $name,
-           [row('revision',   %report<revision>.substr(0, 12)),
+           [row('revision',   %report<revision>.substr(0, SHORT-ID)),
             row('invariants', %report<declaration><invariant_count> // 0),
             row('checks',     %report<checks>.pairs.sort.map({ "{.key} {.value<outcome>}" }).join(', ')),
-            row('digest',     (%report<declaration><digest> // '').substr(0, 12))],
+            row('digest',     (%report<declaration><digest> // '').substr(0, SHORT-ID))],
            para('Evidence only: digests, counts and check outcomes. The text of the IZ4 is never sent.'),
            [next-line('iz4 report', 'sends it, once registered'), "  iz4 report preview --json   the document itself"]);
     0;

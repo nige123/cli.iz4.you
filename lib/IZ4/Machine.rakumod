@@ -14,6 +14,7 @@ unit module IZ4::Machine;
 #| did not look at, and a pass means "nothing here needs a decision",
 #| never "this honours the invariants".
 
+use IZ4::Settings;
 use IZ4;
 use IZ4::Document;
 use IZ4::Git;
@@ -104,7 +105,7 @@ sub first-sentence(Str $text --> Str) {
     my $s = $text.words.join(' ');
     my $end = $s.index('. ');
     $s = $s.substr(0, $end + 1) with $end;
-    $s.chars > 140 ?? $s.substr(0, 137) ~ '...' !! $s;
+    $s.chars > FIRST-SENTENCE ?? $s.substr(0, FIRST-SENTENCE - 3) ~ '...' !! $s;
 }
 
 # ----------------------------------------------------------------- context
@@ -300,7 +301,6 @@ sub worktree-tree(IO::Path $root --> Str) is export {
 #| first that does not, so an unagreed change is never walked past.  Returns
 #| the tree to measure from and what was settled.  A baseline that is no
 #| commit's tree is measured as given.
-constant SETTLE-LIMIT = 200;
 sub settled-base(IO::Path $root, Str $base, IO::Path :$approval-file, IO::Path :$approvers --> List) {
     my $anchor = $root.add(ROOT-NAME);
     my ($rc, $out, $) = git($anchor, 'rev-parse', '--verify', '--quiet', $base ~ '^{tree}');
@@ -326,7 +326,7 @@ sub settled-base(IO::Path $root, Str $base, IO::Path :$approval-file, IO::Path :
 
 #| Run the gate over the selection and return its own document.
 sub gate-for(IO::Path $root, Bool :$staged, Bool :$worktree, Str :$base, Str :$candidate, Bool :$checks = True,
-             Int :$timeout = 300, Str :$check-cmd, IO::Path :$approval-file, IO::Path :$approvers, Bool :$settle = False --> Hash) {
+             Int :$timeout = CHECK-TIMEOUT, Str :$check-cmd, IO::Path :$approval-file, IO::Path :$approvers, Bool :$settle = False --> Hash) {
     return gate-for-the-worktree($root, :$base, :$checks, :$timeout, :$check-cmd, :$approval-file, :$approvers, :$settle) if $worktree;
     run-gate($root, :staged(!$candidate.defined), :$base, :$candidate, :enforce, :$checks, :$timeout,
              :$check-cmd, :$approval-file, :$approvers);

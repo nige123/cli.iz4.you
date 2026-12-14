@@ -1,0 +1,165 @@
+# Every number iz4 paces or limits itself by, and every mark and colour it
+# draws, named and explained in one place.  Change a value here and all
+# that uses it follows.
+#
+# What is not here: what other programs read from iz4 (schema names, exit
+# codes, the version of the section it keeps in an agent's file).  Those
+# are contracts, and each stays beside the code that keeps it.
+unit module IZ4::Settings;
+
+# ------------------------------------------------------------ time
+
+#| Seconds one linked test may run before it is stopped and reported as a
+#| timeout.  --timeout changes it for one command.
+constant CHECK-TIMEOUT is export = 300;
+
+#| How many linked tests run at once.  Status runs several, so a person is
+#| not kept waiting; the gate runs one at a time, so a commit is never held
+#| by two tests that collide.  IZ4_JOBS or 'git config iz4.jobs' overrides both.
+constant STATUS-JOBS is export = 8;
+constant GATE-JOBS   is export = 1;
+
+#| Seconds the register is given to answer before iz4 gives up.
+constant REGISTER-TIMEOUT is export = 15;
+
+#| Seconds between two frames of the spinner.
+constant SPINNER-PAUSE is export = 0.1;
+
+# ------------------------------------------------------------ how far iz4 looks
+
+#| Directories climbed, at most, looking for the IZ4 that governs a place.
+#| No real path is this deep: it only makes sure the walk ends.
+constant SEARCH-UP-LEVELS is export = 128;
+
+#| Commits walked back, at most, to find what was already agreed since a
+#| turn began.
+constant SETTLE-LIMIT is export = 200;
+
+#| Ignored files linked into the tree the tests run in, at most.
+constant ENVIRONMENT-PATHS-READ is export = 2000;
+
+# ------------------------------------------------------------ a draft's length
+
+#| How long a drafted line may be, in words.  An IZ4 is read before every
+#| change; a line longer than this is skimmed, and a skimmed invariant is
+#| a lost one.  The budget is for drafts only: a person's own words are
+#| theirs to keep at any length.
+constant DRAFT-WORDS         is export = 25;
+constant DRAFT-BECAUSE-WORDS is export = 20;
+constant DRAFT-REACH-WORDS   is export = 15;
+
+#| Candidates kept from an agent's reply: a handful a person can weigh.
+constant SUGGESTIONS-KEPT       is export = 5;
+constant REVIEW-CANDIDATES-KEPT is export = 2;
+
+#| Words from the start of an invariant that stand for it when a test is
+#| matched to it by its opening.
+constant OPENING-WORDS is export = 6;
+
+# ------------------------------------------------------------ what an agent is shown
+
+#| Of a README or a changelog: its first lines.
+constant CONTEXT-HEAD-LINES is export = 80;
+
+#| Of the repository's layout: how deep, and how many files.
+constant CONTEXT-DEPTH is export = 3;
+constant CONTEXT-FILES is export = 60;
+
+#| An existing test shown as an example of the house style: the smallest
+#| one with something in it, and its first lines.
+constant EXAMPLE-TEST-BYTES is export = 200;
+constant EXAMPLE-TEST-LINES is export = 60;
+
+# ------------------------------------------------------------ widths
+
+#| Text written into an IZ4 is wrapped at this width.
+constant WRAP-WIDTH is export = 80;
+
+#| On a card, the column where a field's words begin, and how far a list
+#| item's words are indented.
+constant CARD-WORDS-COLUMN is export = 12;
+constant CARD-ITEM-INDENT  is export = 6;
+
+#| The words of a comment line in a scaffolded test, before its mark.
+constant TEST-COMMENT-WIDTH is export = 76;
+
+#| A terminal that does not say how wide it is, and the narrowest width
+#| worth believing.
+constant SCREEN-WIDTH     is export = 80;
+constant NARROWEST-SCREEN is export = 20;
+
+#| How wide prose runs on a screen: a short answer, a paragraph under a
+#| title, the longer part of a help screen.
+constant ANSWER-WIDTH    is export = 72;
+constant PARAGRAPH-WIDTH is export = 74;
+constant HELP-WIDTH      is export = 76;
+
+#| Cells in the progress bar.
+constant PROGRESS-BAR-WIDTH is export = 20;
+
+# ------------------------------------------------------------ how much is shown
+
+#| A digest or a revision, shortened as Git shortens one.
+constant SHORT-ID is export = 12;
+
+#| The longest a quoted piece of text runs before it ends in three dots:
+#| a phrase, a changed line, an invariant's first sentence.
+constant SHORT-TEXT     is export = 60;
+constant CHANGED-LINE   is export = 110;
+constant FIRST-SENTENCE is export = 140;
+
+#| Of what something else said: the register's reply, a failed test's
+#| output, a line that skips a test, a line that names a missing dependency.
+constant REGISTER-REPLY  is export = 300;
+constant CHECK-DETAIL    is export = 400;
+constant SKIP-LINE       is export = 80;
+constant DEPENDENCY-LINE is export = 160;
+
+#| Lines shown before "and N more": changed lines at an approval, a failed
+#| test's own words, the commits an upgrade brings, files left unstaged.
+constant CHANGED-LINES-SHOWN  is export = 8;
+constant TEST-LINES-SHOWN     is export = 4;
+constant UPDATE-COMMITS-SHOWN is export = 8;
+constant UNSTAGED-PATHS-SHOWN is export = 3;
+
+#| A mistyped command: how many near ones are offered, and how many
+#| letters apart still counts as near.
+constant NEAR-COMMANDS-SHOWN is export = 3;
+constant TYPO-DISTANCE       is export = 2;
+
+# ------------------------------------------------------------ marks
+
+#| The brand's mark, which opens a title, and its plain twin.
+constant BRAND-MARK       is export = '◈';
+constant BRAND-MARK-PLAIN is export = '*';
+
+#| Before an invariant's name, what is known of it.  Each is a different
+#| shape, so it reads without colour, and each has a plain twin for a
+#| terminal that cannot draw it.
+constant STATE-MARKS is export = %(
+    held     => ('◆', '*'),
+    promised => ('◇', 'o'),
+    broken   => ('✕', 'x'),
+    unknown  => ('?', '?'),
+);
+
+#| Before a line of a checklist: done, failed, not known.
+constant DONE-MARK    is export = '✓';
+constant FAILED-MARK  is export = '✗';
+constant UNSURE-MARK  is export = '?';
+
+# ------------------------------------------------------------ colours
+
+#| The brand's green as a terminal with full colour shows it, and the
+#| nearest of the 256 where it cannot.  Ink stays the terminal's own.
+constant INK-GREEN     is export = "\e[38;2;31;145;86m";
+constant INK-GREEN-NEAREST is export = "\e[38;5;29m";
+
+#| The terminal's own green, red and amber, for a tick, a cross and a doubt.
+constant INK-TICK  is export = "\e[32m";
+constant INK-RED   is export = "\e[31m";
+constant INK-AMBER is export = "\e[33m";
+
+constant INK-BOLD is export = "\e[1m";
+constant INK-DIM  is export = "\e[2m";
+constant INK-OFF  is export = "\e[0m";

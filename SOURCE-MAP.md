@@ -35,6 +35,7 @@ Keyed by what someone wants to change, in the words they would use.
 | how a change is read against the invariants | `lib/IZ4/Review.rakumod` | `t/10-review.rakutest` | |
 | how a command asks, tells or refuses | `lib/IZ4/CLI/Talk.rakumod` | `t/29-human-first.rakutest`, `t/04-cli.rakutest` | |
 | the line shown while something slow runs | `lib/IZ4/CLI/Progress.rakumod` | `t/28-status.rakutest` | |
+| a time limit, a width, how much is shown before "and N more", a mark or a colour | `lib/IZ4/Settings.rakumod` | `t/28-status.rakutest`, `t/29-human-first.rakutest` | |
 | the blank row round a screen | `lib/IZ4/CLI/Air.rakumod` | `t/29-human-first.rakutest` | |
 | a command's words or options, or to add a command | `lib/IZ4/CLI.rakumod`, and a module under `lib/IZ4/Command/` | `t/04-cli.rakutest`, `t/22-help.rakutest` | `lib/IZ4/Help.rakumod`, `META6.json`, `t/16-layering.rakutest`, this map |
 | how iz4 is installed or upgraded | `install`, `install.ps1`, `lib/IZ4/Command/Upgrade.rakumod` | `t/07-install.rakutest` | `.github/workflows/binaries.yml` |
@@ -60,6 +61,7 @@ One line each: the one idea it holds.
 | `lib/IZ4/Register.rakumod` | what is sent to the register, and how |
 | `lib/IZ4/Coach.rakumod` | the questions that turn a draft into a promise, one at a time |
 | `lib/IZ4/Pack.rakumod` | the starter packs' words |
+| `lib/IZ4/Settings.rakumod` | every number iz4 paces or limits itself by, and the marks and colours it draws |
 | `lib/IZ4/Launcher.rakumod` | 321 under iz4: finding it, installing it, handing it work |
 | `lib/IZ4/Assist.rakumod` | asking an agent for an opinion: suggestions, a review, a test draft |
 | `lib/IZ4/Integrations.rakumod` | the files that point an agent tool at `iz4 agent` |

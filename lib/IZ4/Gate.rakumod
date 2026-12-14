@@ -51,6 +51,7 @@ unit module IZ4::Gate;
 #| the candidate cannot change.  The gate says which tier it ran in and
 #| never claims the other.
 
+use IZ4::Settings;
 use IZ4;
 use IZ4::Document;
 use IZ4::Git;
@@ -172,7 +173,7 @@ sub whole-change(IO::Path $root, Str $base, Str $candidate, @files --> Str) is e
 
 #| The unstaged paths, as a person reads them.
 sub unstaged-words(@paths --> Str) is export {
-    my @p = @paths.head(3);
+    my @p = @paths.head(UNSTAGED-PATHS-SHOWN);
     my $more = @paths - @p;
     my $names = $more ?? @p.join(', ') ~ " and $more more" !! @p == 1 ?? @p[0] !! @p[0 ..^ *-1].join(', ') ~ " and {@p.tail}";
     $names ~ (@paths == 1 ?? ' has' !! ' have') ~ ' changes that are not staged';
@@ -269,7 +270,7 @@ sub link-environment(IO::Path $root, IO::Path $dir --> Int) is export {
     my ($rc, $out, $) = g($root, 'ls-files', '--others', '--ignored', '--exclude-standard', '--directory');
     return 0 if $rc != 0;
     my $n = 0;
-    for $out.lines.head(2000) -> $line {
+    for $out.lines.head(ENVIRONMENT-PATHS-READ) -> $line {
         my $rel = $line.subst(/ '/' $/, '');
         next if $rel eq '' || $rel eq '.git' || $rel.starts-with('.git/');
         my $src = $root.add($rel);
@@ -334,7 +335,7 @@ sub the-move-to-cards(--> Hash) {
         kind   => 'format-migrated',
         title  => 'The IZ4 moves to promise cards: WHEN, ALWAYS, PROTECTS, CHANGES REQUIRE and CHECKED WITH',
         before => 'an earlier form, which this iz4 does not read',
-        after  => "{foundation-ids().join(', ')} as FOUNDATION cards (sha256 {FOUNDATION-CARD-DIGEST.substr(0, 12)})",
+        after  => "{foundation-ids().join(', ')} as FOUNDATION cards (sha256 {FOUNDATION-CARD-DIGEST.substr(0, SHORT-ID)})",
         detail => "so every promise below shows as added: compare them with the file in the base, as this iz4 cannot",
     );
 }
@@ -523,7 +524,7 @@ sub what-became-of-a-test(Str $id, $file, @after, IO::Path :$base-dir!, IO::Path
     return Nil if $old eq $new;
     my $it-had = $old.lines.Set;
     my $skip   = $new.lines.grep({ $_ ∉ $it-had }).first({ $_ ~~ &skip-marker });
-    return change('protection-weakened', "$file gained a line that looks like a skip: " ~ $skip.trim.substr(0, 80))
+    return change('protection-weakened', "$file gained a line that looks like a skip: " ~ $skip.trim.substr(0, SKIP-LINE))
         if $skip.defined;
     return change('protection-extended', "$file gained checks and kept every one it had; they run below")
         if extended-only(substance($old), substance($new));
@@ -553,7 +554,7 @@ sub runner-for(Str $lang, Str $file, IO::Path $dir --> List) {
 #| the languages the gate runs; Nil when the output shows nothing of the kind.
 sub missing-dependency(Str $output --> Str) is export {
     for $output.lines -> $l {
-        return $l.trim.substr(0, 160) if $l ~~ /
+        return $l.trim.substr(0, DEPENDENCY-LINE) if $l ~~ /
             "Can't locate " \S+ ' in @INC'               # Perl
           | 'Could not find ' \S+ ' in:'                  # Raku
           | 'ModuleNotFoundError' | 'No module named '    # Python
@@ -598,7 +599,7 @@ sub have-timeout(--> Bool) {
 #| movement: once with kind 'begin' and the number of files, then for
 #| each file 'start' and 'done' (with the check's outcome and seconds).
 #| It is for the eye only: the results come back the same with or without it.
-sub run-checks(IZ4::Document $cand, IO::Path $cand-dir, Int :$timeout = 300, Str :$cmd, Int :$jobs = check-jobs(), :&progress --> List) is export {
+sub run-checks(IZ4::Document $cand, IO::Path $cand-dir, Int :$timeout = CHECK-TIMEOUT, Str :$cmd, Int :$jobs = check-jobs(), :&progress --> List) is export {
     return () without $cand;
     my $at-once = $jobs max 1;
     my $lock    = Lock.new;
@@ -682,7 +683,7 @@ sub how-it-went(Int $exit, Str $out, Str $err, Str :$command!, Bool :$has-timeou
     return %( outcome => 'passed', detail => '' ) if $exit == 0;
     # what went wrong, stderr first: the last lines of a test's standard output are usually its passing ones
     my @said = ($err.lines.grep(*.trim ne '').tail(3), $out.lines.grep(*.trim ne '').tail(2)).flat;
-    %( outcome => 'failed', detail => @said.join(' | ').substr(0, 400) );
+    %( outcome => 'failed', detail => @said.join(' | ').substr(0, CHECK-DETAIL) );
 }
 
 #| Tests that share a database or a port collide when run together.  A
@@ -711,7 +712,7 @@ sub run-the-failures-again-alone(@results, &check-one, &tell) {
 #| which advises and reuses a run while the tree is unchanged, defaults to
 #| eight and runs any failure again alone.  A repository whose tests
 #| collide says 'git config iz4.jobs 1' once, and every command honours it.
-sub check-jobs(IO::Path :$root, Int :$default = 1 --> Int) is export {
+sub check-jobs(IO::Path :$root, Int :$default = GATE-JOBS --> Int) is export {
     my $j = %*ENV<IZ4_JOBS> // '';
     if $root.defined && !($j ~~ /^ \d+ $/ && $j > 0) {
         my ($rc, $out, $) = git($root.add(ROOT-NAME), 'config', '--get', 'iz4.jobs');
@@ -973,10 +974,10 @@ sub load-approval(IO::Path $root, Str $candidate, IO::Path :$file --> Hash) is e
 sub validate-approval(%approval, %snap, Str $digest, IO::Path :$approvers, Bool :$enforce = False --> Hash) is export {
     my @why;
     with %approval<malformed> { return %( valid => False, level => 'none', reasons => ($_,).List ) }
-    @why.push: "approval is for another repository ({%approval<repository>.substr(0, 12)})" if %approval<repository> ne %snap<repository>;
-    @why.push: "approval was for base {%approval<base>.substr(0, 12)}, this base is {(%snap<base> // 'none').substr(0, 12)}: rebased or merged, so agree again"
+    @why.push: "approval is for another repository ({%approval<repository>.substr(0, SHORT-ID)})" if %approval<repository> ne %snap<repository>;
+    @why.push: "approval was for base {%approval<base>.substr(0, SHORT-ID)}, this base is {(%snap<base> // 'none').substr(0, SHORT-ID)}: rebased or merged, so agree again"
         if %approval<base> ne (%snap<base> // 'none');
-    @why.push: "approval was for tree {%approval<candidate>.substr(0, 12)}, the candidate is {%snap<candidate>.substr(0, 12)}: the tree changed after approval"
+    @why.push: "approval was for tree {%approval<candidate>.substr(0, SHORT-ID)}, the candidate is {%snap<candidate>.substr(0, SHORT-ID)}: the tree changed after approval"
         if %approval<candidate> ne %snap<candidate>;
     @why.push: 'approval was for a different proposal: the commitment or protection changes differ' if %approval<proposal_digest> ne $digest;
     return %( valid => False, level => 'none', reasons => @why.List ) if @why;
@@ -1143,7 +1144,7 @@ class Judgement {
 #| the outcome.  Returns the iz4-gate/1 result as a hash; an operational
 #| error is an exception the caller turns into that outcome.
 sub run-gate(IO::Path $root, Bool :$staged = False, Str :$base, Str :$candidate, Bool :$enforce = False,
-             Bool :$checks = True, Int :$timeout = 300, Str :$check-cmd, IO::Path :$approval-file, IO::Path :$approvers,
+             Bool :$checks = True, Int :$timeout = CHECK-TIMEOUT, Str :$check-cmd, IO::Path :$approval-file, IO::Path :$approvers,
              :&progress --> Hash) is export {
     my %snap = snapshots($root, :$staged, :$base, :$candidate);
     my $base-src = %snap<base>.defined ?? tree-file($root, %snap<base>, ROOT-NAME) !! Str;

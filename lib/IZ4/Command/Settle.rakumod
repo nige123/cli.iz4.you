@@ -2,6 +2,7 @@
 # only a person knows which is right.
 unit module IZ4::Command::Settle;
 
+use IZ4::Settings;
 use IZ4;
 use IZ4::Git;
 use IZ4::Coach;
@@ -59,7 +60,7 @@ sub show-the-disagreement(IO::Path $path, %check, Str $id) {
     print pretty(the-promise-as-its-card-says-it($path, $id).join("\n") ~ "\n");
     say '';
     say pretty("✗ {%check<file>} fails");
-    say "    $_" for what-the-test-said(%check).head(4);
+    say "    $_" for what-the-test-said(%check).head(TEST-LINES-SHOWN);
     say '';
 }
 

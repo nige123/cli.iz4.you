@@ -2,6 +2,7 @@
 # answer, and the one-line refusal when something they typed cannot be done.
 unit module IZ4::CLI::Talk;
 
+use IZ4::Settings;
 use IZ4;
 use IZ4::Help;
 use IZ4::Screen;
@@ -70,7 +71,7 @@ sub tell(Str $line) is export { say pretty($line) }
 #| human-facing command answers in, so nothing is a wall.
 sub calm(Str $title, *@body, :@next, Str :$command) is export {
     my $sc = $command.defined ?? Screen.new(:$command, :context($title)) !! Screen.new(:heading($title));
-    $sc.lines(|wrap(@body.join(' '), 72).map({ "  $_" })) if @body;
+    $sc.lines(|wrap(@body.join(' '), ANSWER-WIDTH).map({ "  $_" })) if @body;
     $sc.lines(|@next.map({ pretty(sprintf('  iz4 %-14s %s', .key, .value)) })) if @next;
     print $sc.screen;
 }
@@ -92,13 +93,13 @@ sub head(Str $command, Str $context = '') is export {
 }
 
 #| Body text, wrapped and indented under a title.
-sub para(*@s --> List) is export { wrap(@s.join(' '), 74).map({ "  $_" }).List }
+sub para(*@s --> List) is export { wrap(@s.join(' '), PARAGRAPH-WIDTH).map({ "  $_" }).List }
 
 #| The one next step, with why, as every screen ends.
 sub next-line(Str $cmd, Str $why = '' --> Str) is export { pretty("next:  $cmd" ~ ($why ne '' ?? "   ($why)" !! '')) }
 
 #| A note to standard error that a person can read past: dimmed on a terminal.
-sub quiet(Str $text) is export { note pretty-on() && $*ERR.t ?? "\e[2m$text\e[0m" !! $text }
+sub quiet(Str $text) is export { note pretty-on() && $*ERR.t ?? INK-DIM ~ $text ~ INK-OFF !! $text }
 
 #| Show a drafted answer and let the person keep it with Enter or type
 #| their own.  The words that go in the file are the ones they chose.
@@ -132,7 +133,7 @@ sub say-next(@steps, Str :$then) is export {
 }
 
 #| A long answer cut to fit one row of a checklist.
-sub short(Str $s --> Str) is export { $s.chars > 60 ?? $s.substr(0, 57).trim-trailing ~ '...' !! $s }
+sub short(Str $s --> Str) is export { $s.chars > SHORT-TEXT ?? $s.substr(0, SHORT-TEXT - 3).trim-trailing ~ '...' !! $s }
 
 #| 's' unless there is exactly one: "1 test", "2 tests".
 sub s-for($n --> Str) is export { $n == 1 ?? '' !! 's' }
@@ -144,6 +145,6 @@ sub counted($n, Str $noun --> Str) is export { "$n $noun" ~ s-for($n) }
 #| on a terminal that has not asked for no colour.
 sub mark(Str $glyph --> Str) is export {
     return $glyph if %*ENV<NO_COLOR> || !$*OUT.t;
-    my $colour = do given $glyph { when '✓' { 32 }; when '✗' { 31 }; default { 33 } };
-    "\e[{$colour}m$glyph\e[0m";
+    my $ink = do given $glyph { when (DONE-MARK) { INK-TICK }; when (FAILED-MARK) { INK-RED }; default { INK-AMBER } };
+    $ink ~ $glyph ~ INK-OFF;
 }

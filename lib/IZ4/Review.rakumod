@@ -14,6 +14,7 @@ unit module IZ4::Review;
 #| any candidate invariant the change reveals.  A candidate is only ever
 #| shown; the coach adds it, and only on a person's yes.
 
+use IZ4::Settings;
 use IZ4;
 use IZ4::Document;
 use IZ4::Git;
@@ -162,7 +163,7 @@ sub what-it-touches(IZ4::Document $doc, @touched --> List) {
 #| How an invariant is named to a reader: its name.
 sub label(IZ4::Document $doc, Str $id --> Str) { $id }
 
-sub short(Str $s --> Str) { $s.chars > 110 ?? $s.substr(0, 107).trim-trailing ~ '...' !! $s }
+sub short(Str $s --> Str) { $s.chars > CHANGED-LINE ?? $s.substr(0, CHANGED-LINE - 3).trim-trailing ~ '...' !! $s }
 
 # -------------------------------------------------------------- agent layer
 
@@ -221,7 +222,7 @@ sub parse-review(Str $reply --> Hash) is export {
         %r<assessments>.push($_) with assessment-on(@fields);
         %r<candidates>.push($_)  with candidate-on(@fields);
     }
-    %r<candidates> = [%r<candidates>.head(2)];
+    %r<candidates> = [%r<candidates>.head(REVIEW-CANDIDATES-KEPT)];
     %r;
 }
 

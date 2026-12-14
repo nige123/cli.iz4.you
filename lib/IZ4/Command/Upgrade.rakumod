@@ -1,6 +1,7 @@
 # iz4 upgrade: bring iz4, and the 321 it installed, to the latest version.
 unit module IZ4::Command::Upgrade;
 
+use IZ4::Settings;
 use IZ4;
 use IZ4::Help;
 use IZ4::Launcher;
@@ -26,7 +27,7 @@ sub say-what-became-of-iz4(%update --> Int) {
 
 #| The newest few of the commits an upgrade brings.
 sub list-the-commits(%update) {
-    say "    $_" for %update<commits>.head(8);
+    say "    $_" for %update<commits>.head(UPDATE-COMMITS-SHOWN);
     say "    ..." if %update<commits> > 8;
 }
 

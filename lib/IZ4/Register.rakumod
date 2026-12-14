@@ -1,5 +1,6 @@
 unit module IZ4::Register;
 
+use IZ4::Settings;
 use IZ4;
 use IZ4::Document;
 use IZ4::Git;
@@ -194,7 +195,7 @@ sub collect-report(IO::Path $iz4, Str :$release, Str :$run-id --> Hash) is expor
 
     my %report =
         schema_version => REPORT-SCHEMA,
-        report_id      => $revision.substr(0, 12) ~ '-' ~ time,
+        report_id      => $revision.substr(0, SHORT-ID) ~ '-' ~ time,
         revision       => $revision,
         declaration    => %declaration,
         checks         => %checks,
@@ -272,7 +273,7 @@ sub submit-report(Str $url, Str $token, Str $body --> List) is export {
     $hdr.chmod(0o600);
     LEAVE { .unlink for (try $dir.dir) // (); try $dir.rmdir }
 
-    my $p = try run 'curl', '-sS', '--max-time', '15',
+    my $p = try run 'curl', '-sS', '--max-time', REGISTER-TIMEOUT.Str,
         '-o', '-', '-w', '\n%{http_code}',
         '-X', 'POST',
         '-H', 'Content-Type: application/json',
