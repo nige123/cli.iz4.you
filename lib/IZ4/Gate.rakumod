@@ -932,6 +932,143 @@ sub validate-approval(%approval, %snap, Str $digest, IO::Path :$approvers, Bool 
 
 # ------------------------------------------------------------------ gate
 
+#| What a change to a promise requires, read from the two trees.
+#|
+#| What governs a change is what the base declared: each promise says on
+#| its card what a change to it requires, and the candidate cannot lower
+#| that and use the lower one in the same step.  Changing what an invariant
+#| requires is a change a person agrees to like any other, except that
+#| requiring more of a promise anyone may edit is free: only lowering
+#| costs a yes.  'vibe' and 'solid' are the internal names for exploring
+#| and established; they are what the JSON 'protection' map carries.
+class Governance {
+    has $.base;           # the IZ4 as the base tree has it; the type object where it has none
+    has $.candidate;      # the IZ4 as the candidate tree has it
+
+    method !reads($doc --> Bool) { so $doc.defined && $doc.ok }
+
+    #| What a change to this promise requires: 'vibe' or 'solid'.
+    method of(Str $id --> Str) {
+        return $!base.protection-of($id) if self!reads($!base);
+        self!reads($!candidate) ?? $!candidate.protection-of($id) !! 'solid';
+    }
+
+    #| The file as a whole: exploring while every invariant of its own is,
+    #| else established.
+    method of-the-file(--> Str) {
+        return ($!base.exploring ?? 'vibe' !! 'solid')      if self!reads($!base);
+        return ($!candidate.exploring ?? 'vibe' !! 'solid') if self!reads($!candidate);
+        'solid';
+    }
+
+    #| Each of the candidate's own invariants and what governs it.
+    method of-each(--> Hash) {
+        return %() unless self!reads($!candidate);
+        %( $!candidate.invariants.grep(*.id.defined).map({ .id => self.of(.id) }) );
+    }
+
+    #| What governs one change.  A change to the whole file (its purpose,
+    #| its people, its form) follows the file.
+    method level-of(%change --> Str) {
+        # a base nothing here reads may have promised anything: its candidate cannot lower that by moving to cards
+        return 'solid' if $!base.defined && $!base.form eq 'earlier';
+        return self.of-the-file unless %change<id>.defined;
+        # a promise new to the base is held to what its own card asks: an established one waits for a yes
+        my $new-to-the-base = %change<kind> eq 'added' && self!reads($!candidate)
+            && !(self!reads($!base) && $!base.invariant(%change<id>).defined);
+        return $!candidate.protection-of(%change<id>) if $new-to-the-base;
+        self.of(%change<id>);
+    }
+
+    #| Whether a change waits for a person's yes.  A promise anyone may edit
+    #| waits for nobody; one whose words need a signed yes waits for it.
+    #| Removing the file always waits.
+    method waits(%change --> Bool) {
+        return True if %change<kind> eq 'removed-file';
+        return self!a-change-of-governance-waits(%change)
+            if %change<kind> eq 'protection' && (%change<id>.defined || %change<before>.defined);
+        self.level-of(%change) eq 'solid';
+    }
+
+    #| Lowering what an invariant requires waits where it required a yes;
+    #| requiring more of it is free.  For the whole file it follows the file.
+    method !a-change-of-governance-waits(%change --> Bool) {
+        return True  if %change<lowered>;
+        return False if %change<id>.defined;
+        self.of-the-file ne 'vibe';
+    }
+
+    #| Whether a failing test of this promise holds a commit: where the
+    #| promise requires a signed yes in the base or in the candidate.  A
+    #| commit that asks more of an invariant is held to what it asks.
+    method holds(Str $id --> Bool) {
+        so self.of($id) eq 'solid' || (self!reads($!candidate) && $!candidate.protection-of($id) eq 'solid');
+    }
+}
+
+#| What the gate makes of a change: which parts wait for a yes, which
+#| failing tests hold the commit, and which are only reported.  A failing
+#| protecting test holds only where the promise's words need a signed yes;
+#| elsewhere it is reported.
+class Judgement {
+    has Governance $.governance is required;
+    has      @.changes;
+    has      @.protections;
+    has      @.checks;
+    has      $.skipped = 0;              # linked tests left unrun by --no-checks
+    has Bool $.file-is-blocked = False;  # the IZ4 itself needs putting right
+
+    method exploring(--> Bool) { $!governance.of-the-file eq 'vibe' }
+
+    method !asking(--> List) {
+        (|@!changes.grep({ .<kind> eq any(@AGREEMENT-KINDS) }),
+         |@!protections.grep({ .<kind> eq any(@PROTECTION-AGREEMENT-KINDS) })).List;
+    }
+    method waiting(--> List) { my $governance = $!governance; self!asking.grep({ $governance.waits($_) }).List }
+    method settled(--> List) { my $governance = $!governance; self!asking.grep({ !$governance.waits($_) }).List }
+
+    method !failing(--> List) { @!checks.grep({ .<outcome> eq 'failed' }).List }
+    method holding(--> List) { my $governance = $!governance; self!failing.grep({ so .<invariants>.grep({ $governance.holds($_) }) }).List }
+    method soft(--> List)    { my $governance = $!governance; self!failing.grep({ !so .<invariants>.grep({ $governance.holds($_) }) }).List }
+
+    #| Checks that could not run, for a promise that is more than exploring.
+    method unrun(--> List) {
+        my $governance = $!governance;
+        @!checks.grep({ .<outcome> eq any(<timeout unassessed>) && so .<invariants>.grep({ $governance.of($_) ne 'vibe' }) }).List;
+    }
+
+    method blocks(--> Bool)        { $!file-is-blocked || ?self.holding }
+    method wants-a-yes(--> Bool)   { ?self.waiting }
+    method is-unassessed(--> Bool) { ?self.unrun || ?$!skipped }
+
+    method outcome(Bool :$agreed = False --> Str) {
+        return 'blocked'            if self.blocks;
+        return 'agreement-required' if self.wants-a-yes && !$agreed;
+        return 'unassessed'         if self.is-unassessed;
+        'pass';
+    }
+
+    #| What was noticed and holds nobody, as the result carries it: 'vibe'
+    #| while the whole file is exploring, 'settling' where only some of it is.
+    method noticed() {
+        my %counts = changes => self.settled.elems, failing => self.soft.elems;
+        return (vibe => %counts) if self.exploring;
+        return (settling => %counts) if self.soft || self.settled;
+        Nil;
+    }
+
+    method notes(--> List) {
+        my @soft    = self.soft;
+        my $skipped = $!skipped;
+        my @notes;
+        @notes.push: "{+@soft} protecting test{+@soft == 1 ?? '' !! 's'} failing ({@soft.map(*<file>).join(', ')}): reported, not held, while {@soft == 1 ?? 'the promise is' !! 'the promises are'} still exploring"
+            if @soft && !self.exploring;
+        @notes.push: "checks were not run (--no-checks): $skipped invariant{$skipped == 1 ?? ' has' !! 's have'} a test naming {$skipped == 1 ?? 'it' !! 'them'}, unassessed here"
+            if $skipped;
+        @notes.List;
+    }
+}
+
 #| The whole gate: snapshots, the two diffs, the checks, the approval,
 #| the outcome.  Returns the iz4-gate/1 result as a hash; an operational
 #| error is an exception the caller turns into that outcome.
@@ -943,8 +1080,50 @@ sub run-gate(IO::Path $root, Bool :$staged = False, Str :$base, Str :$candidate,
     my $cand-src = tree-file($root, %snap<candidate>, ROOT-NAME);
     my $base-doc = $base-src.defined ?? IZ4::Document.parse($base-src) !! IZ4::Document;
     my $cand-doc = $cand-src.defined ?? IZ4::Document.parse($cand-src) !! IZ4::Document;
+    my %r = the-result-begins(%snap, $base-doc, $cand-doc, :$enforce);
+    return nothing-is-committed-to-here(%r, %snap, $root) unless $cand-doc.defined || $base-doc.defined;
 
-    my %r =
+    my $governance  = Governance.new(:base($base-doc), :candidate($cand-doc));
+    my @changes     = |commitment-changes($base-doc, $cand-doc, :base-source($base-src // '')), |governance-changes($base-doc, $cand-doc);
+    my %shown       = what-the-trees-show($root, %snap, $base-doc, $cand-doc, :$checks, :$timeout, :$check-cmd, :&progress);
+    my @protections = |%shown<protections>;
+    my @checks      = |%shown<checks>;
+    my %p           = proposal(%snap, @changes, @protections);
+    my $digest      = proposal-digest(%p);
+    my $judged      = Judgement.new(:$governance, :@changes, :@protections, :@checks, :skipped(%shown<skipped>), :file-is-blocked(is-blocked(%p)));
+
+    %r<changes>           = @changes.List;
+    %r<protections>       = @protections.List;
+    %r<checks>            = @checks.List;
+    %r<touches>           = %shown<touches>.List;
+    %r<proposal_digest>   = $digest;
+    %r<environment_links> = %shown<linked>;
+    %r<intent_mode>       = $judged.exploring ?? 'exploring' !! 'established';
+    %r<protection>        = $governance.of-each;
+    %r{.key} = .value with $judged.noticed;
+
+    my %approval = load-approval($root, %snap<candidate>, :file($approval-file));
+    %r<approval> = how-the-approval-stands(%approval, %snap, $digest, :asked($judged.wants-a-yes), :blocked($judged.blocks), :$approvers, :$enforce);
+    my $outcome  = $judged.outcome(:agreed(%r<approval><status> eq 'valid'));
+    %r<outcome>   = $outcome;
+    # the proposal in plain words, for a person who is not reading JSON: a web page shows these lines
+    %r<words>     = proposal-lines(%( changes => %r<changes>, protections => %r<protections> )).Array;
+    %r<exit_code> = $enforce ?? %EXIT-CODE{$outcome} !! 0;
+    # what the staged tree leaves out: an IZ4 or a protecting test that is
+    # edited but not staged was not judged.  Said on a pass, where silence
+    # would read as "nothing changed"; a hold already has its own next step.
+    %r<unstaged>  = %snap<selection> eq 'staged' ?? unstaged-of($root, (ROOT-NAME, |@checks.map(*.<file>))) !! ();
+    my @next = next-steps-for($outcome, %snap, @changes, @checks, :$checks);
+    @next.push: "git add {%r<unstaged>.join(' ')}" if %r<unstaged> && $outcome eq 'pass';
+    %r<notes> = $judged.notes;
+    %r<next>  = @next.List;
+    %r;
+}
+
+sub the-result-begins(%snap, $base-doc, $cand-doc, Bool :$enforce --> Hash) {
+    my %iz4 = base_present => $base-doc.defined, candidate_present => $cand-doc.defined;
+    with $cand-doc // $base-doc { %iz4<form> = .form }      # the candidate's form, else the base's
+    %(
         schema        => GATE-SCHEMA,
         tool          => "iz4/{VERSION}",
         mode          => ($enforce ?? 'enforce' !! 'advisory'),
@@ -954,204 +1133,145 @@ sub run-gate(IO::Path $root, Bool :$staged = False, Str :$base, Str :$candidate,
         base_ref      => %snap<base_ref>,
         candidate     => %snap<candidate>,
         candidate_ref => %snap<candidate_ref>,
-        iz4           => %( base_present => $base-src.defined, candidate_present => $cand-src.defined,
-                            |($cand-src.defined ?? (form => $cand-doc.form) !! $base-src.defined ?? (form => $base-doc.form) !! ()) );
+        iz4           => %iz4,
+    );
+}
 
-    if !$cand-src.defined && !$base-src.defined {
-        %r<changes> = (); %r<protections> = (); %r<checks> = (); %r<touches> = ();
-        %r<proposal_digest> = '';
-        %r<approval>  = %( status => 'not-needed' );
-        %r<outcome>   = 'pass';
-        %r<notes>     = ('no IZ4 in either tree: nothing is committed to here',).List;
-        %r<exit_code> = 0;
-        %r<unstaged>  = %snap<selection> eq 'staged' ?? unstaged-of($root, (ROOT-NAME,)) !! ();
-        %r<next>      = %r<unstaged> ?? ("git add {%r<unstaged>.join(' ')}",).List !! ();
-        return %r;
-    }
-
-    my @changes = commitment-changes($base-doc, $cand-doc, :base-source($base-src // ''));
-    # What governs a change is what the base declared: each promise says on
-    # its card what a change to it requires, and the candidate cannot lower
-    # that and use the lower one in the same step.  Changing what an invariant
-    # requires is a change a person agrees to like any other, except that
-    # requiring more of a promise anyone may edit is free: only lowering
-    # costs a yes.  'vibe' and 'solid' are the internal names for exploring
-    # and established; they are what the JSON 'protection' map carries.
-    my sub governing(Str $id --> Str) {
-        return $base-doc.protection-of($id) if $base-doc.defined && $base-doc.ok;
-        $cand-doc.defined && $cand-doc.ok ?? $cand-doc.protection-of($id) !! 'solid';
-    }
-    # the file as a whole: exploring while every invariant of its own is, else established
-    my $file-level = $base-doc.defined && $base-doc.ok ?? ($base-doc.exploring ?? 'vibe' !! 'solid')
-                   !! $cand-doc.defined && $cand-doc.ok ?? ($cand-doc.exploring ?? 'vibe' !! 'solid') !! 'solid';
-    if $base-doc.defined && $cand-doc.defined && $base-doc.ok && $cand-doc.ok {
-        # one promise's governance, raised or lowered, by the words on its card
-        for $cand-doc.invariants.grep(*.id.defined) -> $inv {
-            my $old = $base-doc.invariant($inv.id) // next;
-            next if ($old.change // '') eq ($inv.change // '');
-            my $lower = $base-doc.protection-of($inv.id) eq 'solid' && $cand-doc.protection-of($inv.id) eq 'vibe';
-            @changes.push: %( kind => 'protection', id => $inv.id, before => ($old.change // '(none)'), after => ($inv.change // '(none)'),
-                              lowered => $lower,
-                              detail => ($lower ?? "it asks less of a change than it did: this waits for a yes, as any change to it does"
-                                                !! "it asks more of a change than it did, and from now on a failing linked test holds the commit") );
-        }
-    }
-    my ($base-dir, $cand-dir);
-    my $linked = 0;
-    my $skipped = 0;
-    my @protections;
-    my @checks;
-    my @touches;
-    {
-        LEAVE { rm-tree($_) with $base-dir; rm-tree($_) with $cand-dir }
-        # First only the test files of each tree: enough to see which
-        # invariants have a test naming them and what happened to those
-        # tests.  The whole candidate tree is written out only when there
-        # is a check to run in it.
-        $cand-dir = export-tree($root, %snap<candidate>, :tests-only);
-        if %snap<base>.defined && $base-doc.defined && $cand-doc.defined {
-            $base-dir = export-tree($root, %snap<base>, :tests-only);
-            @protections = protection-changes($base-doc, $base-dir, $cand-doc, $cand-dir);
-        }
-        my $named = $cand-doc.defined && $cand-doc.ok
-            ?? +evidence-for($cand-doc, $cand-dir)<state>.values.grep(* eq 'named') !! 0;
-        if $checks && $named {
-            rm-tree($cand-dir);
-            $cand-dir = export-tree($root, %snap<candidate>);
-            $linked = link-environment($root, $cand-dir);
-            @checks = run-checks($cand-doc, $cand-dir, :$timeout, :cmd($check-cmd), :jobs(check-jobs(:$root)), :&progress);
-        }
-        elsif !$checks {
-            # --no-checks: how many linked tests went unrun, so that skipping
-            # nothing is a pass and skipping something is never one
-            $skipped = $named;
-        }
-        if %snap<base>.defined && $cand-doc.defined {
-            my ($rc, $diff, $) = g($root, 'diff', '--no-color', %snap<base>, %snap<candidate>);
-            @touches = touched-invariants($cand-doc, $diff).map({ %( id => .<id>, terms => .<terms>.List ) }) if $rc == 0;
-        }
-    }
-    my %p = proposal(%snap, @changes, @protections);
-    my $digest = proposal-digest(%p);
-    %r<changes>     = @changes.List;
-    %r<protections> = @protections.List;
-    %r<checks>      = @checks.List;
-    %r<touches>     = @touches.List;
-    %r<proposal_digest> = $digest;
-    %r<environment_links> = $linked;
-
-    my @notes;
-    my @next;
-    # Each change waits, or not, by what governs the promise it touches: a
-    # promise anyone may edit waits for nobody; one whose words need a signed
-    # yes waits for it.  A change to the whole file (its purpose, its people,
-    # its form) follows the file: free while every invariant of its own is
-    # exploring, else it waits.  Lowering what an invariant requires waits where
-    # it required a yes; requiring more is free.  Removing the file always
-    # waits.  A failing protecting test holds the commit only where the
-    # promise's words need a signed yes; elsewhere it is reported.
-    my sub level-of(%c --> Str) {
-        # a base nothing here reads may have promised anything: its candidate cannot lower that by moving to cards
-        return 'solid' if $base-doc.defined && $base-doc.form eq 'earlier';
-        return $file-level unless %c<id>.defined;
-        # a promise new to the base is held to what its own card asks: an established one waits for a yes
-        return $cand-doc.protection-of(%c<id>) if %c<kind> eq 'added' && $cand-doc.defined && $cand-doc.ok
-            && !($base-doc.defined && $base-doc.ok && $base-doc.invariant(%c<id>).defined);
-        governing(%c<id>);
-    }
-    my sub waits(%c --> Bool) {
-        return True if %c<kind> eq 'removed-file';
-        if %c<kind> eq 'protection' {
-            return %c<lowered> ?? True !! (%c<id>.defined ?? False !! $file-level ne 'vibe') if %c<id>.defined || %c<before>.defined;
-        }
-        level-of(%c) eq 'solid';
-    }
-    my @asking  = (|@changes.grep({ .<kind> eq any(@AGREEMENT-KINDS) }), |@protections.grep({ .<kind> eq any(@PROTECTION-AGREEMENT-KINDS) }));
-    my @waiting = @asking.grep({ waits($_) });
-    my @settled = @asking.grep({ !waits($_) });
-    my @failing = @checks.grep({ .<outcome> eq 'failed' });
-    # a failing test holds where the promise requires a signed yes in the base or in the candidate:
-    # a commit that asks more of an invariant is held to what it asks
-    my sub holds(Str $id --> Bool) {
-        governing($id) eq 'solid' || ($cand-doc.defined && $cand-doc.ok && $cand-doc.protection-of($id) eq 'solid');
-    }
-    my @holding = @failing.grep({ so .<invariants>.grep({ holds($_) }) });
-    my @soft    = @failing.grep({ !so .<invariants>.grep({ holds($_) }) });
-    my @unrun   = @checks.grep({ .<outcome> eq any(<timeout unassessed>) && so .<invariants>.grep({ governing($_) ne 'vibe' }) });
-    my $blocked    = is-blocked(%p) || ?@holding;
-    my $agree      = ?@waiting;
-    my $unassessed = ?@unrun;
-    %r<intent_mode> = $file-level eq 'vibe' ?? 'exploring' !! 'established';
-    %r<protection>  = %( ($cand-doc.defined && $cand-doc.ok ?? $cand-doc.invariants.grep(*.id.defined).map({ .id => governing(.id) }) !! ()) );
-    if $file-level eq 'vibe' {
-        # nothing of the project's own waits or holds; what was noticed is said in one line
-        %r<vibe> = %( changes => @settled.elems, failing => @soft.elems );
-    }
-    elsif @soft || @settled {
-        %r<settling> = %( changes => @settled.elems, failing => @soft.elems );
-        @notes.push: "{+@soft} protecting test{+@soft == 1 ?? '' !! 's'} failing ({@soft.map(*<file>).join(', ')}): reported, not held, while {@soft == 1 ?? 'the promise is' !! 'the promises are'} still exploring" if @soft;
-    }
-    if $skipped {
-        @notes.push: "checks were not run (--no-checks): $skipped invariant{$skipped == 1 ?? ' has' !! 's have'} a test naming {$skipped == 1 ?? 'it' !! 'them'}, unassessed here";
-        $unassessed = True;
-    }
-
-    # the approval, if any
-    my %approval = load-approval($root, %snap<candidate>, :file($approval-file));
-    if $agree && !$blocked {
-        if %approval {
-            my %v = validate-approval(%approval, %snap, $digest, :$approvers, :$enforce);
-            %r<approval> = %( status => (%v<valid> ?? 'valid' !! 'invalid'), level => %v<level>,
-                              approved_by => %approval<approved_by> // '', approved_at => %approval<approved_at> // '',
-                              method => %approval<method> // '', reasons => %v<reasons> );
-            $agree = False if %v<valid>;
-        }
-        else {
-            %r<approval> = %( status => 'missing', level => 'none', reasons => ('no approval for this candidate tree',).List );
-        }
-    }
-    else {
-        %r<approval> = %( status => ($blocked ?? 'not-applicable' !! 'not-needed') );
-    }
-
-    my $outcome = $blocked ?? 'blocked' !! $agree ?? 'agreement-required' !! $unassessed ?? 'unassessed' !! 'pass';
-    %r<outcome>   = $outcome;
-    # the proposal in plain words, for a person who is not reading JSON: a web page shows these lines
-    %r<words>     = proposal-lines(%( changes => %r<changes>, protections => %r<protections> )).Array;
-    %r<exit_code> = $enforce ?? %EXIT-CODE{$outcome} !! 0;
-
-    given $outcome {
-        when 'blocked' {
-            @next.push: 'iz4 foundation restore' if @changes.grep({ .<kind> eq 'foundation' });
-            @next.push: 'iz4 check' if @changes.grep({ .<kind> eq 'invalid' });
-            @next.push: 'give the invariant a name the file has never used' if @changes.grep({ .<kind> eq 'reused-name' });
-            @next.push: "keep the IZ4 in the card form" if @changes.grep({ .<kind> eq 'format-regressed' });
-            # a failing test is never a reason to send anyone to approve: the promise stands as written until a person changes it
-            @next.push: "make {.<file>} pass   ({.<invariants>.join(', ')} is broken; the promise stands as written)" for @checks.grep({ .<outcome> eq 'failed' }).head(1);
-        }
-        when 'agreement-required' {
-            # one command, and nothing to look up: approve finds the change, the key and where to send it
-            @next.push: %snap<selection> eq 'staged'
-                ?? 'iz4 approve'
-                !! "iz4 approve --candidate={%snap<candidate_ref>}" ~ (%snap<base_ref> eq 'none' ?? ' --base=none' !! "");
-        }
-        when 'unassessed' {
-            for @checks.grep({ .<outcome> eq any(<timeout unassessed>) }) {
-                @next.push: .<outcome> eq 'timeout' ?? "run {.<file>} yourself, or raise --timeout"
-                    !! .<detail>.starts-with('could not run: ') ?? "install the project's dependencies so {.<file>} can run"
-                    !! "set IZ4_CHECK_CMD or --check-cmd so {.<file>} can run";
-            }
-            @next.push: 'run iz4 gate without --no-checks' unless $checks;
-        }
-    }
-    # what the staged tree leaves out: an IZ4 or a protecting test that is
-    # edited but not staged was not judged.  Said on a pass, where silence
-    # would read as "nothing changed"; a hold already has its own next step.
-    %r<unstaged> = %snap<selection> eq 'staged' ?? unstaged-of($root, (ROOT-NAME, |@checks.map(*.<file>))) !! ();
-    @next.push: "git add {%r<unstaged>.join(' ')}" if %r<unstaged> && $outcome eq 'pass';
-    %r<notes> = @notes.List;
-    %r<next>  = @next.List;
+sub nothing-is-committed-to-here(%r, %snap, IO::Path $root --> Hash) {
+    %r<changes>         = ();
+    %r<protections>     = ();
+    %r<checks>          = ();
+    %r<touches>         = ();
+    %r<proposal_digest> = '';
+    %r<approval>        = %( status => 'not-needed' );
+    %r<outcome>         = 'pass';
+    %r<notes>           = ('no IZ4 in either tree: nothing is committed to here',).List;
+    %r<exit_code>       = 0;
+    %r<unstaged>        = %snap<selection> eq 'staged' ?? unstaged-of($root, (ROOT-NAME,)) !! ();
+    %r<next>            = %r<unstaged> ?? ("git add {%r<unstaged>.join(' ')}",).List !! ();
     %r;
+}
+
+#| One promise's governance, raised or lowered, by the words on its card.
+sub governance-changes($base-doc, $cand-doc --> List) {
+    return () unless $base-doc.defined && $cand-doc.defined && $base-doc.ok && $cand-doc.ok;
+    my @changes;
+    for $cand-doc.invariants.grep(*.id.defined) -> $inv {
+        my $old = $base-doc.invariant($inv.id) // next;
+        next if ($old.change // '') eq ($inv.change // '');
+        my $lower = $base-doc.protection-of($inv.id) eq 'solid' && $cand-doc.protection-of($inv.id) eq 'vibe';
+        @changes.push: %(
+            kind    => 'protection',
+            id      => $inv.id,
+            before  => ($old.change // '(none)'),
+            after   => ($inv.change // '(none)'),
+            lowered => $lower,
+            detail  => ($lower ?? "it asks less of a change than it did: this waits for a yes, as any change to it does"
+                               !! "it asks more of a change than it did, and from now on a failing linked test holds the commit"),
+        );
+    }
+    @changes.List;
+}
+
+#| What the two trees show once written out: which protecting tests
+#| changed, how the linked tests ran, and which invariants the change
+#| touches by their own words.
+#|
+#| First only the test files of each tree: enough to see which invariants
+#| have a test naming them and what happened to those tests.  The whole
+#| candidate tree is written out only when there is a check to run in it.
+sub what-the-trees-show(IO::Path $root, %snap, $base-doc, $cand-doc, Bool :$checks, Int :$timeout, Str :$check-cmd, :&progress --> Hash) {
+    my ($base-dir, $cand-dir);
+    LEAVE { rm-tree($_) with $base-dir; rm-tree($_) with $cand-dir }
+
+    $cand-dir = export-tree($root, %snap<candidate>, :tests-only);
+    my @protections;
+    if %snap<base>.defined && $base-doc.defined && $cand-doc.defined {
+        $base-dir    = export-tree($root, %snap<base>, :tests-only);
+        @protections = protection-changes($base-doc, $base-dir, $cand-doc, $cand-dir);
+    }
+    my $named = $cand-doc.defined && $cand-doc.ok
+        ?? +evidence-for($cand-doc, $cand-dir)<state>.values.grep(* eq 'named') !! 0;
+    my @checks;
+    my $linked = 0;
+    if $checks && $named {
+        rm-tree($cand-dir);
+        $cand-dir = export-tree($root, %snap<candidate>);
+        $linked   = link-environment($root, $cand-dir);
+        @checks   = run-checks($cand-doc, $cand-dir, :$timeout, :cmd($check-cmd), :jobs(check-jobs(:$root)), :&progress);
+    }
+    %(
+        protections => @protections,
+        checks      => @checks,
+        linked      => $linked,
+        # --no-checks: how many linked tests went unrun, so that skipping
+        # nothing is a pass and skipping something is never one
+        skipped     => ($checks ?? 0 !! $named),
+        touches     => touched-by-the-change($root, %snap, $cand-doc),
+    );
+}
+
+sub touched-by-the-change(IO::Path $root, %snap, $cand-doc --> List) {
+    return () unless %snap<base>.defined && $cand-doc.defined;
+    my ($rc, $diff, $) = g($root, 'diff', '--no-color', %snap<base>, %snap<candidate>);
+    return () unless $rc == 0;
+    touched-invariants($cand-doc, $diff).map({ %( id => .<id>, terms => .<terms>.List ) }).List;
+}
+
+#| Where the approval for this change stands: not needed, missing, or
+#| checked against this exact proposal.
+sub how-the-approval-stands(%approval, %snap, Str $digest, Bool :$asked, Bool :$blocked, IO::Path :$approvers, Bool :$enforce --> Hash) {
+    return %( status => ($blocked ?? 'not-applicable' !! 'not-needed') ) unless $asked && !$blocked;
+    return %( status => 'missing', level => 'none', reasons => ('no approval for this candidate tree',).List ) unless %approval;
+    my %verdict = validate-approval(%approval, %snap, $digest, :$approvers, :$enforce);
+    %(
+        status      => (%verdict<valid> ?? 'valid' !! 'invalid'),
+        level       => %verdict<level>,
+        approved_by => %approval<approved_by> // '',
+        approved_at => %approval<approved_at> // '',
+        method      => %approval<method> // '',
+        reasons     => %verdict<reasons>,
+    );
+}
+
+sub next-steps-for(Str $outcome, %snap, @changes, @checks, Bool :$checks --> List) {
+    given $outcome {
+        when 'blocked'            { steps-that-unblock(@changes, @checks) }
+        when 'agreement-required' { (the-approve-command(%snap),) }
+        when 'unassessed'         { steps-that-let-the-checks-run(@checks, :$checks) }
+        default                   { () }
+    }
+}
+
+sub steps-that-unblock(@changes, @checks --> List) {
+    my sub changed(Str $kind) { so @changes.grep({ .<kind> eq $kind }) }
+    my @next;
+    @next.push: 'iz4 foundation restore' if changed('foundation');
+    @next.push: 'iz4 check' if changed('invalid');
+    @next.push: 'give the invariant a name the file has never used' if changed('reused-name');
+    @next.push: "keep the IZ4 in the card form" if changed('format-regressed');
+    # a failing test is never a reason to send anyone to approve: the promise stands as written until a person changes it
+    @next.push: "make {.<file>} pass   ({.<invariants>.join(', ')} is broken; the promise stands as written)" for @checks.grep({ .<outcome> eq 'failed' }).head(1);
+    @next.List;
+}
+
+#| One command, and nothing to look up: approve finds the change, the key
+#| and where to send it.
+sub the-approve-command(%snap --> Str) {
+    return 'iz4 approve' if %snap<selection> eq 'staged';
+    "iz4 approve --candidate={%snap<candidate_ref>}" ~ (%snap<base_ref> eq 'none' ?? ' --base=none' !! "");
+}
+
+sub steps-that-let-the-checks-run(@checks, Bool :$checks --> List) {
+    my @next = @checks.grep({ .<outcome> eq any(<timeout unassessed>) }).map({ how-to-let-it-run($_) });
+    @next.push: 'run iz4 gate without --no-checks' unless $checks;
+    @next.List;
+}
+
+sub how-to-let-it-run(%check --> Str) {
+    return "run {%check<file>} yourself, or raise --timeout" if %check<outcome> eq 'timeout';
+    return "install the project's dependencies so {%check<file>} can run" if %check<detail>.starts-with('could not run: ');
+    "set IZ4_CHECK_CMD or --check-cmd so {%check<file>} can run";
 }
 
 # ------------------------------------------------------------------ hook
