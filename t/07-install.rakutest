@@ -19,7 +19,8 @@ like $out, /^ 'iz4 ' \d+ '.' \d+ '.' \d+ [' (' <xdigit>+ ')']? \s* $/, 'prints t
 # ---- the distribution: what zef installs from raku.land -------------------
 {
     my $meta = $repo-root.add('META6.json').slurp;
-    my @modules = $repo-root.add('lib').dir.sort.map({ .d ?? |.dir.sort !! $_ }).grep({ .extension eq 'rakumod' });
+    my sub modules-under(IO::Path $dir) { $dir.dir.sort.map({ .d ?? |modules-under($_) !! $_ }).grep({ .extension eq 'rakumod' }) }
+    my @modules = modules-under($repo-root.add('lib'));
     ok @modules > 5, 'the modules are found';
     for @modules -> $f {
         my $rel = $f.relative($repo-root);
@@ -37,10 +38,14 @@ like $out, /^ 'iz4 ' \d+ '.' \d+ '.' \d+ [' (' <xdigit>+ ')']? \s* $/, 'prints t
     # Raku++ 5.8.0 reads an exported constant straight before a block as a
     # call that takes the block, in an installed script (ash/rakupp#270).
     # Brackets round the constant keep every runtime agreeing.
-    my @names = ($repo-root.add('lib/IZ4.rakumod'), |$repo-root.add('lib/IZ4').dir(test => /'.rakumod' $/))
+    my sub modules-under(IO::Path $dir) { $dir.dir.sort.map({ .d ?? |modules-under($_) !! $_ }).grep({ .extension eq 'rakumod' }) }
+    my @names = modules-under($repo-root.add('lib'))
         .map({ .slurp.match(/ 'constant' \s+ (<[A..Z]> <[A..Z0..9-]>+) /, :g).map(*[0].Str).Slip }).unique;
     my @bare;
-    for 'bin/iz4', 'lib/IZ4/CLI.rakumod' -> $src {
+    # the script, and every module of the command line: the table of commands, what they share, each command
+    my @command-line = 'bin/iz4', 'lib/IZ4/CLI.rakumod',
+        |(|modules-under($repo-root.add('lib/IZ4/CLI')), |modules-under($repo-root.add('lib/IZ4/Command'))).map({ .relative($repo-root) });
+    for @command-line -> $src {
         for $repo-root.add($src).lines.kv -> $n, $line {
             for @names -> $name {
                 @bare.push: "$src line {$n + 1}: $name" if $line ~~ / <!after <[\w(%@$-]>> $name \s+ [ '->' | '{' ] /;
