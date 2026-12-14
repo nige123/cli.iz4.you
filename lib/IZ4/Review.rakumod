@@ -29,24 +29,18 @@ constant @ASSESSMENTS is export =
 #| (that commit), or A..B.  :$staged reviews the index.  Returns (diff,
 #| description); dies through git-error when there is no repository.
 sub change-diff(IO::Path $iz4, *@range, Bool :$staged = False --> List) is export {
-    my ($rc, $out, $err);
-    if $staged {
-        ($rc, $out, $err) = git($iz4, 'diff', '--no-color', '--cached');
-        return ($out, 'staged changes') if $rc == 0;
-    }
-    elsif !@range {
-        ($rc, $out, $err) = git($iz4, 'diff', '--no-color', 'HEAD');
-        return ($out, 'working tree against HEAD') if $rc == 0;
-    }
-    elsif @range == 1 && !@range[0].contains('..') {
-        ($rc, $out, $err) = git($iz4, 'show', '--no-color', '--format=', @range[0]);
-        return ($out, "commit {@range[0]}") if $rc == 0;
-    }
-    else {
-        ($rc, $out, $err) = git($iz4, 'diff', '--no-color', |@range);
-        return ($out, @range.join(' ')) if $rc == 0;
-    }
+    my ($described, @command) = which-diff(@range, :$staged);
+    my ($rc, $out, $err) = git($iz4, |@command);
+    return ($out, $described) if $rc == 0;
     X::IZ4.new(message => $rc == 127 ?? $err.trim !! "git: {$err.trim.lines.head // 'diff failed'}").throw;
+}
+
+#| How the change is described to a person, then what Git is asked for.
+sub which-diff(@range, Bool :$staged --> List) {
+    return ('staged changes', 'diff', '--no-color', '--cached')               if $staged;
+    return ('working tree against HEAD', 'diff', '--no-color', 'HEAD')        unless @range;
+    return ("commit {@range[0]}", 'show', '--no-color', '--format=', @range[0]) if @range == 1 && !@range[0].contains('..');
+    (@range.join(' '), 'diff', '--no-color', |@range);
 }
 
 #| The commits about to be pushed: upstream..HEAD, or the last few when
@@ -78,19 +72,19 @@ my constant STOPWORDS = set <
 
 #| A word reduced to a rough stem, so 'prices' meets 'price' and
 #| 'printed' meets 'printing'.
-sub stem(Str $w --> Str) {
-    my $s = $w.lc;
-    if    $s ~~ / 'ies' $ / && $s.chars > 5              { $s = $s.subst(/ 'ies' $ /, 'y') }
-    elsif $s ~~ / [s|x|z|ch|sh] 'es' $ / && $s.chars > 5 { $s = $s.subst(/ 'es' $ /, '') }
-    elsif $s ~~ / <-[s]> 's' $ / && $s.chars > 4         { $s = $s.subst(/ 's' $ /, '') }
-    for 'ing', 'ed', 'er' -> $suffix {
-        if $s.chars - $suffix.chars >= 4 && $s.ends-with($suffix) {
-            $s = $s.substr(0, $s.chars - $suffix.chars);
-            $s = $s.chop if $s ~~ / (<[a..z]>) $0 $ /;      # stopped -> stop
-            last;
-        }
-    }
+sub stem(Str $w --> Str) { without-a-verb-ending(singular($w.lc)) }
+
+sub singular(Str $s --> Str) {
+    return $s.subst(/ 'ies' $ /, 'y') if $s ~~ / 'ies' $ / && $s.chars > 5;
+    return $s.subst(/ 'es' $ /, '')   if $s ~~ / [s|x|z|ch|sh] 'es' $ / && $s.chars > 5;
+    return $s.subst(/ 's' $ /, '')    if $s ~~ / <-[s]> 's' $ / && $s.chars > 4;
     $s;
+}
+
+sub without-a-verb-ending(Str $s --> Str) {
+    my $ending = ('ing', 'ed', 'er').first({ $s.chars - .chars >= 4 && $s.ends-with($_) }) // return $s;
+    my $stem   = $s.substr(0, $s.chars - $ending.chars);
+    $stem ~~ / (<[a..z]>) $0 $ / ?? $stem.chop !! $stem;      # stopped -> stop
 }
 
 #| The words an invariant is about: its own nouns and verbs, stemmed,
@@ -102,18 +96,23 @@ sub invariant-terms(Str $text --> Set) is export {
 #| The changed lines and file names in a diff, as stemmed words.
 sub diff-terms(Str $diff --> Hash) is export {
     my %where;   # term => set of "file" or "line"
-    my $file = '';
-    for $diff.lines -> $l {
-        if $l ~~ /^ '+++ ' ['b/']? (.+) $/ {
-            $file = ~$0;
-            %where{$_}{'file'} = True for $file.lc.comb(/ <[a..z0..9]> ** 4..* /).map(&stem);
-            next;
-        }
-        next if $l.starts-with('---') || $l.starts-with('+++') || $l.starts-with('@@') || $l.starts-with('diff ') || $l.starts-with('index ');
-        next unless $l.starts-with('+') || $l.starts-with('-');
-        %where{$_}{'line'} = True for $l.substr(1).lc.comb(/ <[a..z0..9]> ** 4..* /).grep({ $_ ∉ STOPWORDS }).map(&stem);
+    for $diff.lines -> $line {
+        my $file = file-named-on($line);
+        %where{$_}{'file'} = True for words-in($file // '').map(&stem);
+        next if $file.defined || !is-a-changed-line($line);
+        %where{$_}{'line'} = True for words-in($line.substr(1)).grep({ $_ ∉ STOPWORDS }).map(&stem);
     }
     %where;
+}
+
+sub words-in(Str $text --> List) { $text.lc.comb(/ <[a..z0..9]> ** 4..* /).List }
+
+#| The file a diff's '+++' line names, or nothing on any other line.
+sub file-named-on(Str $line --> Str) { $line ~~ /^ '+++ ' ['b/']? (.+) $/ ?? ~$0 !! Str }
+
+sub is-a-changed-line(Str $line --> Bool) {
+    return False if $line.starts-with('---') || $line.starts-with('+++') || $line.starts-with('@@') || $line.starts-with('diff ') || $line.starts-with('index ');
+    $line.starts-with('+') || $line.starts-with('-');
 }
 
 #| Which of the project's promises a change touches, by their own words
@@ -143,19 +142,21 @@ sub offline-report(IZ4::Document $doc, Str $diff, Str :$what --> List) is export
     my $own = $doc.invariants.elems;
     my $against = $own == 1 ?? "the project's one promise" !! "the project's $own promises";
     my @out = "Reviewed $what: $files file" ~ ($files == 1 ?? '' !! 's') ~ " changed, against the foundation and $against.";
-    if @touched {
-        @out.push: "This change touches, by its own words, {@touched.map({ label($doc, .<id>) }).join(', ')}. Look at each before you push:";
-        for @touched -> %t {
-            @out.push: "  {label($doc, %t<id>)}: {short(%t<text>)}";
-            @out.push: "    PROTECTS {short(%t<because>)}" if %t<because>;
-            @out.push: "    matched: {%t<terms>.join(', ')}";
-        }
-    }
-    else {
-        @out.push: "No promise's own words appear in the change. That means little: read the change against 'iz4 invariants' if it is consequential.";
-    }
+    @out.append: what-it-touches($doc, @touched) if @touched;
+    @out.push: "No promise's own words appear in the change. That means little: read the change against 'iz4 invariants' if it is consequential."
+        unless @touched;
     @out.push: "Offline: nothing here says the change keeps or breaks an invariant; only a person or a review can.";
     @out;
+}
+
+sub what-it-touches(IZ4::Document $doc, @touched --> List) {
+    my @lines = "This change touches, by its own words, {@touched.map({ label($doc, .<id>) }).join(', ')}. Look at each before you push:";
+    for @touched -> %t {
+        @lines.push: "  {label($doc, %t<id>)}: {short(%t<text>)}";
+        @lines.push: "    PROTECTS {short(%t<because>)}" if %t<because>;
+        @lines.push: "    matched: {%t<terms>.join(', ')}";
+    }
+    @lines.List;
 }
 
 #| How an invariant is named to a reader: its name.
@@ -215,28 +216,36 @@ sub review-prompt(Str :$effective!, Str :$diff!, Str :$what = 'this change' --> 
 sub parse-review(Str $reply --> Hash) is export {
     my %r = assessments => [], candidates => [];
     for $reply.lines -> $raw {
-        my $line = $raw.trim.subst(/^ <[\-*•]> \s* /, '');
-        my @f = $line.split(/\s* '|' \s*/)».trim;
-        next unless @f >= 2;
-        if @f[0] ~~ /:i^ 'invariant' \s+ (\S+) [ \s+ '-' .* ]? $/ {
-            my $id = ~$0;
-            my $level  = @f[1].lc.subst(/\s+/, '-', :g);
-            next unless $level eq any(@ASSESSMENTS);
-            %r<assessments>.push: %( :$id, level => $level, evidence => @f[2] // '' );
-        }
-        elsif @f[0] ~~ /:i^ 'candidate' $/ && @f >= 3 {
-            my $class = @f[1].uc;
-            next unless $class eq 'STRONG' | 'POSSIBLE';
-            my %c = :$class, text => @f[2], because => '', evidence => '';
-            for @f[3 .. *] -> $part {
-                if    $part ~~ /:i^ 'because' ':'? \s* (.*) $/  { %c<because>  = ~$0 }
-                elsif $part ~~ /:i^ 'evidence' ':'? \s* (.*) $/ { %c<evidence> = ~$0 }
-            }
-            %r<candidates>.push: %c;
-        }
+        my @fields = $raw.trim.subst(/^ <[\-*•]> \s* /, '').split(/\s* '|' \s*/)».trim;
+        next unless @fields >= 2;
+        %r<assessments>.push($_) with assessment-on(@fields);
+        %r<candidates>.push($_)  with candidate-on(@fields);
     }
     %r<candidates> = [%r<candidates>.head(2)];
     %r;
+}
+
+#| "INVARIANT its-name | assessment | evidence", or nothing.
+sub assessment-on(@fields) {
+    return Nil unless @fields[0] ~~ /:i^ 'invariant' \s+ (\S+) [ \s+ '-' .* ]? $/;
+    my $id    = ~$0;
+    my $level = @fields[1].lc.subst(/\s+/, '-', :g);
+    return Nil unless $level eq any(@ASSESSMENTS);
+    %( :$id, :$level, evidence => @fields[2] // '' );
+}
+
+#| "CANDIDATE | STRONG or POSSIBLE | words | BECAUSE: ... | EVIDENCE: ...",
+#| or nothing.
+sub candidate-on(@fields) {
+    return Nil unless @fields[0] ~~ /:i^ 'candidate' $/ && @fields >= 3;
+    my $class = @fields[1].uc;
+    return Nil unless $class eq 'STRONG' | 'POSSIBLE';
+    my %candidate = :$class, text => @fields[2], because => '', evidence => '';
+    for @fields[3 .. *] -> $part {
+        %candidate<because>  = ~$0 if $part ~~ /:i^ 'because' ':'? \s* (.*) $/;
+        %candidate<evidence> = ~$0 if $part ~~ /:i^ 'evidence' ':'? \s* (.*) $/;
+    }
+    %candidate;
 }
 
 #| The agent's assessments as report lines, worded as opinions.

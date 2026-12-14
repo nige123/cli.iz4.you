@@ -34,22 +34,23 @@ sub launcher-binary(--> Str) is export {
     return Str if (%*ENV<IZ4_NO_321> // '') ne '' && (%*ENV<IZ4_NO_321> // '') ne '0';
     my @candidates;
     with %*ENV<IZ4_321> { @candidates.push($_) if $_.IO.f }
-    # The 321 iz4 installed itself is used wherever it was put, on PATH or not.
-    with launcher-owner-dir() {
-        my $own = .add($*DISTRO.is-win ?? '321.exe' !! '321');
-        @candidates.push($own.Str) if $own.f;
-    }
-    my $sep = $*DISTRO.is-win ?? ';' !! ':';
-    for (%*ENV<PATH> // '').split($sep).grep(* ne '') -> $d {
-        for '321', |($*DISTRO.is-win ?? ('321.exe',) !! ()) -> $n {
-            my $f = $d.IO.add($n);
-            @candidates.push($f.Str) if $f.f && ($*DISTRO.is-win || $f.x);
-        }
-    }
-    for @candidates -> $c {
-        return $c if launcher-usable($c);
-    }
-    Str;
+    @candidates.append: the-launcher-iz4-installed();
+    @candidates.append: every-launcher-on-the-path();
+    @candidates.first({ launcher-usable($_) }) // Str;
+}
+
+#| The 321 iz4 installed itself is used wherever it was put, on PATH or not.
+sub the-launcher-iz4-installed(--> List) {
+    my $dir = launcher-owner-dir() // return ();
+    my $own = $dir.add($*DISTRO.is-win ?? '321.exe' !! '321');
+    $own.f ?? ($own.Str,) !! ();
+}
+
+sub every-launcher-on-the-path(--> List) {
+    my $separator = $*DISTRO.is-win ?? ';' !! ':';
+    my @names     = '321', |($*DISTRO.is-win ?? ('321.exe',) !! ());
+    my @files     = (%*ENV<PATH> // '').split($separator).grep(* ne '').map(-> $dir { |@names.map({ $dir.IO.add($_) }) });
+    @files.grep({ .f && ($*DISTRO.is-win || .x) }).map(*.Str).List;
 }
 
 #| Whether an executable is a 321 of at least LAUNCHER-MIN-VERSION.
@@ -368,25 +369,31 @@ sub ensure-driver(--> Hash) is export {
     with driver-binary() { return %( state => 'ready', binary => $_, version => launcher-version($_) ) }
     my $bin-dir = driver-bin-dir();
     return %( state => 'failed', note => 'there is nowhere to install it (no HOME, no iz4 on PATH, no IZ4_BIN)' ) without $bin-dir;
-    my %l = try launcher-install(:$bin-dir);
+    my %installed = try launcher-install(:$bin-dir);
     return %( state => 'failed', note => $!.message.lines.head ) if $!;
-    given %l<state> {
-        when 'installed' | 'updated' | 'current' {
-            with driver-binary() {
-                return %( state => (%l<state> eq 'current' ?? 'ready' !! %l<state>), binary => $_, version => launcher-version($_),
-                          from => (%l<from> // ''), path => (%l<path> // $_) );
-            }
-            my $v = %l<version> // '';
-            return %( state => 'too-old', version => $v, path => (%l<path> // ''),
-                      note => "321 {$v || '(unknown version)'} is the newest published, and driving an agent harness needs {DRIVER-MIN-VERSION} or later" );
-        }
-        when 'skipped' {
-            my $here = launcher-binary();
-            return %( state => 'foreign',
-                      note => %l<note> ~ ($here.defined ?? "; it is {launcher-version($here)}, and driving an agent harness needs {DRIVER-MIN-VERSION} or later" !! '') );
-        }
-        default { return %( state => 'failed', note => (%l<note> // 'the published 321 could not be installed') ) }
+    given %installed<state> {
+        when 'installed' | 'updated' | 'current' { what-the-published-one-can-do(%installed) }
+        when 'skipped'                           { one-iz4-did-not-install(%installed) }
+        default { %( state => 'failed', note => (%installed<note> // 'the published 321 could not be installed') ) }
     }
+}
+
+#| The newest published 321 is here: it drives a harness, or it is too old to.
+sub what-the-published-one-can-do(%installed --> Hash) {
+    with driver-binary() {
+        return %( state => (%installed<state> eq 'current' ?? 'ready' !! %installed<state>), binary => $_, version => launcher-version($_),
+                  from => (%installed<from> // ''), path => (%installed<path> // $_) );
+    }
+    my $version = %installed<version> // '';
+    %( state => 'too-old', :$version, path => (%installed<path> // ''),
+       note => "321 {$version || '(unknown version)'} is the newest published, and driving an agent harness needs {DRIVER-MIN-VERSION} or later" );
+}
+
+#| A 321 someone else put here is left alone, and said to be too old.
+sub one-iz4-did-not-install(%installed --> Hash) {
+    my $here = launcher-binary();
+    %( state => 'foreign',
+       note => %installed<note> ~ ($here.defined ?? "; it is {launcher-version($here)}, and driving an agent harness needs {DRIVER-MIN-VERSION} or later" !! '') );
 }
 
 #| The whole step: ensure the driver, then ask it to wire and verify iz4 in

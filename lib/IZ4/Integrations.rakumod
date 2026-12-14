@@ -280,15 +280,13 @@ sub integration-next(Str $name, Str $status --> Str) is export {
 #| already current, and enforcement comes from hooks, not from this text.
 sub stale-reason(IO::Path $target --> Str) is export {
     return '' unless $target.e;
-    with $target.slurp.lines.first({ .contains(MARK-TAG) && .contains('START') }) {
-        with .match(/ 'v' (\d+) ' START' /) {
-            my $v = +$_[0];
-            return $v < SECTION-VERSION
-                ?? "section v$v from an earlier iz4, v{SECTION-VERSION} is current"
-                !! 'edited by hand since it was written';
-        }
-    }
-    'written by an earlier iz4 or edited by hand since';
+    my $cannot-tell = 'written by an earlier iz4 or edited by hand since';
+    my $start   = $target.slurp.lines.first({ .contains(MARK-TAG) && .contains('START') }) // return $cannot-tell;
+    my $marked  = $start.match(/ 'v' (\d+) ' START' /) // return $cannot-tell;
+    my $version = +$marked[0];
+    $version < SECTION-VERSION
+        ?? "section v$version from an earlier iz4, v{SECTION-VERSION} is current"
+        !! 'edited by hand since it was written';
 }
 
 #| One human line per integration, worded so it claims nothing more;

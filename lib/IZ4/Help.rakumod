@@ -159,50 +159,66 @@ sub topics(--> List) is export {
 #| matches the commands: the first word, the words that follow it, and the
 #| flags its help shows.  It only prints; nothing is installed or run.
 sub completion-script(Str $shell --> Str) is export {
-    my @first = topics().map(*.name.words[0]).unique;
+    my @first   = topics().map(*.name.words[0]).unique;
     my %summary = topics().grep({ .name.words == 1 }).map({ .name => .summary });
+    my %after   = words-after-each-command(@first);
+    given $shell {
+        when 'bash' { bash-completion(@first, %after) }
+        when 'zsh'  { zsh-completion(@first, %summary, %after) }
+        when 'fish' { fish-completion(@first, %summary, %after) }
+    }
+}
+
+#| What can follow each first word: its second words, and the flags its
+#| help shows.
+sub words-after-each-command(@first --> Hash) {
     my %after;
-    for topics() -> $t {
-        my $w = $t.name.words[0];
-        %after{$w}.push: $t.name.words[1] if $t.name.words > 1;
-        %after{$w}.append: $t.usage.join(' ').comb(/ '--' <[a..z]> <[a..z\-]>* /);
+    for topics() -> $topic {
+        my @words = $topic.name.words;
+        %after{@words[0]}.push: @words[1] if @words > 1;
+        %after{@words[0]}.append: $topic.usage.join(' ').comb(/ '--' <[a..z]> <[a..z\-]>* /);
     }
     %after{$_} = (%after{$_} // ()).unique.List for @first;
-    my sub zq(Str $s) { $s.subst(':', '\:', :g).subst("'", "'\\''", :g) }
-    my sub fq(Str $s) { $s.subst("'", "\\'", :g) }
-    given $shell {
-        when 'bash' {
-            my @l = '# iz4 completion for bash: source <(iz4 completion bash)', '_iz4() {',
-                    '    local cur=${COMP_WORDS[COMP_CWORD]}',
-                    "    if [ \$COMP_CWORD -eq 1 ]; then COMPREPLY=(\$(compgen -W \"{@first.join(' ')}\" -- \"\$cur\")); return; fi",
-                    '    case "${COMP_WORDS[1]}" in';
-            @l.push: "        $_) COMPREPLY=(\$(compgen -W \"{%after{$_}.join(' ')}\" -- \"\$cur\"));;" for @first.grep({ %after{$_} });
-            @l.append: '    esac', '}', 'complete -F _iz4 iz4';
-            @l.join("\n") ~ "\n";
-        }
-        when 'zsh' {
-            my @l = '#compdef iz4', '# iz4 completion for zsh: save as _iz4 on your fpath', '_iz4() {',
-                    '    local -a commands', '    commands=(';
-            @l.push: "        '{zq($_)}:{zq(%summary{$_} // '')}'" for @first;
-            @l.append: '    )', '    if (( CURRENT == 2 )); then _describe -t commands "iz4 command" commands; return; fi',
-                       '    case $words[2] in';
-            @l.push: "        $_) compadd -- {%after{$_}.join(' ')};;" for @first.grep({ %after{$_} });
-            @l.append: '    esac', '}', 'compdef _iz4 iz4';
-            @l.join("\n") ~ "\n";
-        }
-        when 'fish' {
-            my @l = '# iz4 completion for fish: save as ~/.config/fish/completions/iz4.fish', 'complete -c iz4 -f';
-            @l.push: "complete -c iz4 -n __fish_use_subcommand -a $_ -d '{fq(%summary{$_} // '')}'" for @first;
-            for @first.grep({ %after{$_} }) -> $w {
-                for %after{$w}.list -> $a {
-                    @l.push: $a.starts-with('--')
-                        ?? "complete -c iz4 -n '__fish_seen_subcommand_from $w' -l {$a.substr(2)}"
-                        !! "complete -c iz4 -n '__fish_seen_subcommand_from $w' -a $a";
-                }
-            }
-            @l.join("\n") ~ "\n";
-        }
+    %after;
+}
+
+sub bash-completion(@first, %after --> Str) {
+    my @lines = '# iz4 completion for bash: source <(iz4 completion bash)', '_iz4() {',
+                '    local cur=${COMP_WORDS[COMP_CWORD]}',
+                "    if [ \$COMP_CWORD -eq 1 ]; then COMPREPLY=(\$(compgen -W \"{@first.join(' ')}\" -- \"\$cur\")); return; fi",
+                '    case "${COMP_WORDS[1]}" in';
+    @lines.push: "        $_) COMPREPLY=(\$(compgen -W \"{%after{$_}.join(' ')}\" -- \"\$cur\"));;" for @first.grep({ %after{$_} });
+    @lines.append: '    esac', '}', 'complete -F _iz4 iz4';
+    @lines.join("\n") ~ "\n";
+}
+
+sub zsh-completion(@first, %summary, %after --> Str) {
+    my sub quoted(Str $s) { $s.subst(':', '\:', :g).subst("'", "'\\''", :g) }
+    my @lines = '#compdef iz4', '# iz4 completion for zsh: save as _iz4 on your fpath', '_iz4() {',
+                '    local -a commands', '    commands=(';
+    @lines.push: "        '{quoted($_)}:{quoted(%summary{$_} // '')}'" for @first;
+    @lines.append: '    )', '    if (( CURRENT == 2 )); then _describe -t commands "iz4 command" commands; return; fi',
+                   '    case $words[2] in';
+    @lines.push: "        $_) compadd -- {%after{$_}.join(' ')};;" for @first.grep({ %after{$_} });
+    @lines.append: '    esac', '}', 'compdef _iz4 iz4';
+    @lines.join("\n") ~ "\n";
+}
+
+sub fish-completion(@first, %summary, %after --> Str) {
+    my sub quoted(Str $s) { $s.subst("'", "\\'", :g) }
+    my @lines = '# iz4 completion for fish: save as ~/.config/fish/completions/iz4.fish', 'complete -c iz4 -f';
+    @lines.push: "complete -c iz4 -n __fish_use_subcommand -a $_ -d '{quoted(%summary{$_} // '')}'" for @first;
+    for @first.grep({ %after{$_} }) -> $command {
+        @lines.push: fish-line($command, $_) for %after{$command}.list;
     }
+    @lines.join("\n") ~ "\n";
+}
+
+#| A flag is offered as a long option, a word as an argument.
+sub fish-line($command, $word --> Str) {
+    $word.starts-with('--')
+        ?? "complete -c iz4 -n '__fish_seen_subcommand_from $command' -l {$word.substr(2)}"
+        !! "complete -c iz4 -n '__fish_seen_subcommand_from $command' -a $word";
 }
 
 sub topic(Str $name --> Topic) is export { topics().first({ .name eq $name }) // Topic }
@@ -295,16 +311,20 @@ sub help-topic(Topic $t --> Str) is export {
 #| whether the request was understood.
 # How many letters apart two words are: a slip of the fingers is one or two.
 sub distance(Str $a, Str $b --> Int) {
-    my @prev = 0 .. $b.chars;
-    for 1 .. $a.chars -> $i {
-        my @row = $i;
-        for 1 .. $b.chars -> $j {
-            my $cost = $a.substr($i - 1, 1) eq $b.substr($j - 1, 1) ?? 0 !! 1;
-            @row.push: min(@prev[$j] + 1, @row[$j - 1] + 1, @prev[$j - 1] + $cost);
-        }
-        @prev = @row;
+    my @row = 0 .. $b.chars;
+    @row = row-below(@row, $_, $a.substr($_ - 1, 1), $b) for 1 .. $a.chars;
+    @row[*-1];
+}
+
+#| One more letter of the first word: how far each beginning of the second
+#| is from it, from the row above.
+sub row-below(@above, Int $i, Str $letter, Str $b --> List) {
+    my @row = $i;
+    for 1 .. $b.chars -> $j {
+        my $cost = $letter eq $b.substr($j - 1, 1) ?? 0 !! 1;
+        @row.push: min(@above[$j] + 1, @row[$j - 1] + 1, @above[$j - 1] + $cost);
     }
-    @prev[*-1];
+    @row.List;
 }
 
 # ------------------------------------------------------------ pretty
@@ -384,38 +404,42 @@ my sub emphasise(Str $s --> Str) {
 
 sub pretty(Str $text, Bool :$on = pretty-on() --> Str) is export {
     return $text unless $on;
-    my $g = green();
-    my $d = diamond();
+    my $green = green();
     $text.lines(:!chomp).map(-> $line {
-        my $nl = $line.ends-with("\n") ?? "\n" !! '';
-        my $l = $line.chomp;
-        # the lines that open a section, before a heading could be taken for one
-        if $l ~~ / ^ ('outcome' | 'next' | 'gate' | 'commitments and protections' | 'checks' | 'touches' | 'approval' | 'checked' | 'All held') ':' (.*) $ / { $l = "{BOLD}{$0}:{OFF}{emphasise(~$1)}" }
-        # the gate's proposal lines, which lead with PROMISE and go on in the same line
-        elsif $l ~~ / ^ (\h*) ('PROMISE') ' ' (\S+) (.*) $ / { $l = "{$0}{mark-shown(~$2, :on)} {BOLD}{$2}{OFF}{emphasise(~$3)}" }
-        # a card's heading: the mark stands in for PROMISE or FOUNDATION
-        elsif $l ~~ / ^ ('PROMISE' | 'FOUNDATION') ' ' (\S+) (\h*) $ / { $l = "{mark-shown(~$1, :on)} {BOLD}{$1}{OFF}{$2}" }
-        # the field labels, wherever they lead a line, and the two questions
-        elsif $l ~~ / ^ (\h*) ('CHANGES REQUIRE' | 'CHECKED WITH' | 'WHEN' | 'ALWAYS' | 'PROTECTS') (':' | ' before:' | ' after:' | \h | $) (.*) $ / { $l = "{$0}{BOLD}{$1}{OFF}{$2}{$3}" }
-        elsif $l ~~ / ^ ('IS FOR WHAT?' | 'IS FOR WHO?') (.*) $ / { $l = "{BOLD}{$0}{OFF}{$1}" }
-        # comments, dimmed; the rule-off too
-        elsif $l ~~ / ^ '#' / { $l = "{DIM}{$l}{OFF}" }
-        # the check's marks, and the gate's
-        elsif $l ~~ / ^ (\h*) '✓' (.*) $ / { $l = "{$0}$g✓{OFF}{emphasise(~$1)}" }
-        elsif $l ~~ / ^ (\h*) '✗' (.*) $ / { $l = "{$0}{RED}✗{OFF}{emphasise(~$1)}" }
-        elsif $l ~~ / ^ (\h*) '?' ' ' (.*) $ / { $l = "{$0}{AMBER}?{OFF} {emphasise(~$1)}" }
-        # verdicts and the lines that open a section
-        elsif $l ~~ / ^ ('OK ' | 'NOT YET ') / { $l = "{BOLD}{$l}{OFF}" }
-        # every header: the icon, then 'iz4', the command and the colon in bold
-        elsif $l ~~ / ^ (['◈' | '*']) (' iz4' [' ' <-[:\s]>+]* ':') (.*) $ / { $l = "{$g}{$0}{OFF}{BOLD}{$1}{OFF}{emphasise(~$2)}" }
-        # a block's title: the icon, then bold words
-        elsif $l ~~ / ^ ('◈') ' ' (.*) $ / { $l = "{$g}{$0}{OFF} {BOLD}{$1}{OFF}" }
-        # the help's commands, and the text logo's green centre
-        elsif $l ~~ / ^ ('  iz4' [ ' ' <-[\h]>+ ]+?) (\h ** 2..* .*) $ / { $l = "{BOLD}{$0}{OFF}{$1}" }
-        elsif $l ~~ / ^ ('  iz4 ' \S+) (.*) $ / { $l = "{BOLD}{$0}{OFF}{$1}" }
-        else { $l = emphasise($l) }
-        $l ~ $nl;
+        dressed($line.chomp, $green) ~ ($line.ends-with("\n") ?? "\n" !! '')
     }).join;
+}
+
+#| One line, dressed by what it begins with.  The first kind that fits
+#| decides, so the order below matters.
+my sub dressed(Str $l, Str $green --> Str) {
+    # the lines that open a section, before a heading could be taken for one
+    return "{BOLD}{$0}:{OFF}{emphasise(~$1)}"
+        if $l ~~ / ^ ('outcome' | 'next' | 'gate' | 'commitments and protections' | 'checks' | 'touches' | 'approval' | 'checked' | 'All held') ':' (.*) $ /;
+    # the gate's proposal lines, which lead with PROMISE and go on in the same line
+    return "{$0}{mark-shown(~$2, :on)} {BOLD}{$2}{OFF}{emphasise(~$3)}" if $l ~~ / ^ (\h*) ('PROMISE') ' ' (\S+) (.*) $ /;
+    # a card's heading: the mark stands in for PROMISE or FOUNDATION
+    return "{mark-shown(~$1, :on)} {BOLD}{$1}{OFF}{$2}" if $l ~~ / ^ ('PROMISE' | 'FOUNDATION') ' ' (\S+) (\h*) $ /;
+    # the field labels, wherever they lead a line, and the two questions
+    return "{$0}{BOLD}{$1}{OFF}{$2}{$3}"
+        if $l ~~ / ^ (\h*) ('CHANGES REQUIRE' | 'CHECKED WITH' | 'WHEN' | 'ALWAYS' | 'PROTECTS') (':' | ' before:' | ' after:' | \h | $) (.*) $ /;
+    return "{BOLD}{$0}{OFF}{$1}" if $l ~~ / ^ ('IS FOR WHAT?' | 'IS FOR WHO?') (.*) $ /;
+    # comments, dimmed; the rule-off too
+    return "{DIM}{$l}{OFF}" if $l ~~ / ^ '#' /;
+    # the check's marks, and the gate's
+    return "{$0}{$green}✓{OFF}{emphasise(~$1)}"   if $l ~~ / ^ (\h*) '✓' (.*) $ /;
+    return "{$0}{RED}✗{OFF}{emphasise(~$1)}"      if $l ~~ / ^ (\h*) '✗' (.*) $ /;
+    return "{$0}{AMBER}?{OFF} {emphasise(~$1)}"   if $l ~~ / ^ (\h*) '?' ' ' (.*) $ /;
+    # verdicts
+    return "{BOLD}{$l}{OFF}" if $l ~~ / ^ ('OK ' | 'NOT YET ') /;
+    # every header: the icon, then 'iz4', the command and the colon in bold
+    return "{$green}{$0}{OFF}{BOLD}{$1}{OFF}{emphasise(~$2)}" if $l ~~ / ^ (['◈' | '*']) (' iz4' [' ' <-[:\s]>+]* ':') (.*) $ /;
+    # a block's title: the icon, then bold words
+    return "{$green}{$0}{OFF} {BOLD}{$1}{OFF}" if $l ~~ / ^ ('◈') ' ' (.*) $ /;
+    # the help's commands, and the text logo's green centre
+    return "{BOLD}{$0}{OFF}{$1}" if $l ~~ / ^ ('  iz4' [ ' ' <-[\h]>+ ]+?) (\h ** 2..* .*) $ /;
+    return "{BOLD}{$0}{OFF}{$1}" if $l ~~ / ^ ('  iz4 ' \S+) (.*) $ /;
+    emphasise($l);
 }
 
 sub help-for(@words, Bool :$command = False --> List) is export {

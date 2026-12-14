@@ -133,21 +133,21 @@ sub legacy-hooks(IO::Path :$root! --> List) is export {
     return () unless $target.f;
     my $parsed = try Rakudo::Internals::JSON.from-json($target.slurp);
     return () unless $parsed ~~ Associative && $parsed<hooks> ~~ Associative;
-    my %seen;
-    for $parsed<hooks>.values -> $entries {
-        next unless $entries ~~ Positional;
-        for @$entries -> $entry {
-            next unless $entry ~~ Associative && $entry<hooks> ~~ Positional;
-            for @($entry<hooks>) -> $h {
-                next unless $h ~~ Associative && ($h<command> // '') ~~ Str;
-                my $cmd = $h<command>.trim;
-                for (LEGACY-EVENTS) -> $e {
-                    %seen{$e} = True if $cmd eq "iz4 hook $e" || $cmd.ends-with("/iz4 hook $e") || $cmd.ends-with(" iz4 hook $e");
-                }
-            }
-        }
-    }
-    LEGACY-EVENTS.grep({ %seen{$_} }).List;
+    my @commands = commands-wired-in($parsed<hooks>);
+    LEGACY-EVENTS.grep(-> $event { @commands.first({ runs-the-hook($_, $event) }).defined }).List;
+}
+
+#| Every command the settings wire to an event, whatever the event.  A
+#| settings file is a person's to write, so anything not shaped as
+#| expected is passed over.
+sub commands-wired-in(%hooks --> List) {
+    my @entries = %hooks.values.grep(* ~~ Positional).map({ |@$_ });
+    my @wired   = @entries.grep({ $_ ~~ Associative && .<hooks> ~~ Positional }).map({ |@(.<hooks>) });
+    @wired.grep({ $_ ~~ Associative && (.<command> // '') ~~ Str }).map({ .<command>.trim }).List;
+}
+
+sub runs-the-hook(Str $command, Str $event --> Bool) {
+    $command eq "iz4 hook $event" || $command.ends-with("/iz4 hook $event") || $command.ends-with(" iz4 hook $event");
 }
 
 #| What that wiring does, said for a person.  It counts as AWARE and no

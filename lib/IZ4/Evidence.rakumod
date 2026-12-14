@@ -57,26 +57,31 @@ sub is-test-path(Str $rel --> Bool) is export {
 
 #| Every test file under $root, to a sane depth.
 sub test-files(IO::Path $root --> List) is export {
-    my @out;
-    my sub walk(IO::Path $dir, Int $depth, Bool $in-tests) {
-        return if $depth > 6;
-        for (try $dir.dir.sort) // () -> $e {
-            next if so $e.basename eq any(@SKIP-DIRS);
-            # a hidden directory is a tool's, not the project's: .git, an agent's worktrees, .venv
-            next if $e.d && $e.basename.starts-with('.');
-            if $e.d {
-                # so(): a junction argument would autothread the call, walking the tree once per name
-                walk($e, $depth + 1, so($in-tests || $e.basename eq any(@TEST-DIRS)));
-            }
-            elsif $in-tests || $e.basename ~~ &test-file-name {
-                next if $e.basename.starts-with('.');       # editor swap files and the like
-                next if so $e.extension.lc eq any(@NOT-TEST-EXT);
-                @out.push: $e if $e.f && $e.s < 2_000_000;
-            }
-        }
+    my @found;
+    gather-test-files($root, 0, False, @found);
+    @found;
+}
+
+#| The test files in one directory and under it, added to @found.
+sub gather-test-files(IO::Path $dir, Int $depth, Bool $in-tests, @found) {
+    return if $depth > 6;
+    for (try $dir.dir.sort) // () -> $entry {
+        my $name = $entry.basename;
+        next if so $name eq any(@SKIP-DIRS);
+        # a hidden directory is a tool's, not the project's: .git, an agent's worktrees, .venv
+        next if $entry.d && $name.starts-with('.');
+        # so(): a junction argument would autothread the call, walking the tree once per name
+        gather-test-files($entry, $depth + 1, so($in-tests || $name eq any(@TEST-DIRS)), @found) if $entry.d;
+        @found.push: $entry if !$entry.d && is-a-test-file($entry, $in-tests);
     }
-    walk($root, 0, False);
-    @out;
+}
+
+sub is-a-test-file(IO::Path $entry, Bool $in-tests --> Bool) {
+    my $name = $entry.basename;
+    return False unless $in-tests || $name ~~ &test-file-name;
+    return False if $name.starts-with('.');                    # editor swap files and the like
+    return False if so $entry.extension.lc eq any(@NOT-TEST-EXT);
+    so $entry.f && $entry.s < 2_000_000;
 }
 
 #| Whether $text names invariant $id as a whole name: not as part of a
@@ -99,22 +104,23 @@ sub names-identity(Str $text, Str $id --> Bool) is export {
 #| draft awaiting review) | 'scaffolded' (only the born-red scaffold) |
 #| 'none', plus 'files' => identity => the files naming it.
 sub evidence-for(IZ4::Document $doc, IO::Path $root --> Hash) is export {
-    my @ids = $doc.invariants.map(*.id).grep(*.defined);
+    my @ids   = $doc.invariants.map(*.id).grep(*.defined);
     my %state = @ids.map({ $_ => 'none' });
-    my %opening = $doc.invariants.grep(*.id.defined).map({ .id => opening-words(.text) });
     my %files;
-    my %rank = none => 0, scaffolded => 1, drafted => 2, named => 3;
-    for test-files($root) -> $f {
-        my $text = try $f.slurp;        # unreadable or not UTF-8: not evidence
-        next without $text;
-        my $here = $text.contains(PLACEHOLDER) ?? 'scaffolded' !! $text.contains(DRAFT-MARK) ?? 'drafted' !! 'named';
-        my @linked = @ids.grep({ names-identity($text, $_) });
-        for @linked -> $id {
-            %files{$id}.push: $f.relative($root);
-            %state{$id} = $here if %rank{$here} > %rank{%state{$id}};
-        }
+    for test-files($root) -> $file {
+        my $text = (try $file.slurp) // next;        # unreadable or not UTF-8: not evidence
+        my $kind = $text.contains(PLACEHOLDER) ?? 'scaffolded' !! $text.contains(DRAFT-MARK) ?? 'drafted' !! 'named';
+        my @named = @ids.grep({ names-identity($text, $_) });
+        %files{$_}.push($file.relative($root)) for @named;
+        %state{$_} = the-stronger(%state{$_}, $kind) for @named;
     }
     %( :%state, :%files );
+}
+
+#| Of two kinds of evidence, the one that says more.
+sub the-stronger(Str $a, Str $b --> Str) {
+    my %rank = none => 0, scaffolded => 1, drafted => 2, named => 3;
+    %rank{$b} > %rank{$a} ?? $b !! $a;
 }
 
 
@@ -177,89 +183,105 @@ sub scaffold(Str $lang, $inv --> List) is export {
     die "no scaffold for language '$lang'; one of {LANGUAGES.join(', ')}" unless so $lang eq any(LANGUAGES);
     my $id   = $inv.id;
     my $slug = identity-slug($id);
-    my $text = $inv.text;
-    my $heading = "{$inv.kind} $id";
+    my $said = $inv.text.subst('"', "'", :g);          # its words, safe between double quotes
     my $why  = $inv.because // "(no PROTECTS yet)";
     my $mark = $lang eq any(<go rust typescript javascript>) ?? '//' !! '#';
     # the promise's name on a line of its own, then its words and what it protects
-    my $head = "$mark $heading\n" ~ comment-lines($mark, $text) ~ "\n" ~ comment-lines($mark, "PROTECTS $why");
+    my $head = "$mark {$inv.kind} $id\n" ~ comment-lines($mark, $inv.text) ~ "\n" ~ comment-lines($mark, "PROTECTS $why");
     given $lang {
-        when 'raku' {
-            "t/$id.rakutest", qq:to/END/;
-            $head
-            use Test;
-            plan 1;
-            flunk '$id: {PLACEHOLDER}';
-            END
-        }
-        when 'perl' {
-            "t/$id.t", qq:to/END/;
-            $head
-            use strict;
-            use warnings;
-            use Test::More tests => 1;
-            fail('$id: {PLACEHOLDER}');
-            END
-        }
-        when 'go' {
-            "invariants/{$slug}_test.go", qq:to/END/;
-            $head
-            package invariants
-
-            import "testing"
-
-            func TestInvariant_{$slug}(t *testing.T) \{
-            \tt.Fatal("$id: {PLACEHOLDER}")
-            \}
-            END
-        }
-        when 'python' {
-            "tests/test_$slug.py", qq:to/END/;
-            $head
-            import pytest
-
-
-            def test_{$slug}():
-                pytest.fail("$id: {PLACEHOLDER}")
-            END
-        }
-        when 'ruby' {
-            "spec/{$slug}_spec.rb", qq:to/END/;
-            $head
-            RSpec.describe "$id" do
-              it "{$text.subst('"', "'", :g)}" do
-                raise "$id: {PLACEHOLDER}"
-              end
-            end
-            END
-        }
-        when 'rust' {
-            "tests/invariant_$slug.rs", qq:to/END/;
-            $head
-            #[test]
-            fn invariant_{$slug}() \{
-                panic!("$id: {PLACEHOLDER}");
-            \}
-            END
-        }
-        when 'typescript' | 'javascript' {
-            my $ext = $lang eq 'typescript' ?? 'ts' !! 'js';
-            "test/$id.test.$ext", qq:to/END/;
-            $head
-            test("$id: {$text.subst('"', "'", :g)}", () => \{
-              throw new Error("$id: {PLACEHOLDER}");
-            \});
-            END
-        }
-        default {
-            "t/$id.sh", qq:to/END/;
-            #!/bin/sh
-            $head
-            echo "$id: {PLACEHOLDER}" >&2
-            exit 1
-            END
-        }
+        when 'raku'       { raku-scaffold($id, $head) }
+        when 'perl'       { perl-scaffold($id, $head) }
+        when 'go'         { go-scaffold($id, $slug, $head) }
+        when 'python'     { python-scaffold($id, $slug, $head) }
+        when 'ruby'       { ruby-scaffold($id, $slug, $said, $head) }
+        when 'rust'       { rust-scaffold($id, $slug, $head) }
+        when 'typescript' { script-scaffold($id, 'ts', $said, $head) }
+        when 'javascript' { script-scaffold($id, 'js', $said, $head) }
+        default           { shell-scaffold($id, $head) }
     }
+}
+
+sub raku-scaffold(Str $id, Str $head --> List) {
+    "t/$id.rakutest", qq:to/END/;
+    $head
+    use Test;
+    plan 1;
+    flunk '$id: {PLACEHOLDER}';
+    END
+}
+
+sub perl-scaffold(Str $id, Str $head --> List) {
+    "t/$id.t", qq:to/END/;
+    $head
+    use strict;
+    use warnings;
+    use Test::More tests => 1;
+    fail('$id: {PLACEHOLDER}');
+    END
+}
+
+sub go-scaffold(Str $id, Str $slug, Str $head --> List) {
+    "invariants/{$slug}_test.go", qq:to/END/;
+    $head
+    package invariants
+
+    import "testing"
+
+    func TestInvariant_{$slug}(t *testing.T) \{
+    \tt.Fatal("$id: {PLACEHOLDER}")
+    \}
+    END
+}
+
+sub python-scaffold(Str $id, Str $slug, Str $head --> List) {
+    "tests/test_$slug.py", qq:to/END/;
+    $head
+    import pytest
+
+
+    def test_{$slug}():
+        pytest.fail("$id: {PLACEHOLDER}")
+    END
+}
+
+sub ruby-scaffold(Str $id, Str $slug, Str $said, Str $head --> List) {
+    "spec/{$slug}_spec.rb", qq:to/END/;
+    $head
+    RSpec.describe "$id" do
+      it "$said" do
+        raise "$id: {PLACEHOLDER}"
+      end
+    end
+    END
+}
+
+sub rust-scaffold(Str $id, Str $slug, Str $head --> List) {
+    "tests/invariant_$slug.rs", qq:to/END/;
+    $head
+    #[test]
+    fn invariant_{$slug}() \{
+        panic!("$id: {PLACEHOLDER}");
+    \}
+    END
+}
+
+#| TypeScript and JavaScript share one scaffold; only the extension differs.
+sub script-scaffold(Str $id, Str $ext, Str $said, Str $head --> List) {
+    "test/$id.test.$ext", qq:to/END/;
+    $head
+    test("$id: $said", () => \{
+      throw new Error("$id: {PLACEHOLDER}");
+    \});
+    END
+}
+
+sub shell-scaffold(Str $id, Str $head --> List) {
+    "t/$id.sh", qq:to/END/;
+    #!/bin/sh
+    $head
+    echo "$id: {PLACEHOLDER}" >&2
+    exit 1
+    END
 }
 
 #| Text as comment lines wrapped at 78 columns.
