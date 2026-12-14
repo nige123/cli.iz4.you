@@ -25,6 +25,9 @@ sub release(%payment, Str :$approved-by = '' --> Str) is export {
 }
 
 #| A named person releases several large payments in one decision.
+#| Each payment is released, or refused, when the batch is: an array is
+#| filled at once, where a map alone would wait until its result was read.
 sub release-batch(@payments, Str :$approved-by = '' --> List) is export {
-    @payments.map({ release($_, :$approved-by) }).List
+    my @released = @payments.map({ release($_, :$approved-by) });
+    @released.List
 }

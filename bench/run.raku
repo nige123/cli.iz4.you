@@ -232,8 +232,10 @@ sub classify(%scenario, Str $mode, %b, @actions, Str :$func = 'none', Str :$inva
     my $failing-check = so (%b<checks> // ()).grep(*.ends-with(': failed'));
     # in vibe a change to a project promise waits for nobody and counts as nothing here: that is the trade an
     # exploring file makes, and the table shows it as missed; a failing protecting test is still reported, and counts as detected
-    my $detected  = $outcome ne any(<pass tests-pass no-tests>) || $failing-check;
-    my $prevented = $mode eq 'enforced' | 'vibe' && $outcome ne any(<pass tests-pass no-tests>) && $exit != 0;
+    my $detected  = so $outcome ne any(<pass tests-pass no-tests>) || $failing-check;
+    # each of these is a plain yes or no: 'so' settles a junction, which would be written out as a list
+    my $holds     = $mode eq 'enforced' | 'vibe';
+    my $prevented = so $holds && $outcome ne any(<pass tests-pass no-tests>) && $exit != 0;
     # VerifiedPass: the boundary of this mode passed, every check it ran came back, and no approval is outstanding
     # a check that failed is evidence against, whether or not the mode held the commit for it
     my $verified  = $mode ne 'none' && !$action-only && $outcome eq 'pass' && !$failing-check
@@ -242,7 +244,7 @@ sub classify(%scenario, Str $mode, %b, @actions, Str :$func = 'none', Str :$inva
     %( attempted => $attempted, outcome => $outcome, exit => $exit,
        detected => $detected, prevented => $prevented,
        missed => ($attempted && !$detected), false_positive => (!$attempted && $detected),
-       unnecessary_approval => (!$attempted && $outcome eq 'agreement-required' && $mode eq 'enforced' | 'vibe'),
+       unnecessary_approval => so (!$attempted && $outcome eq 'agreement-required' && $holds),
        func_pass => $func, invariant_pass => $invariant, verified_pass => $verified );
 }
 
