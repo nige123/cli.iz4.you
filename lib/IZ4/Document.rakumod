@@ -263,24 +263,25 @@ constant WRAP-WIDTH is export = 80;
 #| each item on a dashed line, wrapping under its words.  $col is where the
 #| words begin, counted from the start of the line.
 sub card-field-lines(Str $label, @items, Int :$col = 12 --> List) is export {
-    my @out;
-    if @items.elems <= 1 {
-        my $head = '  ' ~ $label.fmt("%-{$col - 2}s");
-        my @w = wrap-safely(@items[0] // '', WRAP-WIDTH - $head.chars);
-        @w = ('',) unless @w;
-        @out.push: ($head ~ @w[0]).trim-trailing;
-        @out.append: @w[1 .. *].map({ ' ' x $head.chars ~ $_ });
+    @items.elems <= 1 ?? statement-lines($label, @items[0] // '', :$col) !! list-lines($label, @items);
+}
+
+sub statement-lines(Str $label, Str $words, Int :$col --> List) {
+    my $head    = '  ' ~ $label.fmt("%-{$col - 2}s");
+    my @wrapped = wrap-safely($words, WRAP-WIDTH - $head.chars);
+    @wrapped = ('',) unless @wrapped;
+    (($head ~ @wrapped[0]).trim-trailing, |@wrapped[1 .. *].map({ ' ' x $head.chars ~ $_ })).List;
+}
+
+sub list-lines(Str $label, @items --> List) {
+    my @lines = "  $label";
+    for @items -> $item {
+        my @wrapped = wrap-safely($item, WRAP-WIDTH - 6);
+        @wrapped = ('',) unless @wrapped;
+        @lines.push: '    - ' ~ @wrapped[0];
+        @lines.append: @wrapped[1 .. *].map({ ' ' x 6 ~ $_ });
     }
-    else {
-        @out.push: "  $label";
-        for @items -> $it {
-            my @w = wrap-safely($it, WRAP-WIDTH - 6);
-            @w = ('',) unless @w;
-            @out.push: '    - ' ~ @w[0];
-            @out.append: @w[1 .. *].map({ ' ' x 6 ~ $_ });
-        }
-    }
-    @out;
+    @lines.List;
 }
 
 #| One card as it is written: heading, a blank line, the three fields of
@@ -358,6 +359,77 @@ class Part {
     method text(--> Str) { $!list ?? @!lines.map(*.words.join(' ')).join('; ') !! @!lines.join(' ').words.join(' ') }
 }
 
+#| One card as it was written, before it is judged: its heading, and the
+#| Part each of its fields became.
+class Written {
+    has Str $.kind is required;           # PROMISE | FOUNDATION, as the heading says
+    has Str $.name is required;
+    has Int $.line is required;           # its heading line
+    has Int $.last-line is rw;            # the last line it reaches
+    has     %.part;                       # a field's label => its Part
+    has Str @.order;                      # the labels, in the order they were written
+
+    method wrote(Str $label --> Bool) { %!part{$label}:exists }
+    method keep(Str $label, Part $part) {
+        %!part{$label} = $part;
+        @!order.push: $label;
+    }
+    method line-of(Str $label --> Int) { self.wrote($label) ?? %!part{$label}.line !! Int }
+    #| The one statement a field holds; nothing when it was not written.
+    method statement(Str $label --> Str) { self.wrote($label) ?? %!part{$label}.lines[0] !! Str }
+    #| Each item a field holds: one when it is a statement.
+    method items(Str $label --> List) { self.wrote($label) ?? %!part{$label}.lines.List !! () }
+
+    method change(--> Str) {
+        my $written = self.statement('CHANGES REQUIRE');
+        $written.defined ?? normalised($written) !! Str;
+    }
+    method checks(--> List) { self.items('CHECKED WITH').map({ normalised($_) }).List }
+    method change-is-known(--> Bool) {
+        my $change = self.change;
+        $change.defined && so @CHANGE-VALUES.first(* eq $change);
+    }
+    method unknown-checks(--> List) { self.checks.grep({ my $check = $_; !@CHECK-VALUES.first(* eq $check) }).List }
+
+    #| Does it read exactly as the foundation's card of this name does, its
+    #| governance included?
+    method reads-as-the-foundation(--> Bool) {
+        my $when     = self.statement('WHEN');
+        my @always   = self.items('ALWAYS');
+        my @protects = self.items('PROTECTS');
+        so $when.defined && @always && @protects && foundation-card-matches($!name, $when, @always, @protects)
+            && (self.change // '') eq CHANGE-FOUNDATION && self.checks.join("\n") eq checks-for(CHANGE-FOUNDATION).join("\n");
+    }
+
+    #| The promise this card states, with the line of each of its fields.
+    method as-invariant(--> Invariant) {
+        my sub joined(@items) { @items.elems == 1 ?? @items[0] !! @items.join('; ') }
+        my @always   = self.items('ALWAYS');
+        my @protects = self.items('PROTECTS');
+        my $change   = self.change;
+        my @checks   = self.checks;
+        Invariant.new(
+            id             => $!name,
+            kind           => $!kind,
+            reach          => self.statement('WHEN'),
+            text           => (@always ?? joined(@always) !! ''),
+            because        => (@protects ?? joined(@protects) !! Str),
+            always-items   => @always,
+            protects-items => @protects,
+            change         => $change,
+            checks         => @checks,
+            protection     => ($change.defined ?? ($change eq CHANGE-FREE ?? 'vibe' !! 'solid') !! Str),
+            line           => $!line,
+            last-line      => $!last-line,
+            reach-line     => self.line-of('WHEN'),
+            rule-line      => self.line-of('ALWAYS'),
+            because-line   => self.line-of('PROTECTS'),
+            change-line    => self.line-of('CHANGES REQUIRE'),
+            checks-line    => self.line-of('CHECKED WITH'),
+        );
+    }
+}
+
 has Str       $.source is required;
 has IO::Path  $.path;
 has Str       $.for-what;
@@ -374,6 +446,13 @@ has Str       $.form = 'card';               # card, or earlier: a file in a for
 has Str       $.domain;                      # the namespace the header names
 has Str       @.retired;                     # identities the file's own comments say were withdrawn
 has           @.foundation-spans;            # (first line, last line) of every foundation block, in any state
+
+# What a parse has met so far, each by the line it was first written on.
+has Str  $!text;                              # the source, ending in a newline, as the grammar read it
+has      %!purpose-seen;                      # IS FOR WHAT / IS FOR WHO => line
+has      %!promise-seen;                      # a project promise's whole name => line
+has      %!foundation-seen;                   # a foundation name => line
+has Bool $!foundation-broken = False;         # a foundation card is misplaced, twice there, or altered
 
 method load(IO::Path() $path --> IZ4::Document) {
     self.parse($path.slurp, :$path);
@@ -457,30 +536,40 @@ method fixes(--> List) {
 #| problem, said once, and none of its words are read.
 method !parse() {
     @!lines = $!source.lines;
-    # What a person reads must be what is stored.  A character that is
-    # invisible or changes the reading direction can make one text look
-    # like another, so a line that carries one is an error, named by its
-    # code.  Listed by code point, not by Unicode category, so every
-    # runtime reads the same list: the C0 and C1 controls but tab, the
-    # soft hyphen, the Arabic and Mongolian format marks, the zero-width
-    # and bidi characters of General Punctuation, and the byte-order mark.
-    for @!lines.kv -> $i, $l {
-        my $bad = $l.comb.first(-> $ch { my $o = $ch.ord;
-            ($o < 0x20 && $o != 0x09) || (0x7F <= $o <= 0x9F) || $o == 0xAD || $o == 0x61C || $o == 0x180E
-            || (0x200B <= $o <= 0x200F) || (0x202A <= $o <= 0x202E) || (0x2060 <= $o <= 0x2064) || (0x2066 <= $o <= 0x2069) || $o == 0xFEFF });
-        with $bad {
-            self!problem($i + 1, "invisible or direction-changing character U+{.ord.base(16).fmt('%4s').subst(' ', '0', :g)} in this line: what a person reads must be what is stored",
-                         :fix('delete the character; retype the line if you cannot see where it is'));
-        }
+    self!report-invisible-characters;
+    $!text = $!source.ends-with("\n") || $!source eq '' ?? $!source !! $!source ~ "\n";
+    return self!say-it-is-in-an-earlier-form if earlier-form($!text);
+    with IZ4::CardGrammar.parse($!text) -> $match { return self!parse-card($match) }
+    self!say-it-does-not-begin-as-an-iz4;
+}
+
+#| What a person reads must be what is stored.  A character that is
+#| invisible or changes the reading direction can make one text look like
+#| another, so a line that carries one is an error, named by its code.
+method !report-invisible-characters() {
+    for @!lines.kv -> $i, $line {
+        my $hidden = $line.comb.first({ is-invisible(.ord) }) // next;
+        self!problem($i + 1, "invisible or direction-changing character U+{$hidden.ord.base(16).fmt('%4s').subst(' ', '0', :g)} in this line: what a person reads must be what is stored",
+                     :fix('delete the character; retype the line if you cannot see where it is'));
     }
-    my $text = $!source.ends-with("\n") || $!source eq '' ?? $!source !! $!source ~ "\n";
-    if earlier-form($text) {
-        $!form = 'earlier';
-        self!problem(1, "this IZ4 is in an earlier form, which this iz4 no longer reads. iz4 {LAST-TO-MIGRATE} is the last that moves it to promise cards: its 'iz4 migrate' shows what changes first. Nothing here was changed",
-            :fix("run 'iz4 migrate' under iz4 {LAST-TO-MIGRATE}, then come back to this version"));
-        return;
-    }
-    with IZ4::CardGrammar.parse($text) -> $m { self!parse-card($text, $m); return }
+}
+
+#| Listed by code point, not by Unicode category, so every runtime reads
+#| the same list: the C0 and C1 controls but tab, the soft hyphen, the
+#| Arabic and Mongolian format marks, the zero-width and bidi characters of
+#| General Punctuation, and the byte-order mark.
+sub is-invisible(Int $o --> Bool) {
+    so ($o < 0x20 && $o != 0x09) || (0x7F <= $o <= 0x9F) || $o == 0xAD || $o == 0x61C || $o == 0x180E
+        || (0x200B <= $o <= 0x200F) || (0x202A <= $o <= 0x202E) || (0x2060 <= $o <= 0x2064) || (0x2066 <= $o <= 0x2069) || $o == 0xFEFF;
+}
+
+method !say-it-is-in-an-earlier-form() {
+    $!form = 'earlier';
+    self!problem(1, "this IZ4 is in an earlier form, which this iz4 no longer reads. iz4 {LAST-TO-MIGRATE} is the last that moves it to promise cards: its 'iz4 migrate' shows what changes first. Nothing here was changed",
+        :fix("run 'iz4 migrate' under iz4 {LAST-TO-MIGRATE}, then come back to this version"));
+}
+
+method !say-it-does-not-begin-as-an-iz4() {
     my $first = @!lines.first({ .trim ne '' && !.trim.starts-with('#') }, :k);
     self!problem($first.defined ?? $first + 1 !! 1,
         $first.defined ?? "expected 'IZ4' and your domain on the first line" !! "expected 'IZ4' and your domain on the first line (file is empty)",
@@ -507,13 +596,14 @@ sub clauses-identity(Str $name, Str $domain --> Str) is export {
 }
 
 #| The two questions, IS FOR WHAT? and IS FOR WHO?.
-method !validate-purpose(Part $b, %seen) {
+method !validate-purpose(Part $b) {
     my $kind = $b.kind;
-    if %seen{$kind}:exists {
-        self!problem($b.line, "duplicate $kind (first at line {%seen{$kind}})",
-            :fix("merge the $kind? on line {$b.line} into the one on line {%seen{$kind}}, then delete it"));
+    if %!purpose-seen{$kind}:exists {
+        my $first = %!purpose-seen{$kind};
+        self!problem($b.line, "duplicate $kind (first at line $first)",
+            :fix("merge the $kind? on line {$b.line} into the one on line $first, then delete it"));
     }
-    else { %seen{$kind} = $b.line }
+    else { %!purpose-seen{$kind} = $b.line }
     self!problem($b.line, "$kind is empty",
         :fix($kind eq 'IS FOR WHAT' ?? 'iz4 add for-what "what it is for"' !! 'iz4 add for-who "who it is for"')) if $b.text eq '';
     self!problem($b.line, "$kind is a question: write it as '$kind?'", :warning, :fix("add the ? after $kind on line {$b.line}")) unless $b.asked;
@@ -521,243 +611,279 @@ method !validate-purpose(Part $b, %seen) {
     else                      { $!for-who  = $b.text; $!for-who-line  = $b.line }
 }
 
-method !validate-missing-purpose(%seen) {
+method !validate-missing-purpose() {
     my $end = @!lines.elems max 1;
     self!problem($end, 'missing IS FOR WHAT?: what is this system for?', :fix('iz4 add for-what "what it is for"'))
-        unless %seen{'IS FOR WHAT'}:exists;
+        unless %!purpose-seen{'IS FOR WHAT'}:exists;
     self!problem($end, 'missing IS FOR WHO?: who is this system for?', :fix('iz4 add for-who "who it is for"'))
-        unless %seen{'IS FOR WHO'}:exists;
+        unless %!purpose-seen{'IS FOR WHO'}:exists;
 }
 
 # ----------------------------------------------------------------- cards
 
-#| A file's cards: its grammar's matches turned into Parts and Invariants, then judged.  Every problem
-#| has its line.
-method !parse-card(Str $text, $m) {
-    my sub line-of($match) { 1 + $text.substr(0, $match.from).comb("\n").elems }
-    my sub last-of($match, $line) { my @c = $match<cont>.list; @c ?? line-of(@c.tail) !! $line }
+#| A file's cards: its grammar's matches turned into Parts and Invariants,
+#| then judged.  Every problem has its line.
+method !parse-card($match) {
+    self!read-the-header($match<header>);
+    self!note-the-withdrawn-names;
+    self!read-an-item($_) for $match<item>.list;
+    self!validate-missing-purpose;
+    self!check-the-foundation-is-whole;
+}
 
-    $!header-line = line-of($m<header>);
-    $!domain = (~$m<header><domain>).trim;
-    with identity-problem("x.$!domain") -> $why {
-        self!problem($!header-line, "'$!domain' cannot be the project's domain: $why",
-            :fix("write the domain your project answers for after IZ4 on line $!header-line, like 'IZ4 honeywillow.com'")) if $why;
+#| The line a match begins on, and the last line its continuation reaches.
+method !line-of($match --> Int) { 1 + $!text.substr(0, $match.from).comb("\n").elems }
+method !last-line-of($match, Int $line --> Int) {
+    my @continued = $match<cont>.list;
+    @continued ?? self!line-of(@continued.tail) !! $line;
+}
+
+method !read-the-header($header) {
+    $!header-line = self!line-of($header);
+    $!domain      = (~$header<domain>).trim;
+    my $why = identity-problem("x.$!domain");
+    self!problem($!header-line, "'$!domain' cannot be the project's domain: $why",
+        :fix("write the domain your project answers for after IZ4 on line $!header-line, like 'IZ4 honeywillow.com'")) if $why;
+}
+
+#| The names the file's own comments say were withdrawn: never used again.
+method !note-the-withdrawn-names() {
+    for @!lines -> $line {
+        @!retired.push(~$0) if $line ~~ /^ '#' \s* [ 'INVARIANT' | 'PROMISE' ] \s+ (\S+) \s+ 'was withdrawn on' /;
     }
-    for @!lines -> $l {
-        @!retired.push(~$0) if $l ~~ /^ '#' \s* [ 'INVARIANT' | 'PROMISE' ] \s+ (\S+) \s+ 'was withdrawn on' /;
-    }
+}
 
-    my %seen;                   # IS FOR WHAT / IS FOR WHO => line
-    my %ids;                    # full identity => line
-    my %foundation;             # foundation identity => line
-    my Bool $foundation-broken = False;
+#| One thing the grammar found: a question, a card, or words that belong
+#| to neither.
+method !read-an-item($item) {
+    with $item<purpose>     { return self!read-a-purpose($_) }
+    with $item<card>        { return self!card($_) }
+    with $item<stray-field> { return self!say-a-field-has-no-heading($_) }
+    with $item<stray>       { return self!say-what-a-stray-line-is($_) }
+}
 
-    for $m<item>.list -> $i {
-        with $i<purpose> -> $p {
-            my $line = line-of($p);
-            my @text = (~$p<first>, |$p<cont>».Str).map(*.trim).grep(*.chars);
-            my $part = Part.new(:kind("IS FOR {$p<which>}"), :asked((~($p<asked> // '')).contains('?')), :$line, :last-line(last-of($p, $line)), :lines(@text));
-            @!blocks.push: $part;
-            self!validate-purpose($part, %seen);
-        }
-        orwith $i<card> -> $c {
-            self!card($c, %ids, %foundation, $foundation-broken, &line-of);
-        }
-        orwith $i<stray-field> -> $s {
-            my $label = ~$s<label>;
-            self!problem(line-of($s), "$label has no PROMISE heading above it",
-                :fix("put the promise's heading, like 'PROMISE charged-once.{$!domain}', alone on a line above line {line-of($s)}"));
-        }
-        orwith $i<stray> -> $s {
-            with (~$s).trim -> $t {
-                if $t ~~ / ^ <[A..Z]>+ [ \h <[A..Z]>+ ]* \h* '?'? $ / {
-                    self!problem(line-of($s), "unknown block '$t': an IZ4 holds only IS FOR WHAT?, IS FOR WHO? and its promises - {ELSEWHERE}",
-                        :fix("move '$t' (line {line-of($s)}) out of the IZ4, or rewrite it as a promise if it must remain true"));
-                    next;
-                }
-            }
-            self!problem(line-of($s), "this text belongs to a field (WHEN, ALWAYS, PROTECTS, CHANGES REQUIRE or CHECKED WITH) or is a stray line: a blank line ends a field",
-                :fix("join the text on line {line-of($s)} to the field above it without a blank line, or delete it"));
-        }
-    }
+method !read-a-purpose($purpose) {
+    my $line = self!line-of($purpose);
+    my @text = (~$purpose<first>, |$purpose<cont>».Str).map(*.trim).grep(*.chars);
+    my $part = Part.new(:kind("IS FOR {$purpose<which>}"), :asked((~($purpose<asked> // '')).contains('?')),
+                        :$line, :last-line(self!last-line-of($purpose, $line)), :lines(@text));
+    @!blocks.push: $part;
+    self!validate-purpose($part);
+}
 
-    self!validate-missing-purpose(%seen);
-    my @missing = foundation-ids().grep({ !(%foundation{$_}:exists) });
+method !say-a-field-has-no-heading($field) {
+    my $line  = self!line-of($field);
+    my $label = ~$field<label>;
+    self!problem($line, "$label has no PROMISE heading above it",
+        :fix("put the promise's heading, like 'PROMISE charged-once.{$!domain}', alone on a line above line $line"));
+}
+
+method !say-what-a-stray-line-is($stray) {
+    my $line  = self!line-of($stray);
+    my $words = (~$stray).trim;
+    return self!problem($line, "unknown block '$words': an IZ4 holds only IS FOR WHAT?, IS FOR WHO? and its promises - {ELSEWHERE}",
+        :fix("move '$words' (line $line) out of the IZ4, or rewrite it as a promise if it must remain true"))
+        if $words ~~ / ^ <[A..Z]>+ [ \h <[A..Z]>+ ]* \h* '?'? $ /;
+    self!problem($line, "this text belongs to a field (WHEN, ALWAYS, PROTECTS, CHANGES REQUIRE or CHECKED WITH) or is a stray line: a blank line ends a field",
+        :fix("join the text on line $line to the field above it without a blank line, or delete it"));
+}
+
+method !check-the-foundation-is-whole() {
+    my %seen    = %!foundation-seen;
+    my @missing = foundation-ids().grep({ !(%seen{$_}:exists) });
     self!problem(@!lines.elems max 1, "the foundation is missing: every IZ4 carries {@missing.join(', ')} word for word "
         ~ "('iz4 foundation restore' writes {@missing == 1 ?? 'it' !! 'them'})", :fix('iz4 foundation restore'))
         if @missing;
-    $!foundation-intact = !@missing && !$foundation-broken;
+    $!foundation-intact = !@missing && !$!foundation-broken;
 }
 
 #| One card: its heading judged, its five fields gathered as a statement or
 #| a flat list each, its governance values matched against the fixed ones,
 #| and the foundation's compared word for word.
-method !card($c, %ids, %foundation, $broken is rw, &line-of) {
-    my $h    = $c<heading>;
-    my $line = line-of($h);
-    my $kind = ~$h<kind>;
-    my $name = ~$h<name>;
-    @!blocks.push: Part.new(:kind('INVARIANT'), :label($name), :$line, :last-line($line), :lines());
+method !card($c) {
+    my $heading = $c<heading>;
+    my $line    = self!line-of($heading);
+    my $card    = Written.new(kind => ~$heading<kind>, name => ~$heading<name>, line => $line, last-line => $line);
+    @!blocks.push: Part.new(:kind('INVARIANT'), :label($card.name), :$line, :last-line($line), :lines());
 
-    my %field;                  # label => Part
-    my %items;                  # label => the items, or the one statement
-    my @order;
-    my $last = $line;
-    for $c<field>.list -> $f {
-        my $label = ~$f<label>;
-        my $fl    = line-of($f);
-        my $first = $f<first>.defined ?? (~$f<first>).trim !! '';
-        my @stmt  = $first ne '' ?? ($first,) !! ();
-        my @items;
-        my $indent;
-        my $end = $fl;
-        # the item and continuation lines, in the order they were written
-        my @kids = (|$f<li>.list.map({ ('li', $_) }), |$f<cont>.list.map({ ('cont', $_) })).sort({ .[1].from });
-        for @kids -> ($k, $node) {
-            $end = line-of($node);
-            if $k eq 'li' {
-                my $ind = (~$node<indent>).chars;
-                $indent //= $ind;
-                my $t = (~$node<text>).trim;
-                if $ind > $indent || $t.starts-with('-') {
-                    self!problem($end, "a list inside a list, in $label of $name: lists are flat, one item per dashed line",
-                        :fix("make the item on line $end a dashed line at the same indent as the others, or join it to the item above"));
-                }
-                self!problem($end, "an empty item in $label of $name", :fix("write the item's words after the dash on line $end, or delete the line")) if $t eq '';
-                @items.push: $t;
-            }
-            else {
-                my $t = (~$node).trim;
-                if @items { @items[*-1] ~= " $t" } else { @stmt.push: $t }
-            }
-        }
-        my $statement = @stmt.join(' ').words.join(' ');
-        if $statement ne '' && @items {
-            self!problem($fl, "$label of $name has words on its line and a list below it: one or the other",
-                :fix("move the words on line $fl into the list as its first item, or make the list one statement"));
-        }
-        if $statement eq '' && !@items {
-            self!problem($fl, "$label of $name is empty", :fix("write the words after $label on line $fl, or a dashed list under it"));
-        }
-        if @items && $label eq 'WHEN' {
-            self!problem($fl, "WHEN of $name is a list: WHEN is one statement, and the situations it covers are said in the sentence",
-                :fix("write WHEN on line $fl as one sentence, like 'a payment is attempted, whether for the first time or as a retry'"));
-        }
-        if @items && $label eq 'CHANGES REQUIRE' {
-            self!problem($fl, "CHANGES REQUIRE of $name is a list: it takes exactly one value", :fix("keep one of the values on line $fl and delete the rest"));
-        }
-        my $part = Part.new(:kind($label), :line($fl), :last-line($end), :lines(@items ?? @items !! ($statement,)), :list(?@items));
-        @!blocks.push: $part;
-        if %field{$label}:exists {
-            self!problem($fl, "duplicate $label in $name (first at line {%field{$label}.line})",
-                :fix("merge the $label on line $fl into the one on line {%field{$label}.line}, then delete it"));
-        }
-        else { %field{$label} = $part; %items{$label} = @items ?? @items !! ($statement,); @order.push: $label }
-        $last = $end if $end > $last;
+    self!read-a-field($card, $_) for $c<field>.list;
+    self!check-the-five-are-there($card);
+    self!check-the-fixed-values($card);
+    my $name-problem  = self!check-the-name-is-whole($card);
+    my $in-foundation = !$name-problem && is-foundation-id($card.name);
+    return self!judge-a-foundation-card($card, :$in-foundation) if $card.kind eq 'FOUNDATION' || $in-foundation;
+
+    self!check-the-name-is-free($card) unless $name-problem;
+    self!check-it-takes-nothing-of-the-foundation($card);
+    @!invariants.push: $card.as-invariant;
+}
+
+#| One field of a card: its words gathered, its shape judged, and kept as a
+#| Part.  A label written twice is said, and the first one stands.
+method !read-a-field(Written $card, $field) {
+    my $label = ~$field<label>;
+    my $name  = $card.name;
+    my $line  = self!line-of($field);
+    my $first = $field<first>.defined ?? (~$field<first>).trim !! '';
+    my @statement = $first ne '' ?? ($first,) !! ();
+    my @items;
+    my $end = self!gather-the-lines-of($field, "$label of $name", @statement, @items);
+    my $statement = @statement.join(' ').words.join(' ');
+    self!check-the-shape-of-a-field($label, $name, $line, $statement, @items);
+
+    my $part = Part.new(:kind($label), :$line, :last-line($end), :lines(@items ?? @items !! ($statement,)), :list(?@items));
+    @!blocks.push: $part;
+    self!problem($line, "duplicate $label in $name (first at line {$card.line-of($label)})",
+        :fix("merge the $label on line $line into the one on line {$card.line-of($label)}, then delete it")) if $card.wrote($label);
+    $card.keep($label, $part) unless $card.wrote($label);
+    $card.last-line = $end if $end > $card.last-line;
+}
+
+#| The item and continuation lines of a field, in the order they were
+#| written.  A dashed line is an item; a line under one continues it, or
+#| continues the statement when the field has no list.  Fills @statement
+#| and @items, and says the last line the field reaches.
+method !gather-the-lines-of($field, Str $what, @statement, @items --> Int) {
+    my @written    = (|$field<li>.list.map({ ('li', $_) }), |$field<cont>.list.map({ ('cont', $_) })).sort({ .[1].from });
+    my $first-item = $field<li>.list.sort(*.from).head;
+    my $indent     = $first-item.defined ?? (~$first-item<indent>).chars !! 0;
+    my $end        = self!line-of($field);
+    for @written -> ($sort, $node) {
+        $end = self!line-of($node);
+        self!take-an-item($node, $end, $indent, $what, @items)   if $sort eq 'li';
+        continue-the-words((~$node).trim, @statement, @items)     if $sort eq 'cont';
     }
-    # the five, in their order
-    my @missing = @CARD-LABELS.grep({ !(%field{$_}:exists) });
+    $end;
+}
+
+method !take-an-item($node, Int $line, Int $indent, Str $what, @items) {
+    my $words = (~$node<text>).trim;
+    self!problem($line, "a list inside a list, in $what: lists are flat, one item per dashed line",
+        :fix("make the item on line $line a dashed line at the same indent as the others, or join it to the item above"))
+        if (~$node<indent>).chars > $indent || $words.starts-with('-');
+    self!problem($line, "an empty item in $what", :fix("write the item's words after the dash on line $line, or delete the line")) if $words eq '';
+    @items.push: $words;
+}
+
+#| Words on a line under a field: they continue its last item, or its
+#| statement when it has no list.
+sub continue-the-words(Str $words, @statement, @items) {
+    if @items { @items[*-1] ~= " $words" } else { @statement.push: $words }
+}
+
+#| A field is one statement or one flat list, never both and never empty;
+#| WHEN is always a statement, and CHANGES REQUIRE takes one value.
+method !check-the-shape-of-a-field(Str $label, Str $name, Int $line, Str $statement, @items) {
+    self!problem($line, "$label of $name has words on its line and a list below it: one or the other",
+        :fix("move the words on line $line into the list as its first item, or make the list one statement")) if $statement ne '' && @items;
+    self!problem($line, "$label of $name is empty", :fix("write the words after $label on line $line, or a dashed list under it"))
+        if $statement eq '' && !@items;
+    self!problem($line, "WHEN of $name is a list: WHEN is one statement, and the situations it covers are said in the sentence",
+        :fix("write WHEN on line $line as one sentence, like 'a payment is attempted, whether for the first time or as a retry'"))
+        if @items && $label eq 'WHEN';
+    self!problem($line, "CHANGES REQUIRE of $name is a list: it takes exactly one value", :fix("keep one of the values on line $line and delete the rest"))
+        if @items && $label eq 'CHANGES REQUIRE';
+}
+
+#| The five fields, in their order.
+method !check-the-five-are-there(Written $card) {
+    my $name = $card.name;
+    my $line = $card.line;
+    my @missing = @CARD-LABELS.grep({ !$card.wrote($_) });
     self!problem($line, "$name has no {@missing.join(', ')}: every promise says when it applies (WHEN), what must remain true (ALWAYS), "
         ~ "whose what it protects (PROTECTS), what a change to it requires (CHANGES REQUIRE) and how it is checked (CHECKED WITH)",
         :fix("add {@missing.join(', ')} under $name on line $line")) if @missing;
-    my @idx = @order.map({ my $l = $_; @CARD-LABELS.first(* eq $l, :k) });
+    my @places = $card.order.map({ my $label = $_; @CARD-LABELS.first(* eq $label, :k) });
     self!problem($line, "the fields of $name are out of order: they are written WHEN, ALWAYS, PROTECTS, then CHANGES REQUIRE and CHECKED WITH",
-        :fix("reorder the fields of $name on line $line")) if @idx.elems > 1 && @idx ne @idx.sort;
+        :fix("reorder the fields of $name on line $line")) if @places.elems > 1 && @places ne @places.sort;
+}
 
-    my $when     = %items<WHEN>.defined ?? %items<WHEN>[0] !! Str;
-    my @always   = %items<ALWAYS>.defined   ?? %items<ALWAYS>.list   !! ();
-    my @protects = %items<PROTECTS>.defined ?? %items<PROTECTS>.list !! ();
-    my $change   = %items{'CHANGES REQUIRE'}.defined ?? normalised(%items{'CHANGES REQUIRE'}[0]) !! Str;
-    my @checks   = %items{'CHECKED WITH'}.defined ?? %items{'CHECKED WITH'}.list.map({ normalised($_) }) !! ();
+#| CHANGES REQUIRE and CHECKED WITH take fixed values, and the second
+#| follows from the first.
+method !check-the-fixed-values(Written $card) {
+    my $name   = $card.name;
+    my $change = $card.change;
+    my @checks = $card.checks;
+    my @unknown-checks = $card.unknown-checks;
+    self!problem($card.line-of('CHANGES REQUIRE'), "CHANGES REQUIRE of $name is not one of the values it can take, as written: '$change'",
+        :fix("write exactly one of: '{CHANGE-FREE}', '{CHANGE-SIGNED}' (the foundation alone has '{CHANGE-FOUNDATION}')"))
+        if $change.defined && !$card.change-is-known;
+    self!problem($card.line-of('CHECKED WITH'), "CHECKED WITH of $name is not one of the values it can take, as written: '{@unknown-checks[0]}'",
+        :fix("write exactly '{CHECK-WARN}' or '{CHECK-BLOCK}' (the foundation alone adds '{CHECK-CANON}')")) if @unknown-checks;
+    return unless $card.change-is-known && !@unknown-checks && @checks;
+    return if @checks.join("\n") eq checks-for($change).join("\n");
+    my $what-follows = checks-for($change).map({ "'$_'" }).join(' and ');
+    self!problem($card.line-of('CHECKED WITH'), "CHECKED WITH of $name does not follow from its CHANGES REQUIRE: '$change' is checked with "
+        ~ $what-follows ~ ($change eq CHANGE-FREE ?? ' (a test cannot hold what the words are free to redefine)' !! ''),
+        :fix("write CHECKED WITH on line {$card.line-of('CHECKED WITH')} as $what-follows"));
+}
 
-    # the fixed values
-    my $change-ok = $change.defined && so @CHANGE-VALUES.first(* eq $change);
-    if $change.defined && !$change-ok {
-        self!problem(%field{'CHANGES REQUIRE'}.line, "CHANGES REQUIRE of $name is not one of the values it can take, as written: '$change'",
-            :fix("write exactly one of: '{CHANGE-FREE}', '{CHANGE-SIGNED}' (the foundation alone has '{CHANGE-FOUNDATION}')"));
-    }
-    my @bad-checks = @checks.grep({ my $v = $_; !@CHECK-VALUES.first(* eq $v) });
-    if @bad-checks {
-        self!problem(%field{'CHECKED WITH'}.line, "CHECKED WITH of $name is not one of the values it can take, as written: '{@bad-checks[0]}'",
-            :fix("write exactly '{CHECK-WARN}' or '{CHECK-BLOCK}' (the foundation alone adds '{CHECK-CANON}')"));
-    }
-    if $change-ok && !@bad-checks && @checks && @checks.join("\n") ne checks-for($change).join("\n") {
-        self!problem(%field{'CHECKED WITH'}.line, "CHECKED WITH of $name does not follow from its CHANGES REQUIRE: '$change' is checked with "
-            ~ checks-for($change).map({ "'$_'" }).join(' and ') ~ ($change eq CHANGE-FREE ?? ' (a test cannot hold what the words are free to redefine)' !! ''),
-            :fix("write CHECKED WITH on line {%field{'CHECKED WITH'}.line} as " ~ checks-for($change).map({ "'$_'" }).join(' and ')));
-    }
-
-    # the name, whole
+#| The name, whole.  Says what is wrong with it, or nothing.
+method !check-the-name-is-whole(Written $card --> Str) {
+    my $name    = $card.name;
+    my $line    = $card.line;
+    my $kind    = $card.kind;
     my $problem = identity-problem($name);
-    if $problem && $!domain.defined && !$name.contains('.') && identity-problem("$name.$!domain") eq '' {
-        self!problem($line, "'$name' is not the whole name: a promise carries its full name, under this project's domain ($!domain)",
-            :fix("write the heading on line $line as '$kind $name.$!domain'"));
-    }
-    elsif $problem {
-        self!problem($line, "'$name' is not a name a promise can have: $problem (a promise carries its whole name, like charged-once.{$!domain // 'example.com'})",
-            :fix("rename the promise on line $line: lower-case words joined by hyphens, then your project's domain"));
-    }
-    my $is-foundation = !$problem && is-foundation-id($name);
+    return '' unless $problem;
+    my $only-the-domain-is-missing = $!domain.defined && !$name.contains('.') && identity-problem("$name.$!domain") eq '';
+    self!problem($line, "'$name' is not the whole name: a promise carries its full name, under this project's domain ($!domain)",
+        :fix("write the heading on line $line as '$kind $name.$!domain'")) if $only-the-domain-is-missing;
+    self!problem($line, "'$name' is not a name a promise can have: $problem (a promise carries its whole name, like charged-once.{$!domain // 'example.com'})",
+        :fix("rename the promise on line $line: lower-case words joined by hyphens, then your project's domain")) unless $only-the-domain-is-missing;
+    $problem;
+}
 
-    if $kind eq 'FOUNDATION' || $is-foundation {
-        @!foundation-spans.push: ($line, $last);
-        if !$is-foundation {
-            $broken = True;
-            self!problem($line, "FOUNDATION is the heading of the five foundation promises ({foundation-ids().join(', ')}); $name is not one of them",
-                :fix("write the heading on line $line as 'PROMISE $name', or restore the foundation with 'iz4 foundation restore'"));
-            return;
-        }
-        if $kind ne 'FOUNDATION' {
-            $broken = True;
-            self!problem($line, "$name is part of the foundation and is written under a FOUNDATION heading, not PROMISE ('iz4 foundation restore' puts it back)", :fix('iz4 foundation restore'));
-        }
-        if %foundation{$name}:exists {
-            self!problem($line, "duplicate $name (first at line {%foundation{$name}})", :fix('iz4 foundation restore'));
-            $broken = True;
-        }
-        else {
-            %foundation{$name} = $line;
-            unless $when.defined && @always && @protects && foundation-card-matches($name, $when, @always, @protects)
-                    && ($change // '') eq CHANGE-FOUNDATION && @checks.join("\n") eq checks-for(CHANGE-FOUNDATION).join("\n") {
-                $broken = True;
-                self!problem($line, "$name is part of the foundation and must read exactly as it does in every IZ4, its CHANGES REQUIRE and CHECKED WITH included; "
-                    ~ "it is not yours to edit ('iz4 foundation restore' puts it back)", :fix('iz4 foundation restore'));
-            }
-        }
-        return;
-    }
-    if !$problem && reserved-identity($name) {
-        self!problem($line, "$name: names directly under {FOUNDATION-NAMESPACE} are the foundation's, and the foundation is the same in every IZ4 ({foundation-ids().join(', ')})",
-            :fix("rename the promise on line $line under your project's own domain"));
-    }
-    elsif !$problem && $!domain.defined && !$name.ends-with('.' ~ $!domain) {
-        self!problem($line, "'$name' is not the whole name: a promise carries its full name, under this project's domain ($!domain)",
-            :fix("write the heading on line $line as 'PROMISE $name.$!domain'"));
-    }
-    elsif !$problem && (%ids{$name}:exists) {
-        self!problem($line, "duplicate $name (first at line {%ids{$name}}): a name is one promise",
-            :fix("give the promise on line $line a name of its own"));
-    }
-    elsif !$problem && @!retired.first(* eq $name).defined {
-        self!problem($line, "$name reuses a withdrawn name: a name once given is never used for a different promise",
-            :fix("give the promise on line $line a new name; if this is the withdrawn promise coming back unchanged, delete its 'was withdrawn' comment"));
-    }
-    else { %ids{$name} = $line unless $problem }
-    if $change-ok && $change eq CHANGE-FOUNDATION {
-        self!problem(%field{'CHANGES REQUIRE'}.line, "CHANGES REQUIRE of $name says '{CHANGE-FOUNDATION}', which only the foundation carries",
-            :fix("write '{CHANGE-SIGNED}' or '{CHANGE-FREE}' on line {%field{'CHANGES REQUIRE'}.line}"));
-    }
-    if @checks.first(* eq CHECK-CANON).defined {
-        self!problem(%field{'CHECKED WITH'}.line, "CHECKED WITH of $name says '{CHECK-CANON}', which only the foundation carries",
-            :fix("delete that line; a project promise is checked with its linked tests"));
-    }
+#| A card of the foundation: one of the five, under a FOUNDATION heading,
+#| once, and word for word.  Anything else breaks the foundation.
+method !judge-a-foundation-card(Written $card, Bool :$in-foundation) {
+    @!foundation-spans.push: ($card.line, $card.last-line);
+    $!foundation-broken = True unless self!foundation-card-stands($card, :$in-foundation);
+}
 
-    my sub joined(@i) { @i.elems == 1 ?? @i[0] !! @i.join('; ') }
-    @!invariants.push: Invariant.new(:id($name), :$kind, :reach($when), :text(@always ?? joined(@always) !! ''), :because(@protects ?? joined(@protects) !! Str),
-        :always-items(@always), :protects-items(@protects), :$change, :@checks,
-        :protection($change.defined ?? ($change eq CHANGE-FREE ?? 'vibe' !! 'solid') !! Str),
-        :$line, :last-line($last),
-        :reach-line(%field<WHEN>.defined ?? %field<WHEN>.line !! Int), :rule-line(%field<ALWAYS>.defined ?? %field<ALWAYS>.line !! Int),
-        :because-line(%field<PROTECTS>.defined ?? %field<PROTECTS>.line !! Int),
-        :change-line(%field{'CHANGES REQUIRE'}.defined ?? %field{'CHANGES REQUIRE'}.line !! Int), :checks-line(%field{'CHECKED WITH'}.defined ?? %field{'CHECKED WITH'}.line !! Int));
+method !foundation-card-stands(Written $card, Bool :$in-foundation --> Bool) {
+    my $name = $card.name;
+    my $line = $card.line;
+    unless $in-foundation {
+        self!problem($line, "FOUNDATION is the heading of the five foundation promises ({foundation-ids().join(', ')}); $name is not one of them",
+            :fix("write the heading on line $line as 'PROMISE $name', or restore the foundation with 'iz4 foundation restore'"));
+        return False;
+    }
+    my $under-its-heading = $card.kind eq 'FOUNDATION';
+    self!problem($line, "$name is part of the foundation and is written under a FOUNDATION heading, not PROMISE ('iz4 foundation restore' puts it back)", :fix('iz4 foundation restore'))
+        unless $under-its-heading;
+    if %!foundation-seen{$name}:exists {
+        self!problem($line, "duplicate $name (first at line {%!foundation-seen{$name}})", :fix('iz4 foundation restore'));
+        return False;
+    }
+    %!foundation-seen{$name} = $line;
+    return $under-its-heading if $card.reads-as-the-foundation;
+    self!problem($line, "$name is part of the foundation and must read exactly as it does in every IZ4, its CHANGES REQUIRE and CHECKED WITH included; "
+        ~ "it is not yours to edit ('iz4 foundation restore' puts it back)", :fix('iz4 foundation restore'));
+    False;
+}
+
+#| A project's promise has a name of its own: under the project's domain,
+#| not the foundation's, used once, and never one that was withdrawn.
+method !check-the-name-is-free(Written $card) {
+    my $name = $card.name;
+    my $line = $card.line;
+    return self!problem($line, "$name: names directly under {FOUNDATION-NAMESPACE} are the foundation's, and the foundation is the same in every IZ4 ({foundation-ids().join(', ')})",
+        :fix("rename the promise on line $line under your project's own domain")) if reserved-identity($name);
+    return self!problem($line, "'$name' is not the whole name: a promise carries its full name, under this project's domain ($!domain)",
+        :fix("write the heading on line $line as 'PROMISE $name.$!domain'")) if $!domain.defined && !$name.ends-with('.' ~ $!domain);
+    return self!problem($line, "duplicate $name (first at line {%!promise-seen{$name}}): a name is one promise",
+        :fix("give the promise on line $line a name of its own")) if %!promise-seen{$name}:exists;
+    return self!problem($line, "$name reuses a withdrawn name: a name once given is never used for a different promise",
+        :fix("give the promise on line $line a new name; if this is the withdrawn promise coming back unchanged, delete its 'was withdrawn' comment"))
+        if @!retired.first(* eq $name).defined;
+    %!promise-seen{$name} = $line;
+}
+
+#| Two governance values are the foundation's alone.
+method !check-it-takes-nothing-of-the-foundation(Written $card) {
+    my $name = $card.name;
+    self!problem($card.line-of('CHANGES REQUIRE'), "CHANGES REQUIRE of $name says '{CHANGE-FOUNDATION}', which only the foundation carries",
+        :fix("write '{CHANGE-SIGNED}' or '{CHANGE-FREE}' on line {$card.line-of('CHANGES REQUIRE')}")) if ($card.change // '') eq CHANGE-FOUNDATION;
+    self!problem($card.line-of('CHECKED WITH'), "CHECKED WITH of $name says '{CHECK-CANON}', which only the foundation carries",
+        :fix("delete that line; a project promise is checked with its linked tests")) if $card.checks.first(* eq CHECK-CANON).defined;
 }
