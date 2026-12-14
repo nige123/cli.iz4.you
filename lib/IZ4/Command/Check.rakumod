@@ -6,6 +6,7 @@
 # cannot know, so it says so.
 unit module IZ4::Command::Check;
 
+use IZ4::Settings;
 use IZ4;
 use IZ4::Document;
 use IZ4::Help;
@@ -20,21 +21,21 @@ class Finding {
     has Str $.line;
     has Str $.next = '';      # the step that clears a cross; several as lines
 
-    method is-fault(--> Bool) { $!glyph eq '✗' }
+    method is-fault(--> Bool) { $!glyph eq FAILED-MARK }
 
     #| As a record says it: pass, fail or uncertain.
     method verdict(--> Str) {
         given $!glyph {
-            when '✓' { 'pass' }
-            when '✗' { 'fail' }
-            default  { 'uncertain' }
+            when (DONE-MARK)   { 'pass' }
+            when (FAILED-MARK) { 'fail' }
+            default            { 'uncertain' }
         }
     }
 }
 
-sub tick(Str $line --> Finding)                  { Finding.new(:glyph('✓'), :$line) }
-sub fault(Str $line, Str $next = '' --> Finding) { Finding.new(:glyph('✗'), :$line, :$next) }
-sub unknowable(Str $line --> Finding)            { Finding.new(:glyph('?'), :$line) }
+sub tick(Str $line --> Finding)                  { Finding.new(:glyph(DONE-MARK), :$line) }
+sub fault(Str $line, Str $next = '' --> Finding) { Finding.new(:glyph(FAILED-MARK), :$line, :$next) }
+sub unknowable(Str $line --> Finding)            { Finding.new(:glyph(UNSURE-MARK), :$line) }
 
 sub check-command(Str $file?, Bool :$strict = False, Bool :brief($brief-flag) = False) is export {
     my $path = resolve-target($file);

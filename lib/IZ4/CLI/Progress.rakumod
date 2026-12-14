@@ -15,7 +15,7 @@ sub wipe-line()             { rewrite-line('') }
 sub clock(Int $seconds --> Str) is export { sprintf('%d:%02d', $seconds div 60, $seconds mod 60) }
 
 #| Whether this terminal shows more than plain ASCII.
-sub draws-well(--> Bool) { diamond() eq '◈' }
+sub draws-well(--> Bool) { diamond() eq BRAND-MARK }
 
 #| How wide the terminal is: what it says, else COLUMNS, else SCREEN-WIDTH.  Asked once.
 sub terminal-width(--> Int) {
@@ -93,9 +93,9 @@ sub tests($n --> Str) { "$n protecting test" ~ ($n == 1 ?? '' !! 's') }
 
 sub result-line(%event --> Str) {
     my $glyph = do given %event<outcome> {
-        when 'passed' { '✓' }
-        when 'failed' { '✗' }
-        default       { '?' }
+        when 'passed' { DONE-MARK }
+        when 'failed' { FAILED-MARK }
+        default       { UNSURE-MARK }
     };
     "  $glyph {%event<file>}  ({%event<invariants>.join(', ')})  {%event<outcome>}, {sprintf('%.1f', %event<seconds>)}s";
 }

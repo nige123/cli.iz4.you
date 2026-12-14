@@ -2,6 +2,7 @@
 # strongly a harness here is held to the IZ4.
 unit module IZ4::Command::Agents;
 
+use IZ4::Settings;
 use IZ4;
 use IZ4::Register;
 use IZ4::Agent;
@@ -79,7 +80,7 @@ sub write-the-entry-points(IO::Path $root, Bool :$claude, Bool :$skill) {
 }
 
 sub say-where-it-landed(Str $what, Str $state) {
-    say pretty("  {$state eq 'unchanged' ?? '·' !! '✓'} $what: $state");
+    say pretty("  {$state eq 'unchanged' ?? UNCHANGED-MARK !! DONE-MARK} $what: $state");
 }
 
 #| Asked for hooks outright, iz4 first makes sure its environment driver

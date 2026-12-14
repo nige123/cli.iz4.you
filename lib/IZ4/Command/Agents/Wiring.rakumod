@@ -3,6 +3,7 @@
 # Found out once, then said as a document (--json) or a screen.
 unit module IZ4::Command::Agents::Wiring;
 
+use IZ4::Settings;
 use IZ4;
 use IZ4::Help;
 use IZ4::Launcher;
@@ -91,7 +92,7 @@ class Wiring is export {
         for 'AGENTS.md', 'CLAUDE.md', (SKILL-PATH) -> $file {
             my $status = %!status<integrations>{$file};
             my $reason = $status eq 'stale' ?? stale-reason($!root.add($file)) !! '';
-            say pretty("  {$status eq 'current' ?? '✓' !! '✗'} " ~ integration-line($file, $status, :$reason));
+            say pretty("  {$status eq 'current' ?? DONE-MARK !! FAILED-MARK} " ~ integration-line($file, $status, :$reason));
         }
     }
 

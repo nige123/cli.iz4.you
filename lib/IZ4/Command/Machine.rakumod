@@ -140,7 +140,7 @@ sub the-check-command(Str $given --> Str) {
 sub record-last(IO::Path $root, %verdict) {
     my $beside = checks-record($root) // return;
     my $file   = $beside.parent.add('last.json');
-    my $mark   = %( pass => '◈', warn => '!', block => '◇', needs_human => '?' ){%verdict<result>} // '?';
+    my $mark   = VERDICT-MARKS{%verdict<result>} // UNSURE-MARK;
     try {
         $file.parent.mkdir;
         $file.spurt(json-encode(%( schema => 'iz4-last/1',

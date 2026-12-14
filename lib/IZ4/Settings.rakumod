@@ -143,10 +143,19 @@ constant STATE-MARKS is export = %(
     unknown  => ('?', '?'),
 );
 
-#| Before a line of a checklist: done, failed, not known.
-constant DONE-MARK    is export = '✓';
-constant FAILED-MARK  is export = '✗';
-constant UNSURE-MARK  is export = '?';
+#| Before a line of a checklist: done, failed, not known, left as it was.
+constant DONE-MARK      is export = '✓';
+constant FAILED-MARK    is export = '✗';
+constant UNSURE-MARK    is export = '?';
+constant UNCHANGED-MARK is export = '·';
+
+#| Before the one line that relays a verdict on finished work.
+constant VERDICT-MARKS is export = %(
+    pass        => '◈',
+    warn        => '!',
+    block       => '◇',
+    needs_human => '?',
+);
 
 # ------------------------------------------------------------ colours
 
