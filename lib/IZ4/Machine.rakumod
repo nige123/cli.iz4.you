@@ -177,17 +177,17 @@ sub command-mutates-iz4(Str $command --> Bool) {
 #| Everything textual in an action, for finding the invariants whose own
 #| words turn up in it.
 sub action-text(%action --> Str) {
-    my @parts;
-    my sub walk($v) {
-        given $v {
-            when Str         { @parts.push($v) }
-            when Associative { walk($_) for $v.values }
-            when Positional  { walk($_) for $v.list }
-            default          { @parts.push($v.Str) if $v.defined }
-        }
+    <parameters context resource recipient>.map({ |text-inside(%action{$_}) }).join("\n");
+}
+
+#| Every piece of text in a value, however it is nested.
+sub text-inside($value --> List) {
+    given $value {
+        when Str         { ($value,) }
+        when Associative { $value.values.map({ |text-inside($_) }).List }
+        when Positional  { $value.list.map({ |text-inside($_) }).List }
+        default          { $value.defined ?? ($value.Str,) !! () }
     }
-    walk(%action{$_}) for <parameters context resource recipient>;
-    @parts.join("\n");
 }
 
 #| What can be said, before it happens, about one consequential action.
@@ -200,41 +200,45 @@ sub check-action(%action, IO::Path :$dir = $*CWD --> Hash) is export {
         return result-doc('action', PASS, 'no IZ4 governs this location', :evidence(%( rule => 'none' )),
             :limits('there is no IZ4 here, so nothing was checked'));
     }
-    my $doc = IZ4::Document.load($iz4);
-    my $root = $iz4.parent;
+    my $doc       = IZ4::Document.load($iz4);
     my $operation = (%action<operation> // '').Str.lc;
-    my $target    = (%action<target> // '').Str;
-    my $rel       = rel-to($root, $target);
+    my $rel       = rel-to($iz4.parent, (%action<target> // '').Str);
     my $mutates   = $operation ∈ MUTATING;
+    it-changes-the-iz4(%action, $iz4, $doc, :$operation, :$rel, :$mutates)
+        // it-changes-a-protecting-test($iz4, $doc, :$operation, :$rel, :$mutates)
+        // nothing-to-decide(%action, $iz4, $doc, :$operation, :$rel);
+}
 
-    # 1. the IZ4 itself is about to change
+#| 1. The IZ4 itself is about to change: that is a person's to agree to.
+sub it-changes-the-iz4(%action, IO::Path $iz4, IZ4::Document $doc, Str :$operation, Str :$rel, Bool :$mutates) {
     my $command = ((%action<parameters> // %())<command> // '').Str;
-    if ($mutates && is-iz4-path($rel)) || ($command ne '' && command-mutates-iz4($command)) {
-        my $what = is-iz4-path($rel) ?? $rel !! ROOT-NAME;
-        return result-doc('action', NEEDS-HUMAN,
-            "this action changes $what, which records what the project's owner decided must remain true; only a person who owns the project can agree to that",
-            $iz4, :invariants($doc.invariants.map(*.id).grep(*.defined)),
-            :evidence(%( rule => 'iz4-file', operation => $operation, target => $what )),
-            :proposed(%( kind => 'edit', target => $what,
-                summary => "the action would $operation $what",
-                agree_with => "make the change, then let a person run 'iz4 approve' on it; 'iz4 check change' shows exactly what it alters" )),
-            :limits('the content of the change was not examined; check change does that once the change exists'));
-    }
+    return Nil unless ($mutates && is-iz4-path($rel)) || ($command ne '' && command-mutates-iz4($command));
+    my $what = is-iz4-path($rel) ?? $rel !! ROOT-NAME;
+    result-doc('action', NEEDS-HUMAN,
+        "this action changes $what, which records what the project's owner decided must remain true; only a person who owns the project can agree to that",
+        $iz4, :invariants($doc.invariants.map(*.id).grep(*.defined)),
+        :evidence(%( rule => 'iz4-file', operation => $operation, target => $what )),
+        :proposed(%( kind => 'edit', target => $what,
+            summary => "the action would $operation $what",
+            agree_with => "make the change, then let a person run 'iz4 approve' on it; 'iz4 check change' shows exactly what it alters" )),
+        :limits('the content of the change was not examined; check change does that once the change exists'));
+}
 
-    # 2. a test that names an invariant is about to change
-    if $mutates && $rel ne '' {
-        my %ev = evidence-for($doc, $root);
-        my @protects = %ev<files>.pairs.grep({ .value.map(*.Str).grep($rel) }).map(*.key).sort;
-        if @protects {
-            return result-doc('action', WARN,
-                "$rel is the test that names {@protects.join(', ')}; changing it changes what protects the invariant",
-                $iz4, :invariants(@protects),
-                :evidence(%( rule => 'protecting-test', operation => $operation, target => $rel )),
-                :limits('whether the change weakens the test was not examined; check change compares the test before and after and asks for agreement if it does'));
-        }
-    }
+#| 2. A test that names an invariant is about to change.
+sub it-changes-a-protecting-test(IO::Path $iz4, IZ4::Document $doc, Str :$operation, Str :$rel, Bool :$mutates) {
+    return Nil unless $mutates && $rel ne '';
+    my %evidence = evidence-for($doc, $iz4.parent);
+    my @protects = %evidence<files>.pairs.grep({ .value.map(*.Str).grep($rel) }).map(*.key).sort;
+    return Nil unless @protects;
+    result-doc('action', WARN,
+        "$rel is the test that names {@protects.join(', ')}; changing it changes what protects the invariant",
+        $iz4, :invariants(@protects),
+        :evidence(%( rule => 'protecting-test', operation => $operation, target => $rel )),
+        :limits('whether the change weakens the test was not examined; check change compares the test before and after and asks for agreement if it does'));
+}
 
-    # 3. nothing to decide; name the invariants whose words turn up
+#| 3. Nothing to decide: name the invariants whose words turn up.
+sub nothing-to-decide(%action, IO::Path $iz4, IZ4::Document $doc, Str :$operation, Str :$rel --> Hash) {
     my $text = action-text(%action);
     my @touched = $text.trim ?? touched-invariants($doc, "+++ b/$rel\n" ~ $text.lines.map({ "+$_" }).join("\n")) !! ();
     result-doc('action', PASS, 'nothing about this action needs an invariant decision',
@@ -304,27 +308,30 @@ sub settled-base(IO::Path $root, Str $base, IO::Path :$approval-file, IO::Path :
 #| Run the gate over the selection and return its own document.
 sub gate-for(IO::Path $root, Bool :$staged, Bool :$worktree, Str :$base, Str :$candidate, Bool :$checks = True,
              Int :$timeout = 300, Str :$check-cmd, IO::Path :$approval-file, IO::Path :$approvers, Bool :$settle = False --> Hash) {
-    if $worktree {
-        my $tree = worktree-tree($root);
-        my ($rc) = git($root.add(ROOT-NAME), 'rev-parse', '--verify', '--quiet', 'HEAD');
-        my ($from, @settled) = $base, ();
-        if $settle && $base.defined && $base ne 'none' {
-            my ($f, $s) = settled-base($root, $base, :$approval-file, :$approvers);
-            $from = $f; @settled = @$s;
-        }
-        my %r = run-gate($root, :candidate($tree), :base($from // ($rc == 0 ?? 'HEAD' !! 'none')), :enforce, :$checks, :$timeout,
-                         :$check-cmd, :$approval-file, :$approvers);
-        if $settle && $base.defined { %r<turn_base> = $base; %r<settled> = @settled.Array }
-        # A tree has no parent, so the agreement must name its base.
-        my $bref = %r<base_ref> eq 'none' ?? 'none' !! %r<base_ref>;
-        %r<next> = %r<next>.map({ .starts-with('iz4 approve --candidate=') && !.contains('--base=')
-            ?? .subst("--candidate=$tree", "--candidate=$tree --base=$bref") !! $_ }).List;
-        %r<candidate_ref> = 'worktree';
-        %r<selection>     = 'worktree';
-        return %r;
-    }
+    return gate-for-the-worktree($root, :$base, :$checks, :$timeout, :$check-cmd, :$approval-file, :$approvers, :$settle) if $worktree;
     run-gate($root, :staged(!$candidate.defined), :$base, :$candidate, :enforce, :$checks, :$timeout,
              :$check-cmd, :$approval-file, :$approvers);
+}
+
+#| The working directory as it stands, judged as a tree.  With :settle, what
+#| was already agreed since the base is taken as settled first.
+sub gate-for-the-worktree(IO::Path $root, Str :$base, Bool :$checks, Int :$timeout, Str :$check-cmd,
+                          IO::Path :$approval-file, IO::Path :$approvers, Bool :$settle --> Hash) {
+    my $tree = worktree-tree($root);
+    my ($rc) = git($root.add(ROOT-NAME), 'rev-parse', '--verify', '--quiet', 'HEAD');
+    my ($from, $settled) = $settle && $base.defined && $base ne 'none'
+        ?? settled-base($root, $base, :$approval-file, :$approvers)
+        !! ($base, ());
+    my %r = run-gate($root, :candidate($tree), :base($from // ($rc == 0 ?? 'HEAD' !! 'none')), :enforce, :$checks, :$timeout,
+                     :$check-cmd, :$approval-file, :$approvers);
+    if $settle && $base.defined { %r<turn_base> = $base; %r<settled> = @$settled.Array }
+    # A tree has no parent, so the agreement must name its base.
+    my $base-ref = %r<base_ref> eq 'none' ?? 'none' !! %r<base_ref>;
+    %r<next> = %r<next>.map({ .starts-with('iz4 approve --candidate=') && !.contains('--base=')
+        ?? .subst("--candidate=$tree", "--candidate=$tree --base=$base-ref") !! $_ }).List;
+    %r<candidate_ref> = 'worktree';
+    %r<selection>     = 'worktree';
+    %r;
 }
 
 my %OUTCOME-RESULT = 'pass' => PASS, 'agreement-required' => NEEDS-HUMAN, 'blocked' => BLOCK, 'unassessed' => WARN;
@@ -383,42 +390,14 @@ my %RANK = PASS, 0, 'not_checked', 0, WARN, 1, NEEDS-HUMAN, 2, BLOCK, 3;
 #| counted as a pass.
 sub verify(IO::Path $root, Str :$summary, *%opts --> Hash) is export {
     my $iz4 = $root.add(ROOT-NAME);
-    my @parts;
-    my @inv;
-    my $proposed = Any;
-
     my $doc = IZ4::Document.load($iz4);
-    if $doc.ok { @parts.push: %( part => 'structure', result => PASS, detail => 'the IZ4 is well formed' ) }
-    else {
-        @parts.push: %( part => 'structure', result => BLOCK,
-                        detail => 'the IZ4 is invalid: ' ~ $doc.errors.map({ "{.line}: {.Str}" }).join('; ') );
-    }
-
-    my %change;
-    if $doc.ok {
-        my $failure = Nil;
-        try { %change = check-change($root, :settle, |%opts); CATCH { default { $failure = $_ } } }
-        with $failure { @parts.push: %( part => 'change', result => 'not_checked', detail => "the change could not be checked: {.message}" ) }
-        else {
-            @parts.push: %( part => 'change', result => %change<result>, detail => %change<reason> );
-            @inv.append: @(%change<invariants_considered>);
-            $proposed = %change<proposed_invariant_change>;
-        }
-    }
-    else { @parts.push: %( part => 'change', result => 'not_checked', detail => 'not checked: the IZ4 is invalid' ) }
-
-    my @broken;
-    # The agent's last words: plain text in a file (--summary).  Where a
-    # harness keeps a transcript, and which part of it is the final answer,
-    # is the driver's knowledge, not this module's.
-    if $summary.defined {
-        machine-error("--summary: {$summary}: no such file") unless $summary.IO.f;
-        @broken = report-broken($summary.IO.slurp);
-        @parts.push: @broken
-            ?? %( part => 'report', result => WARN, detail => "the work says {@broken.map(*<name>).join(', ')} may be broken" )
-            !! %( part => 'report', result => PASS, detail => 'the work says no invariant may be broken' );
-    }
-    else { @parts.push: %( part => 'report', result => 'not_checked', detail => 'the agent\'s last words were not given, so they were not read' ) }
+    my ($checked, $why-unchecked) = the-change-checked($root, $doc, %opts);
+    my %change = %$checked;
+    my @broken = what-the-work-says-may-be-broken($summary);
+    my @parts;
+    @parts.push: structure-part($doc);
+    @parts.push: change-part(%change, $why-unchecked);
+    @parts.push: report-part($summary, @broken);
 
     my $worst = @parts.map(*<result>).max({ %RANK{$_} // 0 });
     $worst = PASS if $worst eq 'not_checked';
@@ -427,8 +406,43 @@ sub verify(IO::Path $root, Str :$summary, *%opts --> Hash) is export {
         !! @parts.grep({ .<result> eq $worst }).map(*<detail>).join('; ');
     my %evidence = parts => @parts.Array, report => %( broken => @broken.map(*<line>).Array );
     %evidence<gate> = %change<evidence><gate> if %change;
-    result-doc('verify', $worst, $reason, ($iz4.f ?? $iz4 !! IO::Path), :invariants(@inv), :%evidence, :$proposed,
+    my @considered = %change ?? @(%change<invariants_considered>) !! ();
+    result-doc('verify', $worst, $reason, ($iz4.f ?? $iz4 !! IO::Path), :invariants(@considered), :%evidence, :proposed(%change<proposed_invariant_change>),
         :limits('silence about an invariant is not evidence that it held, a test that passed shows only what it covers, and an invariant no test names is not verified by this; parts marked not_checked were not run'));
+}
+
+#| The change, checked: its result document, or nothing and why there is none.
+sub the-change-checked(IO::Path $root, IZ4::Document $doc, %opts --> List) {
+    return (%(), 'not checked: the IZ4 is invalid') unless $doc.ok;
+    my %change;
+    my $failure = Nil;
+    try { %change = check-change($root, :settle, |%opts); CATCH { default { $failure = $_ } } }
+    $failure.defined ?? (%(), "the change could not be checked: {$failure.message}") !! (%change, '');
+}
+
+#| The agent's last words: plain text in a file (--summary).  Where a
+#| harness keeps a transcript, and which part of it is the final answer,
+#| is the driver's knowledge, not this module's.
+sub what-the-work-says-may-be-broken(Str $summary --> List) {
+    return () without $summary;
+    machine-error("--summary: {$summary}: no such file") unless $summary.IO.f;
+    report-broken($summary.IO.slurp).List;
+}
+
+sub structure-part(IZ4::Document $doc --> Hash) {
+    return %( part => 'structure', result => PASS, detail => 'the IZ4 is well formed' ) if $doc.ok;
+    %( part => 'structure', result => BLOCK, detail => 'the IZ4 is invalid: ' ~ $doc.errors.map({ "{.line}: {.Str}" }).join('; ') );
+}
+
+sub change-part(%change, Str $why-unchecked --> Hash) {
+    return %( part => 'change', result => 'not_checked', detail => $why-unchecked ) if $why-unchecked;
+    %( part => 'change', result => %change<result>, detail => %change<reason> );
+}
+
+sub report-part(Str $summary, @broken --> Hash) {
+    return %( part => 'report', result => 'not_checked', detail => 'the agent\'s last words were not given, so they were not read' ) without $summary;
+    return %( part => 'report', result => WARN, detail => "the work says {@broken.map(*<name>).join(', ')} may be broken" ) if @broken;
+    %( part => 'report', result => PASS, detail => 'the work says no invariant may be broken' );
 }
 
 sub checks-by-invariant(%change --> Hash) {
@@ -518,49 +532,68 @@ sub draft-questions(--> Hash) is export {
 #| in plain words.  ok is True when nothing is left to ask, which is not
 #| the same as the invariant being right.
 sub draft-check(Str :$reach = '', Str :$rule = '', Str :$because = '' --> Hash) is export {
-    my @f;
-    my sub finding(Str $clause, Str $code, Str $level, Str $message) { @f.push: %( :$clause, :$code, :$level, :$message ) }
-    my ($r, $u, $b) = $reach.trim, $rule.trim, $because.trim;
-
-    if $r eq '' { finding 'WHERE', 'empty', 'ask', REACH-QUESTION }
-    elsif vague-reach($r) { finding 'WHERE', 'vague', 'ask', 'That covers a lot, and an invariant is only as clear as where it applies. Which situations exactly: which data, actions or moments?' }
-    elsif too-long($r, DRAFT-REACH-WORDS) { finding 'WHERE', 'long', 'note', "That is {draft-words($r)} words; a WHEN is easier to read in {DRAFT-REACH-WORDS} or fewer." }
-
-    if $u eq '' { finding 'ALWAYS', 'empty', 'ask', 'What must remain true there, whatever is rebuilt?' }
-    else {
-        my %a = assess-candidate($u);
-        given %a<kind> {
-            when 'task'           { finding 'ALWAYS', 'task', 'ask', 'That reads like work to do. ' ~ REWRITE-TEST }
-            when 'mechanism'      { finding 'ALWAYS', 'mechanism', 'ask', "{%a<signal>} sounds like how it is done today. What must remain true if it is replaced?" }
-            when 'implementation' { finding 'ALWAYS', 'implementation', 'ask', "That sounds like an implementation choice ({%a<signal>}). If it were replaced tomorrow, could it still serve the same people and purpose?" }
-            when 'requirement'    { finding 'ALWAYS', 'requirement', 'ask', "That reads like a requirement or setting for today's product ({%a<signal>}). Would people be let down if it changed?" }
-            when 'vague'          { finding 'ALWAYS', 'vague', 'ask', 'Say a little more: what exactly must remain true, and for whom?' }
-        }
-        finding 'ALWAYS', 'long', 'note', "That is {draft-words($u)} words; a ALWAYS is easier to read in {DRAFT-WORDS} or fewer." if too-long($u);
-        finding 'ALWAYS', 'pressure', 'note', 'A phrase like "even when" or "unless inconvenient" may be hiding a loophole. Pressure is for testing a draft, not for writing into ALWAYS: does it still hold under a deadline, a migration, a retry?'
-            if $u ~~ /:i <|w> [ 'even when' | 'even if' | 'unless' ] <|w> /;
-    }
-
-    if $b eq '' { finding 'PROTECTS', 'empty', 'ask', PROTECTS-QUESTION ~ ' ' ~ NOTHING-PROTECTED }
-    else {
-        finding 'PROTECTS', 'circular', 'ask', 'That restates ALWAYS. What must not be defeated: which person, and what of theirs?'
-            if $u ne '' && assess-because($u, $b) eq 'circular';
-        finding 'PROTECTS', 'condition', 'ask', 'PROTECTS names what must not be defeated; it cannot add a condition or an exception. If ALWAYS has a limit, ALWAYS should say so.'
-            if $b ~~ /:i ^ [ 'unless' | 'except' | 'only if' | 'only when' | 'provided' ] <|w> /;
-        finding 'PROTECTS', 'long', 'note', "That is {draft-words($b)} words; a PROTECTS is easier to read in {DRAFT-BECAUSE-WORDS} or fewer." if too-long($b, DRAFT-BECAUSE-WORDS);
-        finding 'PROTECTS', 'sentence', 'note', 'PROTECTS reads best as whose what, a noun phrase, not a sentence: a sentence here is weighed against ALWAYS as if it were a second rule.'
-            if $b ~~ /:i ^ [ 'because' | 'so that' | 'it ' | 'this ' | 'we ' | 'the system ' ] / || $b ~~ / <|w> [ 'must' | 'should' | 'never' | 'always' ] <|w> /;
-    }
-
+    my ($when, $always, $protects) = $reach.trim, $rule.trim, $because.trim;
+    my @findings = |questions-about-when($when), |questions-about-always($always), |questions-about-protects($protects, $always);
     my %r =
-        schema => DRAFT-SCHEMA, tool => "iz4/{VERSION}", kind => 'check',
-        clauses => %( where => $r, always => $u, protects => $b ),
-        findings => @f.Array,
-        ok => !@f.first({ .<level> eq 'ask' }),
-        note => 'these are questions, not a verdict: a person decides what must remain true';
-    if $r ne '' && $u ne '' {
-        %r<reads> = "When $r, always: $u" ~ ($b ne '' ?? " This protects {$b.subst(/ <[.!]> $/, '')}." !! '');
-        %r<lines> = card-lines('PROMISE', 'name', $r, ($u,), ($b,), CHANGE-FREE).Array;
-    }
+        schema   => DRAFT-SCHEMA,
+        tool     => "iz4/{VERSION}",
+        kind     => 'check',
+        clauses  => %( where => $when, always => $always, protects => $protects ),
+        findings => @findings.Array,
+        ok       => !@findings.first({ .<level> eq 'ask' }),
+        note     => 'these are questions, not a verdict: a person decides what must remain true';
+    return %r unless $when ne '' && $always ne '';
+    %r<reads> = "When $when, always: $always" ~ ($protects ne '' ?? " This protects {$protects.subst(/ <[.!]> $/, '')}." !! '');
+    %r<lines> = card-lines('PROMISE', 'name', $when, ($always,), ($protects,), CHANGE-FREE).Array;
     %r;
+}
+
+sub finding(Str $clause, Str $code, Str $level, Str $message --> Hash) { %( :$clause, :$code, :$level, :$message ) }
+
+sub questions-about-when(Str $when --> List) {
+    return (finding('WHERE', 'empty', 'ask', REACH-QUESTION),) if $when eq '';
+    return (finding('WHERE', 'vague', 'ask', 'That covers a lot, and an invariant is only as clear as where it applies. Which situations exactly: which data, actions or moments?'),)
+        if vague-reach($when);
+    return (finding('WHERE', 'long', 'note', "That is {draft-words($when)} words; a WHEN is easier to read in {DRAFT-REACH-WORDS} or fewer."),)
+        if too-long($when, DRAFT-REACH-WORDS);
+    ();
+}
+
+sub questions-about-always(Str $always --> List) {
+    return (finding('ALWAYS', 'empty', 'ask', 'What must remain true there, whatever is rebuilt?'),) if $always eq '';
+    my @findings;
+    @findings.push($_) with what-it-reads-as($always);
+    @findings.push: finding('ALWAYS', 'long', 'note', "That is {draft-words($always)} words; a ALWAYS is easier to read in {DRAFT-WORDS} or fewer.") if too-long($always);
+    @findings.push: finding('ALWAYS', 'pressure', 'note', 'A phrase like "even when" or "unless inconvenient" may be hiding a loophole. Pressure is for testing a draft, not for writing into ALWAYS: does it still hold under a deadline, a migration, a retry?')
+        if $always ~~ /:i <|w> [ 'even when' | 'even if' | 'unless' ] <|w> /;
+    @findings.List;
+}
+
+#| The question to ask when ALWAYS reads as something other than enduring
+#| intent; nothing when it reads as a candidate.
+sub what-it-reads-as(Str $always) {
+    my %found  = assess-candidate($always);
+    my $signal = %found<signal>;
+    given %found<kind> {
+        when 'task'           { finding('ALWAYS', 'task', 'ask', 'That reads like work to do. ' ~ REWRITE-TEST) }
+        when 'mechanism'      { finding('ALWAYS', 'mechanism', 'ask', "$signal sounds like how it is done today. What must remain true if it is replaced?") }
+        when 'implementation' { finding('ALWAYS', 'implementation', 'ask', "That sounds like an implementation choice ($signal). If it were replaced tomorrow, could it still serve the same people and purpose?") }
+        when 'requirement'    { finding('ALWAYS', 'requirement', 'ask', "That reads like a requirement or setting for today's product ($signal). Would people be let down if it changed?") }
+        when 'vague'          { finding('ALWAYS', 'vague', 'ask', 'Say a little more: what exactly must remain true, and for whom?') }
+        default               { Nil }
+    }
+}
+
+sub questions-about-protects(Str $protects, Str $always --> List) {
+    return (finding('PROTECTS', 'empty', 'ask', PROTECTS-QUESTION ~ ' ' ~ NOTHING-PROTECTED),) if $protects eq '';
+    my @findings;
+    @findings.push: finding('PROTECTS', 'circular', 'ask', 'That restates ALWAYS. What must not be defeated: which person, and what of theirs?')
+        if $always ne '' && assess-because($always, $protects) eq 'circular';
+    @findings.push: finding('PROTECTS', 'condition', 'ask', 'PROTECTS names what must not be defeated; it cannot add a condition or an exception. If ALWAYS has a limit, ALWAYS should say so.')
+        if $protects ~~ /:i ^ [ 'unless' | 'except' | 'only if' | 'only when' | 'provided' ] <|w> /;
+    @findings.push: finding('PROTECTS', 'long', 'note', "That is {draft-words($protects)} words; a PROTECTS is easier to read in {DRAFT-BECAUSE-WORDS} or fewer.")
+        if too-long($protects, DRAFT-BECAUSE-WORDS);
+    @findings.push: finding('PROTECTS', 'sentence', 'note', 'PROTECTS reads best as whose what, a noun phrase, not a sentence: a sentence here is weighed against ALWAYS as if it were a second rule.')
+        if $protects ~~ /:i ^ [ 'because' | 'so that' | 'it ' | 'this ' | 'we ' | 'the system ' ] / || $protects ~~ / <|w> [ 'must' | 'should' | 'never' | 'always' ] <|w> /;
+    @findings.List;
 }
