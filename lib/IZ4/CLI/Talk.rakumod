@@ -40,6 +40,15 @@ sub ask(Str $prompt --> Str) is export {
     $line // Str;                 # end of input: no answer
 }
 
+#| A question a person answers with Enter or y, n, or q to stop: 'yes',
+#| 'no' or 'quit'.  No answer at all stops, as a closed terminal should.
+sub yes-no-or-quit(Str $question --> Str) is export {
+    my $answer = (ask("$question [Y/n/q] ") // 'q').trim.lc;
+    return 'quit' if $answer.starts-with('q');
+    return 'no'   if $answer.starts-with('n');
+    'yes';
+}
+
 #| One line from standard input, read a character at a time: under Raku++
 #| a second $*IN.get on a pipe returns nothing and .lines reads to the end
 #| before answering, and a coach must answer as the person types.

@@ -54,10 +54,6 @@ sub ask-for-a-name(Str $known, Str :$for --> Str) {
     user-error('no name given');
 }
 
-#| The heading a project's own invariant has in this file: PROMISE on a
-#| card.
-sub heading-of(IZ4::Document $doc --> Str) is export { 'PROMISE' }
-
 #| The identity a person means, or what they typed when nothing matches:
 #| the command that uses it says what is wrong.
 sub which-invariant(IO::Path $path, Str $ref --> Str) is export {

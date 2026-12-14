@@ -1,130 +1,190 @@
 # iz4 check: a checklist of file facts, each with the step that clears it.
+#
+# A tick for what is true, a cross with its remedy for what is not, and for
+# every cross the next step that clears it, listed in order at the end.
+# Whether the software keeps its invariants is never a tick: a checker
+# cannot know, so it says so.
 unit module IZ4::Command::Check;
 
 use IZ4;
+use IZ4::Document;
 use IZ4::Help;
 use IZ4::Screen;
 use IZ4::Evidence;
 use IZ4::Integrations;
 use IZ4::CLI::Talk;
 
+#| One line of the checklist.
+class Finding {
+    has Str $.glyph;          # ✓ true, ✗ not true, ? cannot be known
+    has Str $.line;
+    has Str $.next = '';      # the step that clears a cross; several as lines
+
+    method is-fault(--> Bool) { $!glyph eq '✗' }
+
+    #| As a record says it: pass, fail or uncertain.
+    method verdict(--> Str) {
+        given $!glyph {
+            when '✓' { 'pass' }
+            when '✗' { 'fail' }
+            default  { 'uncertain' }
+        }
+    }
+}
+
+sub tick(Str $line --> Finding)                  { Finding.new(:glyph('✓'), :$line) }
+sub fault(Str $line, Str $next = '' --> Finding) { Finding.new(:glyph('✗'), :$line, :$next) }
+sub unknowable(Str $line --> Finding)            { Finding.new(:glyph('?'), :$line) }
+
 sub check-command(Str $file?, Bool :$strict = False, Bool :brief($brief-flag) = False) is export {
-    my $brief = brief-wanted($brief-flag);
     my $path = resolve-target($file);
     my $name = display-name($path);
     my $doc  = check-doc($path);
     my $sc   = Screen.new(:command<check>, :context($name));
     $sc.lines(|$doc.report(:$name));
 
-    # A checklist of file facts: a tick for what is true, a cross with
-    # its remedy for what is not, and for every cross the next step
-    # that clears it, listed in order at the end.  Whether the software
-    # keeps its invariants is never a tick: a checker cannot know, so it
-    # says so.
-    my @rows;                      # (glyph, line, next step or '')
-    my @next = $doc.fixes;         # the structural fixes come first, in line order
-    my $errors = +$doc.errors;
-    my $warns  = +$doc.warnings;
-    @rows.push: ($errors == 0 ?? '✓' !! '✗',
-        $errors == 0
-            ?? "structure: valid" ~ ($warns ?? " ($warns warning{$warns == 1 ?? '' !! 's'} above)" !! '')
-            !! "structure: $errors error{$errors == 1 ?? '' !! 's'} above - fix each line listed", '');
-    @rows.push: $doc.for-what.defined && $doc.for-what ne ''
-        ?? ('✓', "IS FOR WHAT: {short($doc.for-what)}", '')
-        !! ('✗', "IS FOR WHAT: missing - what is this for? ('iz4 add for-what ...')", 'iz4 add for-what "what it is for"');
-    @rows.push: $doc.for-who.defined && $doc.for-who ne ''
-        ?? ('✓', "IS FOR WHO: {short($doc.for-who)}", '')
-        !! ('✗', "IS FOR WHO: missing - who is this for? ('iz4 add for-who ...')", 'iz4 add for-who "who it is for"');
-    @rows.push: ($doc.foundation-intact ?? '✓' !! '✗', $doc.foundation-status, $doc.foundation-intact ?? '' !! 'iz4 foundation restore');
-
-    my sub lbl($id) { $id }
-    my sub lbls(@ids) { @ids.join(', ') }
-
-    my $count = $doc.invariants.elems;
-    my $unnamed = +$doc.unnamed-invariants;
-    if $unnamed {
-        @rows.push: ('✗', "invariants: $unnamed of $count unnamed - every invariant has a name", '');
-    }
-    elsif $count {
-        my $ns = $doc.namespace;
-        @rows.push: ('✓', "invariants: $count of your own, named" ~ ($ns ?? " under $ns" !! ''), '');
-    }
-    else {
-        @rows.push: ('✓', "invariants: none of your own yet, which is a fine start ('iz4 add' helps you find one)", '');
-    }
-    if $count && $doc.vibe {
-        # still settling: say where things stand in a line, and ask for nothing
-        my %ev    = evidence-for($doc, $path.parent);
-        my $named = $doc.invariants.grep({ .id.defined && (%ev<state>{.id} // '') eq 'named' }).elems;
-        @rows.push: ('✓', "exploring: $count settling, $named with a test. Nothing waits on you; 'iz4 establish NAME' when a promise is agreed.", '');
-    }
-    elsif $count {
-        # evidence: a test that names the invariant.  Named is a test;
-        # scaffolded is the born-red placeholder; none is none.
-        my %ev = evidence-for($doc, $path.parent);
-        my sub in-order(@ids) { @ids.sort({ $_ ~~ /^ \d+ $/ ?? (0, +$_, '') !! (1, 0, $_) }) }
-        my @none = in-order(%ev<state>.pairs.grep(*.value eq 'none').map(*.key));
-        my @scaf = in-order(%ev<state>.pairs.grep(*.value eq 'scaffolded').map(*.key));
-        my $named = %ev<state>.values.grep(* eq 'named').elems;
-        my @draft = in-order(%ev<state>.pairs.grep(*.value eq 'drafted').map(*.key));
-        @rows.push: ('✗', "evidence: {lbls(@scaf)} ha{@scaf == 1 ?? 's' !! 've'} only a scaffold - write the assertion in {%ev<files>{@scaf[0]}[0]}" ~ (@scaf > 1 ?? ' and the others' !! ''),
-            @scaf.map({ "write the assertion for {lbl($_)} in {%ev<files>{$_}[0]}" }).join("\n"))
-            if @scaf;
-        @rows.push: ('✗', "evidence: {lbls(@draft)} ha{@draft == 1 ?? 's' !! 've'} an agent-drafted test awaiting review - read {%ev<files>{@draft[0]}[0]}" ~ (@draft > 1 ?? ' and the others' !! '') ~ ", run it, make sure it can fail, then delete its first line",
-            @draft.map({ "review {%ev<files>{$_}[0]} ({lbl($_)}): run it, make sure it can fail, then delete its first line" }).join("\n"))
-            if @draft;
-        @rows.push: ('✗', "evidence: {lbls(@none)} ha{@none == 1 ?? 's' !! 've'} no test naming {@none == 1 ?? 'it' !! 'them'}" ~ (" - 'iz4 test' scaffolds one"),
-            "iz4 test {@none.join(' ')}")
-            if @none;
-        @rows.push: ('✓', "evidence: every invariant is named by a test ($named of $count)", '') unless @none || @scaf || @draft;
-    }
-
-    if $path.basename eq (ROOT-NAME) {
-        my $root = $path.parent;
-        my %s    = agent-status($path, :$root);
-        for expected-integrations(:$root) -> $i {
-            my $status = %s<integrations>{$i};
-            @rows.push: ($status eq 'current' ?? '✓' !! '✗',
-                integration-line($i, $status, :reason($status eq 'stale' ?? stale-reason($root.add($i)) !! '')),
-                $status eq 'current' ?? '' !! integration-next($i, $status));
-        }
-    }
-
-    @rows.push: ('?', "the system keeps its invariants (the foundation" ~ ($count ?? " and its own $count" !! '') ~ "): uncertain - a checker cannot verify "
-        ~ "natural-language invariants; review consequential changes against 'iz4 invariants'", '');
-
-    $sc.lines(|@rows.map({ pretty(mark(.[0]) ~ ' ' ~ .[1]) }));   # at the margin: t/invariant-9 reads each tick as a line
+    my @findings = |facts-about-the-file($doc), named-or-not($doc), |evidence-for-each($doc, $path),
+                   |agent-entry-points($path), what-no-checker-can-know($doc);
+    $sc.lines(|@findings.map({ pretty(mark(.glyph) ~ ' ' ~ .line) }));   # at the margin: t/invariant-9 reads each tick as a line
     $sc.note('checked: file facts only; a passing check never means the system is safe, '
       ~ 'harmless, or keeps its invariants');
-    my $crosses = @rows.grep({ .[0] eq '✗' }).elems;
 
-    # The next steps, each once, in the order that clears the most first:
-    # structure, then each cross in checklist order, then a check again.
-    for @rows.grep({ .[0] eq '✗' && .[2] ne '' }).map({ .[2].lines }).flat -> $step {
+    my @next = next-steps($doc, @findings);
+    $sc.steps(@next, :then($strict ?? 'iz4 check --strict' !! 'iz4 check'));
+    record-the-findings($sc, @findings, @next);
+
+    my $crosses = +@findings.grep(*.is-fault);
+    my $passed  = so $doc.ok && !($strict && $crosses);
+    say-the-verdict($sc, $doc, :$name, :$crosses, :$passed);
+    print $sc.render(form-of(:brief(brief-wanted($brief-flag))));
+    $passed ?? 0 !! 1;
+}
+
+# ------------------------------------------------------------ the findings
+
+#| Its structure, its two answers and the foundation.
+sub facts-about-the-file(IZ4::Document $doc --> List) {
+    my $errors = +$doc.errors;
+    my $warns  = +$doc.warnings;
+    my $structure = $errors
+        ?? fault("structure: {counted($errors, 'error')} above - fix each line listed")
+        !! tick("structure: valid" ~ ($warns ?? " ({counted($warns, 'warning')} above)" !! ''));
+    my $for-what = ($doc.for-what // '') ne ''
+        ?? tick("IS FOR WHAT: {short($doc.for-what)}")
+        !! fault("IS FOR WHAT: missing - what is this for? ('iz4 add for-what ...')", 'iz4 add for-what "what it is for"');
+    my $for-who = ($doc.for-who // '') ne ''
+        ?? tick("IS FOR WHO: {short($doc.for-who)}")
+        !! fault("IS FOR WHO: missing - who is this for? ('iz4 add for-who ...')", 'iz4 add for-who "who it is for"');
+    my $foundation = $doc.foundation-intact
+        ?? tick($doc.foundation-status)
+        !! fault($doc.foundation-status, 'iz4 foundation restore');
+    ($structure, $for-what, $for-who, $foundation);
+}
+
+#| Whether every invariant of its own has a name.
+sub named-or-not(IZ4::Document $doc --> Finding) {
+    my $count   = $doc.invariants.elems;
+    my $unnamed = +$doc.unnamed-invariants;
+    return fault("invariants: $unnamed of $count unnamed - every invariant has a name") if $unnamed;
+    return tick("invariants: none of your own yet, which is a fine start ('iz4 add' helps you find one)") unless $count;
+    tick("invariants: $count of your own, named" ~ ($doc.namespace ?? " under {$doc.namespace}" !! ''));
+}
+
+#| Evidence: a test that names the invariant.  Named is a test; scaffolded
+#| is the born-red placeholder; drafted awaits a person's review; none is
+#| none.
+sub evidence-for-each(IZ4::Document $doc, IO::Path $path --> List) {
+    my $count = $doc.invariants.elems;
+    return () unless $count;
+    my %evidence = evidence-for($doc, $path.parent);
+    return (still-settling($doc, %evidence),) if $doc.vibe;
+
+    my %state = %evidence<state>;
+    my %files = %evidence<files>;
+    my sub those-with(Str $state) {
+        %state.pairs.grep(*.value eq $state).map(*.key).sort({ $_ ~~ /^ \d+ $/ ?? (0, +$_, '') !! (1, 0, $_) })
+    }
+    my @scaffolded = those-with('scaffolded');
+    my @drafted    = those-with('drafted');
+    my @none       = those-with('none');
+    my $named      = +%state.values.grep(* eq 'named');
+    return (tick("evidence: every invariant is named by a test ($named of $count)"),)
+        unless @none || @scaffolded || @drafted;
+
+    (|(only-a-scaffold(@scaffolded, %files) if @scaffolded),
+     |(only-a-draft(@drafted, %files)       if @drafted),
+     |(no-test-at-all(@none)                if @none)).List;
+}
+
+#| Still settling: say where things stand in a line, and ask for nothing.
+sub still-settling(IZ4::Document $doc, %evidence --> Finding) {
+    my $count = $doc.invariants.elems;
+    my $named = +$doc.invariants.grep({ .id.defined && (%evidence<state>{.id} // '') eq 'named' });
+    tick("exploring: $count settling, $named with a test. Nothing waits on you; 'iz4 establish NAME' when a promise is agreed.");
+}
+
+sub has-or-have(@ids --> Str) { @ids == 1 ?? 'has' !! 'have' }
+
+sub only-a-scaffold(@ids, %files --> Finding) {
+    fault("evidence: {@ids.join(', ')} {has-or-have(@ids)} only a scaffold - write the assertion in {%files{@ids[0]}[0]}"
+              ~ (@ids > 1 ?? ' and the others' !! ''),
+          @ids.map({ "write the assertion for $_ in {%files{$_}[0]}" }).join("\n"));
+}
+
+sub only-a-draft(@ids, %files --> Finding) {
+    fault("evidence: {@ids.join(', ')} {has-or-have(@ids)} an agent-drafted test awaiting review - read {%files{@ids[0]}[0]}"
+              ~ (@ids > 1 ?? ' and the others' !! '') ~ ", run it, make sure it can fail, then delete its first line",
+          @ids.map({ "review {%files{$_}[0]} ($_): run it, make sure it can fail, then delete its first line" }).join("\n"));
+}
+
+sub no-test-at-all(@ids --> Finding) {
+    fault("evidence: {@ids.join(', ')} {has-or-have(@ids)} no test naming {@ids == 1 ?? 'it' !! 'them'} - 'iz4 test' scaffolds one",
+          "iz4 test {@ids.join(' ')}");
+}
+
+#| The files that tell an agent about the IZ4, for a repository's root IZ4.
+sub agent-entry-points(IO::Path $path --> List) {
+    return () unless $path.basename eq ROOT-NAME;
+    my $root   = $path.parent;
+    my %status = agent-status($path, :$root)<integrations>;
+    expected-integrations(:$root).map(-> $file {
+        my $status = %status{$file};
+        my $line   = integration-line($file, $status, :reason($status eq 'stale' ?? stale-reason($root.add($file)) !! ''));
+        $status eq 'current' ?? tick($line) !! fault($line, integration-next($file, $status));
+    }).List;
+}
+
+sub what-no-checker-can-know(IZ4::Document $doc --> Finding) {
+    my $count = $doc.invariants.elems;
+    unknowable("the system keeps its invariants (the foundation" ~ ($count ?? " and its own $count" !! '') ~ "): uncertain - a checker cannot verify "
+        ~ "natural-language invariants; review consequential changes against 'iz4 invariants'");
+}
+
+# ------------------------------------------------------------ what follows from them
+
+#| The next steps, each once, in the order that clears the most first:
+#| the structural fixes in line order, then each fault in checklist order.
+sub next-steps(IZ4::Document $doc, @findings --> List) {
+    my @next = $doc.fixes;
+    for @findings.grep({ .is-fault && .next ne '' }).map({ |.next.lines }) -> $step {
         @next.push($step) unless @next.first(* eq $step).defined;
     }
-    $sc.steps(@next, :then($strict ?? 'iz4 check --strict' !! 'iz4 check'));
-    # the records: pass|fail|uncertain, what, the detail; then each next step
-    for @rows -> ($g, $line, $) {
-        my ($what, $detail) = $line.split(': ', 2);
-        $sc.record($g eq '✓' ?? 'pass' !! $g eq '✗' ?? 'fail' !! 'uncertain', $what, $detail // '');
+    @next.List;
+}
+
+#| The records: pass|fail|uncertain, what, the detail; then each next step.
+sub record-the-findings(Screen $sc, @findings, @next) {
+    for @findings -> $finding {
+        my ($what, $detail) = $finding.line.split(': ', 2);
+        $sc.record($finding.verdict, $what, $detail // '');
     }
     $sc.record('next', $_) for @next;
-    my $form = form-of(:brief($brief));
-    if $doc.ok && !($strict && $crosses) {
-        $sc.note("OK $name" ~ ($crosses ?? " ($crosses to remedy above)" !! ''));
-        print $sc.render($form);
-        0;
-    }
-    elsif $doc.ok {
-        # --strict, for a gate: a cross is a failure, and the verdict says so last
-        $sc.note("NOT YET $name: $crosses to remedy above (--strict) - do the next steps above, then 'iz4 check --strict' again");
-        print $sc.render($form);
-        1;
-    }
-    else {
-        $sc.lines("NOT YET $name: $errors error{$errors == 1 ?? '' !! 's'} - do the next steps above, then 'iz4 check' again");
-        print $sc.render($form);
-        1;
-    }
+}
+
+#| The last word.  With --strict, for a gate, a cross is a failure.
+sub say-the-verdict(Screen $sc, IZ4::Document $doc, Str :$name!, Int :$crosses!, Bool :$passed!) {
+    return $sc.note("OK $name" ~ ($crosses ?? " ($crosses to remedy above)" !! '')) if $passed;
+    return $sc.note("NOT YET $name: $crosses to remedy above (--strict) - do the next steps above, then 'iz4 check --strict' again")
+        if $doc.ok;
+    $sc.lines("NOT YET $name: {counted(+$doc.errors, 'error')} - do the next steps above, then 'iz4 check' again");
 }
