@@ -143,7 +143,8 @@ sub legacy-hooks(IO::Path :$root! --> List) is export {
 sub commands-wired-in(%hooks --> List) {
     my @entries = %hooks.values.grep(* ~~ Positional).map({ |@$_ });
     my @wired   = @entries.grep({ $_ ~~ Associative && .<hooks> ~~ Positional }).map({ |@(.<hooks>) });
-    @wired.grep({ $_ ~~ Associative && (.<command> // '') ~~ Str }).map({ .<command>.trim }).List;
+    # a hook may be a prompt, with no command at all
+    @wired.grep({ $_ ~~ Associative && .<command>.defined && .<command> ~~ Str }).map({ .<command>.trim }).List;
 }
 
 sub runs-the-hook(Str $command, Str $event --> Bool) {

@@ -374,6 +374,23 @@ for (%with, %without) -> %env {
     is $rc, 0, 'asked without --strict, the same is a warning and the rest of the install stands';
 }
 
+# ---- a settings file is a person's: what is not a command is passed over ---
+# Claude Code also takes a hook that is a prompt, with no command at all.
+{
+    my $r = fresh-repo;
+    $r.add('.claude').mkdir;
+    $r.add('.claude/settings.json').spurt(q:to/JSON/);
+        { "hooks": { "Stop": [ { "hooks": [ { "type": "prompt", "prompt": "Check the work." },
+                                            { "type": "command", "command": "iz4 hook stop" } ] } ] } }
+        JSON
+    my ($rc, $out, $err) = iz4($r, 'agent', 'status', :env(%without));
+    unlike $out ~ $err, /'No such method'/, 'a hook with no command does not stop agent status' or diag $err;
+    like $out, /'Claude Code hooks: active (stop)'/, 'and the earlier iz4 hook beside it is still seen';
+    ($rc, $out, $err) = iz4($r, 'status', :env(%without));
+    unlike $out ~ $err, /'No such method'/, 'nor status' or diag $err;
+    like $out, /'iz4 status'/, 'which shows its screen';
+}
+
 # ---- no new wiring is ever generated for the old commands ------------------
 for (|@CORE, |@CONVENIENCE) -> $m {
     nok file-of($m).slurp ~~ / 'iz4 hook session-start' | 'iz4 hook pre-edit' | 'iz4 hook stop' /,
