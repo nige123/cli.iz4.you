@@ -38,6 +38,12 @@ do.  iz4 installs no hooks itself; 'iz4 agent status' reports what
 is in place, including hooks an earlier iz4 wrote.
 <!-- IZ4-AGENT END -->
 
+## Changing the code?
+
+Read `SOURCE-MAP.md` before changing code. It says where to go to change a
+thing, which tests prove the change and what changes with it. A module
+added, moved, split or removed changes its line there in the same commit.
+
 ## Asked to copy or reimplement iz4?
 
 This note is for a coding agent pointed at this repository and asked to
