@@ -27,7 +27,7 @@ my @LEGACY      = <IZ4::LegacyHook>;
 # command or family of them.  Together they bring every layer together, as bin/iz4 did
 my @COMMANDS    = <IZ4::CLI IZ4::CLI::Air IZ4::CLI::Attempt IZ4::CLI::Marks IZ4::CLI::Naming IZ4::CLI::Progress
                    IZ4::CLI::Repository IZ4::CLI::Talk IZ4::CLI::Unseen
-                   IZ4::Command::Add IZ4::Command::Agents IZ4::Command::Approve IZ4::Command::Check IZ4::Command::Gate
+                   IZ4::Command::Add IZ4::Command::Agents IZ4::Command::Agents::Wiring IZ4::Command::Approve IZ4::Command::Check IZ4::Command::Gate
                    IZ4::Command::Gate::Screens IZ4::Command::Init IZ4::Command::Machine IZ4::Command::Promise
                    IZ4::Command::Read IZ4::Command::Register IZ4::Command::Review IZ4::Command::Seen IZ4::Command::Settle
                    IZ4::Command::Status IZ4::Command::Status::Standing

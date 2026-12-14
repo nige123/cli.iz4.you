@@ -38,6 +38,7 @@
         "IZ4::CLI::Unseen": "lib/IZ4/CLI/Unseen.rakumod",
         "IZ4::Command::Add": "lib/IZ4/Command/Add.rakumod",
         "IZ4::Command::Agents": "lib/IZ4/Command/Agents.rakumod",
+        "IZ4::Command::Agents::Wiring": "lib/IZ4/Command/Agents/Wiring.rakumod",
         "IZ4::Command::Approve": "lib/IZ4/Command/Approve.rakumod",
         "IZ4::Command::Check": "lib/IZ4/Command/Check.rakumod",
         "IZ4::Command::Gate": "lib/IZ4/Command/Gate.rakumod",

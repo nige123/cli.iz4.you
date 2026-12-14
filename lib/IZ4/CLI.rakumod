@@ -189,7 +189,7 @@ multi MAIN('verify', Bool :$staged = False, Bool :$worktree = False, Str :$base,
 }
 multi MAIN('seen', Bool :$json = False, Str :$file) { attempt { seen-command(:$json, :$file) } }
 multi MAIN('gate', Bool :$install-hook!, Bool :$enforce = False, Bool :$force = False, Str :$file) {
-    attempt { gate-install-command(:$install-hook, :$enforce, :$force, :$file) }
+    attempt { gate-install-command(:$enforce, :$force, :$file) }
 }
 multi MAIN('gate', Str :$base, Str :$candidate, Bool :$staged = False, Bool :$enforce = False, Bool :$json = False,
            Bool :$checks = True, Int :$timeout = 300, Str :$check-cmd = %*ENV<IZ4_CHECK_CMD> // Str,
