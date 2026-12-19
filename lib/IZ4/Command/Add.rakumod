@@ -11,6 +11,7 @@ use IZ4::Intent::Pack;
 use IZ4::CLI::Screen;
 use IZ4::CLI::Talk;
 use IZ4::CLI::Naming;
+use IZ4::Command::Add::Words;
 
 sub add-command(Str $kind?, Str $text?, Str :$file, Str :$because, Str :$name, Str :$namespace,
                 Str :$where, Str :$when, Str :$protects, Bool :$replace = False, Bool :$force = False, Bool :$established = False) is export {
@@ -19,8 +20,8 @@ sub add-command(Str $kind?, Str $text?, Str :$file, Str :$because, Str :$name, S
         when 'invariant' | 'invariants' | 'promise' | 'promises' {
             add-a-promise($path, $text, :$because, :$name, :$namespace, :$where, :$when, :$protects, :$force, :$established);
         }
-        when 'for-what' | 'what' | 'is-for-what' { answer-is-for($path, 'IS FOR WHAT', 'for-what', 'what is this for?', $text, :$replace) }
-        when 'for-who' | 'who' | 'is-for-who'    { answer-is-for($path, 'IS FOR WHO', 'for-who', 'who is this for?', $text, :$replace) }
+        when 'for-what' | 'what' | 'is-for-what' { answer-is-for($path, 'IS FOR WHAT', 'for-what', WHAT-IS-THIS-FOR, $text, :$replace) }
+        when 'for-who' | 'who' | 'is-for-who'    { answer-is-for($path, 'IS FOR WHO', 'for-who', WHO-IS-THIS-FOR, $text, :$replace) }
         default                                  { refuse-the-kind($kind) }
     }
     0;
@@ -32,35 +33,32 @@ sub add-a-promise(IO::Path $path, Str $text, Str :$because, Str :$name, Str :$na
                   Str :$where, Str :$when, Str :$protects, Bool :$force, Bool :$established) {
     my $only-its-words = !($because, $name, $where, $when, $protects).first(*.defined).defined;
     if interactive() && $only-its-words {
-        head('add', 'one promise, a question at a time');
+        head('add', ONE-PROMISE-AT-A-TIME);
         return coach-into($path, :candidate($text), :$namespace);
     }
-    user-error("iz4 add coaches you on a terminal; in a script use:\n"
-        ~ "  iz4 add promise 'what must remain true' --when='the situation it applies in' --protects='whose what it protects' --name=a-few-words [--established]")
-        without $text;
+    user-error(COACHED-ON-A-TERMINAL) without $text;
     fast-add($path, $text, :because($protects // $because), :$name, :$namespace, :$force, :reach($when // $where), :$established);
 }
 
 #| What the software is for, or who it is for.
 sub answer-is-for(IO::Path $path, Str $heading, Str $kind, Str $question, Str $text, Bool :$replace) {
-    user-error("iz4 add $kind needs the answer: $question") without $text;
+    user-error(needs-the-answer($kind, $question)) without $text;
     set-is-for($path, $heading, $text, :$replace);
-    answer('add', $heading, [pretty("  ✓ Set $heading.")], [next-line('iz4 check')]);
+    answer('add', $heading, [pretty(set-heading($heading))], [next-line('iz4 check')]);
 }
 
 #| A kind IZ4 does not hold: say where it belongs, when that is known.
 sub refuse-the-kind(Str $kind) {
     my $singular = $kind.lc.subst(/ 's' $/, '');
     with %ELSEWHERE-FOR{$singular} { user-error($_) }
-    user-error("unknown kind '$kind'; IZ4 holds promise, for-what and for-who");
+    user-error(unknown-kind($kind));
 }
 
 #| What comes next for a promise that was just added: its test, and, while
 #| it is exploring, the day its words are agreed.
 sub next-for-a-new-promise(Str $id, Bool :$established = False --> List) {
     my $short = $id.split('.')[0];
-    (next-line("iz4 test $short", 'a test that would fail if it stopped being true'),
-     |("then:  iz4 establish $short   (when its words are agreed)" unless $established)).List;
+    (next-line(its-test($short), A-TEST-THAT-NAMES-IT), |(then-establish($short) unless $established)).List;
 }
 
 # ------------------------------------------------------------ coached
@@ -75,7 +73,7 @@ sub coach-into(IO::Path $path, Str :$candidate, Str :$suggested-because, Str :$n
         for-who  => $doc.for-who);
     given %coached<outcome> {
         when 'add'     { add-what-was-coached($path, %coached, :$name, :$namespace) }
-        when 'skipped' { say ''; say '  · Nothing added.' }
+        when 'skipped' { say ''; say NOTHING-ADDED }
     }
     0;
 }
@@ -84,9 +82,9 @@ sub add-what-was-coached(IO::Path $path, %coached, Str :$name, Str :$namespace) 
     my ($id, $) = choose-identity($path, $name, :$namespace, :text(%coached<text>));
     add-invariant($path, %coached<text>, :name($id), :because(%coached<because>), :reach(%coached<reach>));
     say '';
-    say pretty("  ✓ Added PROMISE $id to {display-name($path)}, exploring: anyone may change its words while it settles.");
+    say pretty(added-while-coached($id, display-name($path)));
     say '';
-    say "  Your intention is recorded. A test that names it is what checks it.";
+    say INTENTION-RECORDED;
     say '';
     .say for next-for-a-new-promise($id);
 }
@@ -97,36 +95,22 @@ sub add-what-was-coached(IO::Path $path, %coached, Str :$name, Str :$namespace) 
 #| a refusal the person can overrule with --force.  They decide.
 sub fast-add(IO::Path $path, Str $text, Str :$because, Str :$name, Str :$namespace, Bool :$force, Str :$reach, Bool :$established = False) {
     cards-of($path);
-    user-error("not added: say when it applies with --when='the situation', as WHEN is the first field of a promise")
-        if ($reach // '').trim eq '';
-    user-error("not added: say whose what it protects with --protects='a customer\'s money', as PROTECTS is the third field. {NOTHING-PROTECTED}")
-        if ($because // '').trim eq '';
+    user-error(SAY-WHEN-IT-APPLIES) if ($reach // '').trim eq '';
+    user-error(say-whose-what(NOTHING-PROTECTED)) if ($because // '').trim eq '';
     challenge-as-the-coach-would($text, $because) unless $force;
 
     my ($id, $) = choose-identity($path, $name, :$namespace, :$text);
     add-invariant($path, $text, :name($id), :$because, :$reach, :$established);
     answer('add', 'a promise',
-        [pretty("  ✓ Added PROMISE $id, {$established ?? 'established' !! 'exploring'}."),
-         |para($established ?? 'A change to its words waits for your yes, and a failing linked test holds the commit.'
-                             !! 'Anyone may change its words while it settles, and a failing linked test warns.'),
-         '  Your intention is recorded. A test that names it is what checks it.'],
+        [pretty(added($id, :$established)), |para(how-it-is-held(:$established)), INTENTION-RECORDED],
         next-for-a-new-promise($id, :$established));
     0;
 }
 
 sub challenge-as-the-coach-would(Str $text, Str $because) {
     my %assessed = assess-candidate($text);
-    my $signal = %assessed<signal>;
-    my $why = do given %assessed<kind> {
-        when 'implementation' { "that sounds like an implementation choice ($signal), not an invariant. If it were replaced tomorrow, could it still serve the same people and purpose? If so, record it in an ADR or developer docs instead." }
-        when 'mechanism'      { "$signal sounds like how it is done today. What must remain true if it is replaced? Add that instead." }
-        when 'requirement'    { "that reads like a requirement or setting ($signal), not enduring intent. Pin it with a test, or say what would let people down if it changed." }
-        when 'task'           { "that reads like work to do. Track it in your issues; IZ4 records what must stay true." }
-        default               { Str }
-    };
-    user-error("not added: $why\n(--force adds it anyway, if you have judged that it must remain true)") with $why;
-    user-error("not added: PROTECTS restates ALWAYS. What must not be defeated: which person, and what of theirs?\n(--force adds it anyway)")
-        if ($because // '').trim && assess-because($text, $because) eq 'circular';
+    with not-an-invariant(%assessed<kind> // '', %assessed<signal>) -> $why { user-error(not-added($why)) }
+    user-error(PROTECTS-RESTATES-ALWAYS) if ($because // '').trim && assess-because($text, $because) eq 'circular';
 }
 
 # ------------------------------------------------------------ from elsewhere
@@ -143,17 +127,15 @@ sub add-from-command(Str $source, Str $which?, Str :$name, Str :$namespace, Str 
 
     my $path = resolve-target($file);
     cards-of($path);
-    user-error("that is this IZ4: a promise is taken from another file or a pack") if is-the-same-iz4($source, $path);
+    user-error(THAT-IS-THIS-IZ4) if is-the-same-iz4($source, $path);
     my %take = @offered.first({ $which eq any(.<short>, .<id> // '') })
-        // user-error("$label holds no promise named $which. It holds: {@offered.map(*.<short>).join(', ') || 'none'}");
+        // user-error(holds-no-promise-named($label, $which, @offered));
 
     my ($id, $) = choose-identity($path, $name // %take<short>, :$namespace);
     add-invariant($path, %take<always>.join('; '), :name($id), :reach(%take<when>),
                   :always(%take<always>.list), :protects(%take<protects>.list));
     answer('add from', $label,
-        [pretty("  ✓ Added PROMISE $id, exploring."),
-         |para("Its words are those of {%take<origin>}, copied in. From here they are yours: nothing ties this IZ4 to where they came from."),
-         '  Your intention is recorded. A test that names it is what checks it.'],
+        [pretty(added($id)), |para(copied-in-from(%take<origin>)), INTENTION-RECORDED],
         next-for-a-new-promise($id));
     0;
 }
@@ -169,16 +151,14 @@ sub is-the-same-iz4(Str $source, IO::Path $path --> Bool) {
 #| name, its words, and where it came from, as a person would say it.
 sub promises-from(Str $source --> List) {
     given $source {
-        when 'saas'        { return promises-of-pack(SAAS-ESSENTIALS.list, 'the SaaS Essentials pack') }
-        when 'sovereignty' { return promises-of-pack(HUMAN-SOVEREIGNTY.list, 'the Human Sovereignty pack') }
+        when 'saas'        { return promises-of-pack(SAAS-ESSENTIALS.list, PACK-NAME<saas>) }
+        when 'sovereignty' { return promises-of-pack(HUMAN-SOVEREIGNTY.list, PACK-NAME<sovereignty>) }
     }
     my $theirs = $source.IO.d ?? $source.IO.add(ROOT-NAME) !! $source.IO;
-    user-error("no IZ4 at $source: give the path to an IZ4, a directory that holds one, or a pack (saas, sovereignty)")
-        unless $theirs.f;
+    user-error(no-iz4-at($source)) unless $theirs.f;
     my $doc = IZ4::Intent::Document.parse($theirs.slurp);
-    user-error("$theirs does not read as an IZ4, so nothing can be taken from it: iz4 check --file=$theirs says why")
-        unless $doc.ok;
-    ("the IZ4 at $theirs", promises-of-file($doc));
+    user-error(does-not-read($theirs)) unless $doc.ok;
+    (the-iz4-at($theirs), promises-of-file($doc));
 }
 
 sub promises-of-pack(@cards, Str $label --> List) {
@@ -225,11 +205,11 @@ sub list-what-is-offered(@offered, Str :$source!, Str :$label!, Bool :$json, Boo
 }
 
 sub offered-screen(@offered, Str :$source!, Str :$label! --> Screen) {
-    my $sc = Screen.new(:command('add from'), :context("{counted(+@offered, 'promise')} in $label"));
-    unless @offered { $sc.lines('  It holds no promise of its own.'); return $sc }
+    my $sc = Screen.new(:command('add from'), :context(promises-in(+@offered, $label)));
+    unless @offered { $sc.lines(HOLDS-NO-PROMISE); return $sc }
     # a name, then its words under it: one chunk each, as a pack is read out
     $sc.lines("  {.<short>}", |para(.<always>.join('; '))) for @offered;
-    $sc.lines(|para('None is added until you name one. It arrives under your own domain, exploring, and its words are yours to change.'));
+    $sc.lines(|para(NONE-IS-ADDED));
     $sc.lines(next-line("iz4 add from $source {@offered[0]<short>}"));
     $sc;
 }

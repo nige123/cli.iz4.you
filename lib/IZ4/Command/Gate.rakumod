@@ -11,12 +11,11 @@ use IZ4::CLI::Progress;
 use IZ4::CLI::Repository;
 use IZ4::CLI::Unseen;
 use IZ4::Command::Gate::Screens;
+use IZ4::Command::Gate::Words;
 
 sub gate-install-command(Bool :$enforce = False, Bool :$force = False, Str :$file) is export {
     my $state = install-gate-hook(resolve-target($file), :$enforce, :$force);
-    say "pre-commit hook: $state (" ~ ($enforce
-        ?? 'it asks you at the terminal when a commit changes what the software promises, and holds a commit made by a script or an agent until you have answered'
-        !! 'advisory: it tells you what a commit changes and never holds one; --enforce makes it wait for your answer') ~ ')';
+    say the-hook-is-installed($state, :enforced($enforce));
     0;
 }
 
@@ -31,7 +30,7 @@ sub gate-command(Str :$base, Str :$candidate, Bool :$enforce, Bool :$json, Bool 
 
     # the title first, so the screen begins with it and the tests' bar runs under it
     my $titled = !$json && !$brief && pretty-on();
-    my $what   = $candidate.defined ?? "candidate $candidate" !! 'the staged change';
+    my $what   = what-was-judged($candidate);
     if $titled {
         say Screen.new(:command<gate>, :context($what)).title-line;
         say '';
@@ -67,13 +66,13 @@ sub say-it-could-not-run(Str $why, Bool :$enforce, Bool :$json --> Int) {
         mode      => ($enforce ?? 'enforce' !! 'advisory'),
         detail    => $why,
         exit_code => 1,
-        next      => ('fix the cause above, then run iz4 gate again',).List;
+        next      => (FIX-AND-GATE-AGAIN,).List;
     if $json {
         say json-encode(%result);
         return 1;
     }
-    note "gate: error - $why";
-    note 'outcome: error - the check could not complete, so this is not a pass';
+    note the-gate-failed($why);
+    note NOT-A-PASS;
     1;
 }
 

@@ -7,6 +7,7 @@ use IZ4::Register;
 use IZ4::CLI::Screen;
 use IZ4::CLI::Talk;
 use IZ4::Command::Status::Standing;
+use IZ4::Command::Status::Words;
 
 #| One screen: where things stand.  The foundation, each invariant with its
 #| mark, what is staged and whether it changes a commitment, how agents are
@@ -42,8 +43,8 @@ sub status-command(Bool :$json = False, Bool :$checks = True, Bool :$no-checks =
 }
 
 sub say-there-is-no-iz4(Bool :$json, Bool :$brief --> Int) {
-    if $brief { note "iz4 status: no IZ4 here; 'iz4 init' starts one"; return 0 }
+    if $brief { note NO-IZ4-ON-BRIEF; return 0 }
     if $json  { say json-encode(%( schema => 'iz4-status/1', iz4 => %( present => False ), next => ('iz4 init',).List )); return 0 }
-    calm('No IZ4 here', 'Nothing in this directory or its parents says what the software is for.', :next(['init' => 'start one']));
+    calm(NO-IZ4-HERE, NOTHING-SAYS, :next(['init' => 'start one']));
     0;
 }

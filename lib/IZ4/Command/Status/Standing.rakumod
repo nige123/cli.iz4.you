@@ -20,32 +20,8 @@ use IZ4::CLI::Progress;
 use IZ4::CLI::Repository;
 use IZ4::CLI::Marks;
 use IZ4::CLI::Unseen;
+use IZ4::Command::Status::Words;
 
-#| How long ago, in a person's words.
-sub ago(Str $iso --> Str) {
-    my $then = try DateTime.new($iso);
-    return 'earlier' without $then;
-    my $seconds = (DateTime.now - $then).Int;
-    return counted($seconds, 'second') ~ ' ago'              if $seconds < 60;
-    return counted(($seconds / 60).Int, 'minute') ~ ' ago'   if $seconds < 3600;
-    return counted(($seconds / 3600).Int, 'hour') ~ ' ago'   if $seconds < 86400;
-    counted(($seconds / 86400).Int, 'day') ~ ' ago';
-}
-
-#| What one run of a test showed, as the row beside an invariant says it.
-sub outcome-in-words(%check --> Str) {
-    given %check<outcome> {
-        when 'passed' { (%check<alongside> // '') eq 'failed' ?? 'passed alone, failed beside the others' !! 'passed' }
-        when 'failed' { 'FAILED' }
-        default       { "not run ($_)" }
-    }
-}
-
-#| What a change to this invariant requires, where that is worth a word.
-sub how-it-is-governed($inv --> Str) {
-    return $inv.exploring ?? '; exploring' !! '' if $inv.card;
-    $inv.protection ?? "; {$inv.protection}" !! '';      # a file in an earlier form
-}
 
 class Standing is export {
     has IO::Path $.path is required;      # the IZ4
@@ -85,11 +61,7 @@ class Standing is export {
     #| How settled its promises are, in a word or two.
     method in-words(--> Str) {
         my @own = self.own;
-        my $exploring = +@own.grep(*.exploring);
-        return 'no promises of its own yet' unless @own;
-        return 'exploring'   if $exploring == @own;
-        return 'established' unless $exploring;
-        "{@own - $exploring} of {+@own} established";
+        how-settled(+@own, +@own.grep(*.exploring));
     }
 
     # ------------------------------------------------------------ finding out
@@ -211,13 +183,9 @@ class Standing is export {
     }
 
     method !evidence-in-words($inv, @tests --> Str) {
-        return @tests.map({ "{.<file>} {outcome-in-words($_)}" }).join(', ') if @tests;
+        return tests-in-words(@tests) if @tests;
         my $files = (%!evidence<files>{$inv.id} // ()).join(', ');
-        given %!evidence<state>{$inv.id} // 'none' {
-            when 'named' { ($!checks-wanted ?? 'named by ' !! 'not checked; named by ') ~ $files }
-            when 'none'  { 'no test yet' }
-            default      { "a $_ test, not yet real" }
-        }
+        evidence-without-a-run(%!evidence<state>{$inv.id} // 'none', $files, :$!checks-wanted);
     }
 
     #| What to do next, in the order that clears the most.
@@ -225,12 +193,9 @@ class Standing is export {
         my @own = self.own;
         my @next;
         @next.push('iz4 check') unless $!doc.ok;
-        # a failing test is never a reason to send anyone to approve: the promise stands as written until a person changes it
-        @next.push("make {.<file>} pass   ({.<invariants>.join(', ')} is broken; the promise stands as written)")
-            for @!checks.grep({ .<outcome> eq 'failed' }).head(1);
+        @next.push(make-it-pass($_)) for @!checks.grep({ .<outcome> eq 'failed' }).head(1);
         my @collided = @!checks.grep({ (.<alongside> // '') eq 'failed' });
-        @next.push("git config iz4.jobs 1   ({counted(+@collided, 'test')} failed beside the others and passed alone: run them one at a time)")
-            if @collided;
+        @next.push(run-them-one-at-a-time(+@collided)) if @collided;
         @next.push('iz4 approve --staged') if (%!change<outcome> // '') eq 'agreement-required';
         @next.push('iz4 status') if !$!checks-wanted && !$!recorded && @own;
         @next.push('iz4 test') if @own.grep({ (%!evidence<state>{.id} // 'none') eq 'none' });
@@ -287,29 +252,25 @@ class Standing is export {
         $sc.record('unseen', $_) for @!unseen;
         $sc.record('next', @next[0]) if @next;
 
-        $sc.rows(['foundation' => $!doc.foundation-intact
-            ?? 'held, word for word'
-            !! "CHANGED: {$!doc.foundation-status}; iz4 foundation restore puts it back"]);
+        $sc.rows(['foundation' => $!doc.foundation-intact ?? FOUNDATION-HELD !! foundation-changed($!doc.foundation-status)]);
         self!say-the-invariants($sc, @invariants);
-        $sc.rows(['unseen' => "{+@!unseen} exploring change{s-for(+@!unseen)} no person has seen yet"]) if @!unseen;
+        $sc.rows(['unseen' => unseen-changes(+@!unseen)]) if @!unseen;
         $sc.table(self!work-table);
-        $sc.note('file facts and test results, never that the software is safe');
+        $sc.note(NEVER-SAID-TO-BE-SAFE);
         $sc.next(@next);
-        # when every one of them held, say so plainly, last
-        $sc.note("All held: {+self.own} of {+self.own} invariants by their tests"
-            ~ ($!ran ?? ' just now' !! ' at the last run') ~ ', and the foundation word for word.') if self!all-held;
+        $sc.note(all-of-them-held(+self.own, :$!ran)) if self!all-held;
     }
 
     method !say-the-invariants(Screen $sc, @invariants) {
         my @own = self.own;
-        return $sc.rows(['file' => "{+$!doc.errors} errors; iz4 check lists them"]) unless $!doc.ok;
-        return $sc.rows(['invariants' => 'none of your own yet']) unless @own;
+        return $sc.rows(['file' => file-errors(+$!doc.errors)]) unless $!doc.ok;
+        return $sc.rows(['invariants' => NONE-OF-YOUR-OWN]) unless @own;
 
-        my $domain = $!doc.domain;
-        my %count  = self.counts;
-        my $width  = @own.map({ short-name(.id, $domain).chars }).max;
-        my $others = <promised broken unknown>.grep({ %count{$_} }).map({ ", {%count{$_}} $_" }).join;
-        $sc.lines(pretty(sprintf('%-13s %s', 'invariants', "{+@own} of your own: {self.held-percent}% held ({self.held})" ~ $others)),
+        my $domain  = $!doc.domain;
+        my %count   = self.counts;
+        my $width   = @own.map({ short-name(.id, $domain).chars }).max;
+        my $summary = invariants-summary(+@own, self.held-percent, self.held, %count);
+        $sc.lines(pretty(sprintf('%-13s %s', 'invariants', $summary)),
                   |@invariants.map({ sprintf('  %s %-*s  %s', mark-shown(.<id>), $width, short-name(.<id>, $domain), .<evidence>) }));
         # the key to the marks, right under the rows that use them
         $sc.lines(pretty('  ' ~ marks-legend())) if pretty-on();
@@ -329,9 +290,8 @@ class Standing is export {
         return () unless %!change;
         my $staged = %!change<staged>;
         my @rows;
-        @rows.push: ['this change', $staged ?? "{counted($staged, 'file')} staged" !! 'nothing staged', self!what-this-change-alters];
-        @rows.push: ['not staged', "{%!change<unstaged>.join(', ')} edited", "no part of this change yet: git add {%!change<unstaged>.join(' ')}"]
-            if %!change<unstaged>;
+        @rows.push: ['this change', staged-files($staged), self!what-this-change-alters];
+        @rows.push: not-staged-row(%!change<unstaged>.list) if %!change<unstaged>;
         @rows.List;
     }
 
@@ -339,41 +299,28 @@ class Standing is export {
         return '' unless %!change<staged> && %!change<outcome>;
         my $changes     = %!change<changes>;
         my $protections = %!change<protections>;
-        return "{counted($changes, 'change')} to what it promises, $protections to a protection: {%!change<outcome>}"
-            if $changes || $protections;
+        return changes-a-commitment($changes, $protections, %!change<outcome>) if $changes || $protections;
 
-        my $domain  = $!doc.domain;
-        my @touched = %!change<touches>.map({ short-name(.<id>, $domain) });
-        # by name when a few, else how many: iz4 review --offline --staged lists them
-        'no commitment changed' ~ do given +@touched {
-            when 0    { '' }
-            when 1..3 { "; touches {@touched.join(', ')}" }
-            default   { "; touches $_ by their words" }
-        };
+        my $domain = $!doc.domain;
+        no-commitment-changed(%!change<touches>.map({ short-name(.<id>, $domain) }).List);
     }
 
     #| What is actually enforced at a commit, as a fact about the hook Git would run.
     method !commits-rows(--> List) {
-        given $!hook {
-            when 'enforce'  { (['commits', 'checked', 'the commit hook asks you before a promise changes'],) }
-            when 'advisory' { (['commits', 'reported, not held', 'iz4 gate install --enforce makes the hook wait for you'],) }
-            when 'none'     { (['commits', 'not checked', 'no commit hook runs the gate here: iz4 gate install --enforce'],) }
-            default         { () }
-        }
+        my $row = COMMITS-ROW{$!hook // ''};
+        $row ?? ($row.Array,) !! ();
     }
 
     method !agents-row(--> Array) {
         my $level   = self.level;
         my $version = $!launcher-version;
-        return ['agents', 'nothing wired', $!launcher.defined ?? "321 $version is installed: 321 iz4 install" !! '321 is not installed']
-            if $level eq 'none';
-        ['agents', $level ~ ($version ?? ", via 321 $version" !! ', hooks an earlier iz4 wrote'), 'iz4 agent status has the detail'];
+        return nothing-wired($version, :installed($!launcher.defined)) if $level eq 'none';
+        agents-wired($level, $version);
     }
 
     method !checked-row(--> Array) {
-        my $tests = counted(+@!checks, 'test');
-        return ['checked', "$tests just now, {$!seconds}s", ''] if $!ran;
-        return ['checked', "$tests, $!when", 'nothing has changed since; --recheck runs them again'] if $!recorded;
-        ['checked', 'nothing ran', '--no-checks'];
+        return checked-just-now(+@!checks, $!seconds) if $!ran;
+        return checked-earlier(+@!checks, $!when) if $!recorded;
+        nothing-ran();
     }
 }
