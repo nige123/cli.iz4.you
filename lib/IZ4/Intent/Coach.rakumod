@@ -1,4 +1,4 @@
-unit module IZ4::Coach;
+unit module IZ4::Intent::Coach;
 
 #| Coaching for invariants.  Most developers have spent their careers
 #| writing requirements, tests, tickets and implementation notes, and
@@ -11,7 +11,7 @@ unit module IZ4::Coach;
 #| A heuristic can only raise a question; the project owner decides what
 #| must remain true, and nothing is added without their confirmation.
 
-use IZ4::Document;
+use IZ4::Intent::Document;
 
 #| The rewrite test, asked of an ALWAYS that could be a task, a step or a
 #| mechanism: a process can name a plausible protected interest, so

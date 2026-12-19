@@ -2,7 +2,7 @@ unit module IZ4::Register;
 
 use IZ4::Settings;
 use IZ4;
-use IZ4::Document;
+use IZ4::Intent::Document;
 use IZ4::Git;
 
 #| Client for the IZ4 register (iz4.you): the two commands
@@ -185,7 +185,7 @@ sub collect-report(IO::Path $iz4, Str :$release, Str :$run-id --> Hash) is expor
         %declaration<digest> = sha256-file($iz4);
         # iz4-digest/1 beside the raw digest; null when the file is not UTF-8
         %declaration<canonical_digest> = canonical-digest($iz4);
-        my $doc = IZ4::Document.load($iz4);
+        my $doc = IZ4::Intent::Document.load($iz4);
         # the count is the project's own invariants in the file (the
         # the foundation's are never counted)
         %declaration<grammar_version> = 'IZ4';

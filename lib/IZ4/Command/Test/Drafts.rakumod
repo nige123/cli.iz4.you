@@ -4,10 +4,10 @@
 unit module IZ4::Command::Test::Drafts;
 
 use IZ4;
-use IZ4::Document;
-use IZ4::Evidence;
-use IZ4::Launcher;
-use IZ4::Assist;
+use IZ4::Intent::Document;
+use IZ4::Gate::Evidence;
+use IZ4::Agents::Launcher;
+use IZ4::Agents::Assist;
 use IZ4::CLI::Talk;
 use IZ4::CLI::Progress;
 
@@ -23,7 +23,7 @@ class Chunks is export {
 #| With an agent and a person present, the real test is drafted and the
 #| person asked; a draft is written only on a yes, and is marked for review.
 class Drafts is export {
-    has IZ4::Document $.doc      is required;
+    has IZ4::Intent::Document $.doc      is required;
     has IO::Path      $.root     is required;
     has Str           $.language is required;
     has Chunks        $.chunks   is required;
@@ -82,7 +82,7 @@ class Drafts is export {
 }
 
 #| The agent's draft of one test, or nothing with the reason said.
-sub draft-from-the-agent(IZ4::Document $doc, $inv, IO::Path $root, Str :$language!, Str :$file!, :$layout, Str :$place = '' --> Str) {
+sub draft-from-the-agent(IZ4::Intent::Document $doc, $inv, IO::Path $root, Str :$language!, Str :$file!, :$layout, Str :$place = '' --> Str) {
     my $reply = try while-waiting("your agent ({agent-short()}) is drafting $file$place",
         { agent-draft($doc, $inv, $root, :lang($language), :path($file), :$layout) });
     without $reply {

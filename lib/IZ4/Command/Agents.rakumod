@@ -5,11 +5,11 @@ unit module IZ4::Command::Agents;
 use IZ4::Settings;
 use IZ4;
 use IZ4::Register;
-use IZ4::Agent;
-use IZ4::Help;
-use IZ4::Launcher;
-use IZ4::Integrations;
-use IZ4::LegacyHook;
+use IZ4::Agents::Packet;
+use IZ4::CLI::Help;
+use IZ4::Agents::Launcher;
+use IZ4::Agents::Integrations;
+use IZ4::Agents::LegacyHook;
 use IZ4::CLI::Talk;
 use IZ4::Command::Agents::Wiring;
 

@@ -2,12 +2,12 @@ use lib $?FILE.IO.parent.add('lib').Str;
 use Test;
 use IZ4Test;
 use IZ4;
-use IZ4::Document;
+use IZ4::Intent::Document;
 use IZ4::Gate;
-use IZ4::Agent;
-use IZ4::Integrations;
-use IZ4::Coach;
-use IZ4::Machine;
+use IZ4::Agents::Packet;
+use IZ4::Agents::Integrations;
+use IZ4::Intent::Coach;
+use IZ4::Agents::Machine;
 
 # The promise-card form: a heading with the whole name, then WHEN (the
 # situation it applies in), ALWAYS (what must remain true), PROTECTS (whose
@@ -270,15 +270,15 @@ for ('three-clause', $WHERE-FORM), ('named', $NAMED-FORM) -> ($form, $text) {
 
 # the move itself, reviewed: an earlier form in the base, cards in the change
 {
-    my $old = IZ4::Document.parse($WHERE-FORM);
-    my $new = IZ4::Document.parse(card-file($PRIVATE).slurp);
+    my $old = IZ4::Intent::Document.parse($WHERE-FORM);
+    my $new = IZ4::Intent::Document.parse(card-file($PRIVATE).slurp);
     my @c = commitment-changes($old, $new);
     ok @c.first({ .<kind> eq 'format-migrated' }).defined, 'the gate sees the move to cards';
     ok @c.first({ .<kind> eq 'added' && .<id> eq "private-stays-private.$NS" }).defined, 'and shows every promise, as this iz4 cannot compare it with the base';
     ok needs-agreement(%( changes => @c, protections => [] )), "so it needs a person's agreement";
     ok !is-blocked(%( changes => @c, protections => [] )), 'and is not blocked';
     like proposal-lines(%( changes => @c, protections => [] )).join("\n"), /'moves to promise cards'/, 'in words a person reads';
-    my $free = IZ4::Document.parse(card-file(card("private-stays-private.$NS", 'Private stays private.', :exploring)).slurp);
+    my $free = IZ4::Intent::Document.parse(card-file(card("private-stays-private.$NS", 'Private stays private.', :exploring)).slurp);
     ok needs-agreement(%( changes => commitment-changes($old, $free), protections => [] )), 'even when the cards say exploring: the move cannot lower what is asked of it';
     my @back = commitment-changes($new, $old);
     ok @back.first({ .<kind> eq 'format-regressed' }).defined, 'going back to an earlier form is seen';

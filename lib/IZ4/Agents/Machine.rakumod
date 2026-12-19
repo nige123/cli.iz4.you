@@ -1,4 +1,4 @@
-unit module IZ4::Machine;
+unit module IZ4::Agents::Machine;
 
 #| The machine interface: the five operations an environment driver
 #| calls, as documents.  A driver is whatever knows an agent environment:
@@ -16,13 +16,13 @@ unit module IZ4::Machine;
 
 use IZ4::Settings;
 use IZ4;
-use IZ4::Document;
+use IZ4::Intent::Document;
 use IZ4::Git;
 use IZ4::Gate;
-use IZ4::Agent;
-use IZ4::Evidence;
-use IZ4::Review;
-use IZ4::Coach;
+use IZ4::Agents::Packet;
+use IZ4::Gate::Evidence;
+use IZ4::Gate::Review;
+use IZ4::Intent::Coach;
 
 constant DISCOVER-SCHEMA is export = 'iz4-discover/2';
 constant CONTEXT-SCHEMA  is export = 'iz4-context/1';
@@ -62,7 +62,7 @@ sub discover(IO::Path $dir = $*CWD --> Hash) is export {
         format     => Str,
         namespace  => Str;
     return %r without $file;
-    my $doc = IZ4::Document.load($file);
+    my $doc = IZ4::Intent::Document.load($file);
     %r<present> = True;
     %r<file>    = $file.Str;
     %r<sha256>  = sha256-file($file);
@@ -79,7 +79,7 @@ sub discover(IO::Path $dir = $*CWD --> Hash) is export {
 #| then the project's own promises, each with the digest of its exact
 #| words (iz4-invariant/5).  The identity is an opaque string to whoever
 #| reads this: nothing may be inferred from its shape.
-sub effective-list(IZ4::Document $doc --> Array) {
+sub effective-list(IZ4::Intent::Document $doc --> Array) {
     my @out;
     for (FOUNDATION-CARD) -> %f {
         @out.push: %( id               => %f<id>,
@@ -215,7 +215,7 @@ sub check-action(%action, IO::Path :$dir = $*CWD --> Hash) is export {
         return result-doc('action', PASS, 'no IZ4 governs this location', :evidence(%( rule => 'none' )),
             :limits('there is no IZ4 here, so nothing was checked'));
     }
-    my $doc       = IZ4::Document.load($iz4);
+    my $doc       = IZ4::Intent::Document.load($iz4);
     my $operation = (%action<operation> // '').Str.lc;
     my $rel       = rel-to($iz4.parent, (%action<target> // '').Str);
     my $mutates   = $operation ∈ MUTATING;
@@ -225,7 +225,7 @@ sub check-action(%action, IO::Path :$dir = $*CWD --> Hash) is export {
 }
 
 #| 1. The IZ4 itself is about to change: that is a person's to agree to.
-sub it-changes-the-iz4(%action, IO::Path $iz4, IZ4::Document $doc, Str :$operation, Str :$rel, Bool :$mutates) {
+sub it-changes-the-iz4(%action, IO::Path $iz4, IZ4::Intent::Document $doc, Str :$operation, Str :$rel, Bool :$mutates) {
     my $command = ((%action<parameters> // %())<command> // '').Str;
     return Nil unless ($mutates && is-iz4-path($rel)) || ($command ne '' && command-mutates-iz4($command));
     my $what = is-iz4-path($rel) ?? $rel !! ROOT-NAME;
@@ -243,7 +243,7 @@ sub it-changes-the-iz4(%action, IO::Path $iz4, IZ4::Document $doc, Str :$operati
 }
 
 #| 2. A test that names an invariant is about to change.
-sub it-changes-a-protecting-test(IO::Path $iz4, IZ4::Document $doc, Str :$operation, Str :$rel, Bool :$mutates) {
+sub it-changes-a-protecting-test(IO::Path $iz4, IZ4::Intent::Document $doc, Str :$operation, Str :$rel, Bool :$mutates) {
     return Nil unless $mutates && $rel ne '';
     my %evidence = evidence-for($doc, $iz4.parent);
     my @protects = %evidence<files>.pairs.grep({ .value.map(*.Str).grep($rel) }).map(*.key).sort;
@@ -256,7 +256,7 @@ sub it-changes-a-protecting-test(IO::Path $iz4, IZ4::Document $doc, Str :$operat
 }
 
 #| 3. Nothing to decide: name the invariants whose words turn up.
-sub nothing-to-decide(%action, IO::Path $iz4, IZ4::Document $doc, Str :$operation, Str :$rel --> Hash) {
+sub nothing-to-decide(%action, IO::Path $iz4, IZ4::Intent::Document $doc, Str :$operation, Str :$rel --> Hash) {
     my $text = action-text(%action);
     my @touched = $text.trim ?? touched-invariants($doc, "+++ b/$rel\n" ~ $text.lines.map({ "+$_" }).join("\n")) !! ();
     result-doc('action', PASS, 'nothing about this action needs an invariant decision',
@@ -409,7 +409,7 @@ my %RANK = PASS, 0, 'not_checked', 0, WARN, 1, NEEDS-HUMAN, 2, BLOCK, 3;
 #| counted as a pass.
 sub verify(IO::Path $root, Str :$summary, *%opts --> Hash) is export {
     my $iz4 = $root.add(ROOT-NAME);
-    my $doc = IZ4::Document.load($iz4);
+    my $doc = IZ4::Intent::Document.load($iz4);
     my ($checked, $why-unchecked) = the-change-checked($root, $doc, %opts);
     my %change = %$checked;
     my @broken = what-the-work-says-may-be-broken($summary);
@@ -431,7 +431,7 @@ sub verify(IO::Path $root, Str :$summary, *%opts --> Hash) is export {
 }
 
 #| The change, checked: its result document, or nothing and why there is none.
-sub the-change-checked(IO::Path $root, IZ4::Document $doc, %opts --> List) {
+sub the-change-checked(IO::Path $root, IZ4::Intent::Document $doc, %opts --> List) {
     return (%(), 'not checked: the IZ4 is invalid') unless $doc.ok;
     my %change;
     my $failure = Nil;
@@ -448,7 +448,7 @@ sub what-the-work-says-may-be-broken(Str $summary --> List) {
     report-broken($summary.IO.slurp).List;
 }
 
-sub structure-part(IZ4::Document $doc --> Hash) {
+sub structure-part(IZ4::Intent::Document $doc --> Hash) {
     return %( part => 'structure', result => PASS, detail => 'the IZ4 is well formed' ) if $doc.ok;
     %( part => 'structure', result => BLOCK, detail => 'the IZ4 is invalid: ' ~ $doc.errors.map({ "{.line}: {.Str}" }).join('; ') );
 }
@@ -477,7 +477,7 @@ sub checks-by-invariant(%change --> Hash) {
 #| on right then: an invariant no test names is left to the limits field
 #| and to status, never claimed.  When all of them held, the line says so
 #| plainly: that is the moment worth marking.
-sub held-words(IZ4::Document $doc, %change --> Str) {
+sub held-words(IZ4::Intent::Document $doc, %change --> Str) {
     my %by = checks-by-invariant(%change);
     my @own  = $doc.ok ?? $doc.invariants.grep(*.id.defined) !! ();
     my $held = +@own.grep({ %by{.id} && %by{.id}.map(*<outcome>).all eq 'passed' });

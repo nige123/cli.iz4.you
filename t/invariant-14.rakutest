@@ -10,8 +10,8 @@ use lib $?FILE.IO.parent.add('lib').Str;
 use Test;
 use IZ4Test;
 use IZ4;
-use IZ4::Coach;
-use IZ4::Document;
+use IZ4::Intent::Coach;
+use IZ4::Intent::Document;
 
 my $dir = temp-dir;
 my $iz4 = minimal-iz4(:$dir);

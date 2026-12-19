@@ -3,7 +3,7 @@
 unit module IZ4::CLI::Progress;
 
 use IZ4::Settings;
-use IZ4::Help;
+use IZ4::CLI::Help;
 
 # ------------------------------------------------------------ the live line
 

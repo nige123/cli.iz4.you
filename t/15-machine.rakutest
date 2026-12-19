@@ -2,7 +2,7 @@ use lib $?FILE.IO.parent.add('lib').Str;
 use Test;
 use IZ4Test;
 use IZ4;
-use IZ4::Document;
+use IZ4::Intent::Document;
 use IZ4::Register;
 
 # The machine interface: what an environment driver (321, a native hook, a
@@ -360,7 +360,7 @@ is $out.lines.elems, 1, 'a JSON result is one line';
         ok doc($out)<limits>.chars > 20, "$name: limits always says what was not established";
     }
     # the vocabulary and its exit codes
-    use IZ4::Machine;
+    use IZ4::Agents::Machine;
     is (PASS, WARN, NEEDS-HUMAN, BLOCK).join(' '), 'pass warn needs_human block', 'the four results, spelled as drivers read them';
     is (PASS, WARN, NEEDS-HUMAN, BLOCK).map({ result-exit($_) }).join(' '), '0 0 2 3', 'and their exit codes';
     # a check that cannot run is exit 1 and not a result document

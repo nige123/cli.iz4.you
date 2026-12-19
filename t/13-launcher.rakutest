@@ -7,10 +7,10 @@ use lib $?FILE.IO.parent.add('lib').Str;
 use Test;
 use IZ4Test;
 use IZ4;
-use IZ4::Document;
-use IZ4::Assist;
-use IZ4::Launcher;
-use IZ4::LegacyHook;
+use IZ4::Intent::Document;
+use IZ4::Agents::Assist;
+use IZ4::Agents::Launcher;
+use IZ4::Agents::LegacyHook;
 use IZ4::Register;
 
 #| A stand-in 321 that records what it was asked and answers from files

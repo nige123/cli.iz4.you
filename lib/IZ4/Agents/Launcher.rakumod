@@ -1,4 +1,4 @@
-unit module IZ4::Launcher;
+unit module IZ4::Agents::Launcher;
 
 #| 321.do, an agent launcher, under iz4.
 #|

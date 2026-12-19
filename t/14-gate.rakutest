@@ -2,7 +2,7 @@ use lib $?FILE.IO.parent.add('lib').Str;
 use Test;
 use IZ4Test;
 use IZ4;
-use IZ4::Document;
+use IZ4::Intent::Document;
 use IZ4::Register;
 use IZ4::Gate;
 
@@ -470,7 +470,7 @@ is $hook.slurp, "#!/bin/sh\necho mine\n", 'and is left alone';
     my $PRICES = PRICES;
     my $head = "IZ4 example.com\n\nIS FOR WHAT?\nHelping people find work they love to do.\n\nIS FOR WHO?\nPeople looking for work.\n\n";
     my sub block(Str $label, Str $text, Str $why) { card($label, $text, $why, :when('it applies')) ~ "\n" }
-    my sub named(*@blocks)  { IZ4::Document.parse($head ~ foundation-block() ~ @blocks.join) }
+    my sub named(*@blocks)  { IZ4::Intent::Document.parse($head ~ foundation-block() ~ @blocks.join) }
     my sub kinds(@c) { @c.map(*<kind>).join(' ') }
     my sub verdict(@c) { my %p = changes => @c.List, protections => (); is-blocked(%p) ?? 'blocked' !! needs-agreement(%p) ?? 'agreement-required' !! 'pass' }
 
@@ -483,12 +483,12 @@ is $hook.slurp, "#!/bin/sh\necho mine\n", 'and is left alone';
     # order is presentation
     my @c = commitment-changes($base, named($contact, $vis));
     is @c.elems, 0, 'two project invariants swapping places is no change' or diag @c.raku;
-    my $foundation-last = IZ4::Document.parse($head ~ $contact ~ $vis ~ foundation-block());
+    my $foundation-last = IZ4::Intent::Document.parse($head ~ $contact ~ $vis ~ foundation-block());
     ok $foundation-last.ok && $foundation-last.foundation-intact, 'the foundation may come after the project invariants' or diag $foundation-last.errors.join('; ');
     @c = commitment-changes($base, $foundation-last);
     is @c.elems, 0, 'and moving it there is no change' or diag @c.raku;
     is verdict(@c), 'pass', 'so a pure reorder passes';
-    my $shuffled = IZ4::Document.parse($head ~ $vis
+    my $shuffled = IZ4::Intent::Document.parse($head ~ $vis
         ~ foundation-block().split('FOUNDATION ', :skip-empty).reverse.map({ .starts-with('#') ?? $_ !! "FOUNDATION $_" }).join ~ $contact);
     ok $shuffled.ok && $shuffled.foundation-intact, 'the five may come in any order, among the others' or diag $shuffled.errors.join('; ');
     is commitment-changes($base, $shuffled).elems, 0, 'and that too is no change';

@@ -1,10 +1,10 @@
 unit module IZ4;
 
 use IZ4::Settings;
-use IZ4::Document;
+use IZ4::Intent::Document;
 use IZ4::Git;
-use IZ4::Evidence;
-use IZ4::Coach;
+use IZ4::Gate::Evidence;
+use IZ4::Intent::Coach;
 
 constant VERSION is export = '0.46.0';
 
@@ -42,7 +42,7 @@ sub sha256-text(Str $s --> Str) is export {
 
 #| The digest of one promise as parsed: its name says which commitment, and
 #| this says which wording of it (iz4-invariant/5).
-sub invariant-digest-of(IZ4::Document::Invariant $inv --> Str) is export { sha256-text($inv.canonical) }
+sub invariant-digest-of(IZ4::Intent::Document::Invariant $inv --> Str) is export { sha256-text($inv.canonical) }
 
 #| The one canonicalisation rule the register and the CLI share, so the
 #| same words get the same digest whatever a checkout did to the bytes.
@@ -174,7 +174,7 @@ my @OLD-HEADERS =
 #| else removed, the opening comment brought up to date, and the foundation
 #| written where the first card stood: else after IS FOR WHO?, else after
 #| IS FOR WHAT?, else at the end.
-sub with-foundation(IZ4::Document $doc, @source --> List) {
+sub with-foundation(IZ4::Intent::Document $doc, @source --> List) {
     my @lines = @source;
     replace-an-old-opening-comment(@lines, $_) for @OLD-HEADERS;
     my %drop = lines-of-the-foundation($doc, @lines);
@@ -208,7 +208,7 @@ my @FOUNDATION-COMMENT-BEGINS =
 
 #| The line numbers to take out: every foundation card, in any state, and
 #| the foundation's own comment and rule-off.
-sub lines-of-the-foundation(IZ4::Document $doc, @lines --> Hash) {
+sub lines-of-the-foundation(IZ4::Intent::Document $doc, @lines --> Hash) {
     my %drop;
     for $doc.foundation-spans -> ($from, $to) { %drop{$_} = True for $from .. $to }
     for @lines.kv -> $i, $line {
@@ -220,7 +220,7 @@ sub lines-of-the-foundation(IZ4::Document $doc, @lines --> Hash) {
 #| The line the foundation is written after: where its first card stood,
 #| else after IS FOR WHO?, else after IS FOR WHAT?, else the end.  The
 #| comment directly above the first card goes with it.
-sub where-the-foundation-goes(IZ4::Document $doc, @lines, %drop --> Int) {
+sub where-the-foundation-goes(IZ4::Intent::Document $doc, @lines, %drop --> Int) {
     my $anchor = $doc.blocks.first(*.kind eq 'IS FOR WHO') // $doc.blocks.first(*.kind eq 'IS FOR WHAT');
     my $at = $doc.foundation-spans ?? $doc.foundation-spans.map(*[0]).min - 1
           !! $anchor.defined ?? $anchor.last-line !! @lines.elems;
@@ -386,7 +386,7 @@ sub invariant-block(Str $label, :$reach, :@always, :@protects, Str :$change --> 
     card-lines((is-foundation-id($label) ?? 'FOUNDATION' !! 'PROMISE'), $label, $reach // '', @always, @protects, $change // CHANGE-SIGNED).join("\n") ~ "\n";
 }
 
-sub project-invariants-text(IZ4::Document $doc --> Str) {
+sub project-invariants-text(IZ4::Intent::Document $doc --> Str) {
     return "(no promises of its own yet: 'iz4 add' helps you find one)\n" unless $doc.invariants;
     $doc.invariants.map({
         invariant-block(.id, :reach(.reach), :always(.always-items), :protects(.protects-items), :change(.change))
@@ -401,7 +401,7 @@ sub foundation-text(--> Str) is export {
 #| The effective invariant set: the foundation, then the
 #| project's own.  This is what a person or agent should read before a
 #| consequential change.
-sub effective-text(IZ4::Document $doc, Str :$name = 'IZ4' --> Str) is export {
+sub effective-text(IZ4::Intent::Document $doc, Str :$name = 'IZ4' --> Str) is export {
     my @out;
     @out.push: "IS FOR WHAT?\n" ~ wrap($doc.for-what // '(not stated)', WRAP-WIDTH).join("\n") ~ "\n";
     @out.push: "IS FOR WHO?\n"  ~ wrap($doc.for-who  // '(not stated)', WRAP-WIDTH).join("\n") ~ "\n";
@@ -415,7 +415,7 @@ sub effective-text(IZ4::Document $doc, Str :$name = 'IZ4' --> Str) is export {
 #| file begins with it.  A digit 0 to 4, the numbering older files gave
 #| the foundation, still finds the foundation invariant at that place.
 #| Returns the identity, or Str.
-sub resolve-identity(IZ4::Document $doc, Str $ref, :@also --> Str) is export {
+sub resolve-identity(IZ4::Intent::Document $doc, Str $ref, :@also --> Str) is export {
     my $raw = $ref.trim.subst(/:i^ 'invariant' \s+ /, '').subst(/ ':' $/, '');
     # Older files numbered the foundation 0 to 4, and Invariant Zero has a
     # by-name of its own: either still finds the foundation invariant at
@@ -428,7 +428,7 @@ sub resolve-identity(IZ4::Document $doc, Str $ref, :@also --> Str) is export {
     @starts == 1 ?? @starts[0] !! Str;
 }
 
-sub own-names(IZ4::Document $doc --> Str) {
+sub own-names(IZ4::Intent::Document $doc --> Str) {
     my @ids = $doc.invariants.map(*.id).grep(*.defined);
     @ids ?? "its own are {@ids.join(', ')}" !! 'it has none of its own yet';
 }
@@ -460,7 +460,7 @@ sub invariant-text(IO::Path $path, Str $ref --> Str) is export {
 #| cannot be withdrawn by any project (binding.iz4.you).  Returns the
 #| promise as it was.  The caller confirms with a person first: this
 #| discards their words only on their say-so.
-sub withdraw-invariant(IO::Path $path, Str $ref --> IZ4::Document::Invariant) is export {
+sub withdraw-invariant(IO::Path $path, Str $ref --> IZ4::Intent::Document::Invariant) is export {
     my $doc = cards-of($path);
     my $id = resolve-identity($doc, $ref) // $ref;
     user-error("$id is part of the foundation: it binds every project and cannot be withdrawn by one (binding.iz4.you)")
@@ -525,7 +525,7 @@ sub tests-naming(IO::Path $root, Str $id --> List) is export {
 #| A test for an invariant that no longer exists protects nothing, and a
 #| scaffold for it would fail for ever, so the first list goes with the
 #| invariant.  Nothing here deletes: remove-tests does, on a person's yes.
-sub withdrawal-tests(IO::Path $path, IZ4::Document $doc, Str $id --> Hash) is export {
+sub withdrawal-tests(IO::Path $path, IZ4::Intent::Document $doc, Str $id --> Hash) is export {
     my $root = $path.parent;
     my @others = $doc.invariants.map(*.id).grep({ .defined && $_ ne $id });
     my (@remove, @shared, @unsaved);
@@ -556,14 +556,14 @@ sub remove-tests(IO::Path $root, @files --> List) is export {
 # ---------------------------------------------------------------- check
 
 #| Parse and validate.  Returns the Document; caller inspects .problems.
-sub check-doc(IO::Path $path --> IZ4::Document) is export {
-    IZ4::Document.load($path);
+sub check-doc(IO::Path $path --> IZ4::Intent::Document) is export {
+    IZ4::Intent::Document.load($path);
 }
 
 #| The file, to act on: one in an earlier form is refused, its words
 #| untouched, because nothing here can read them.
-sub cards-of(IO::Path $path --> IZ4::Document) is export {
-    my $doc = IZ4::Document.load($path);
+sub cards-of(IO::Path $path --> IZ4::Intent::Document) is export {
+    my $doc = IZ4::Intent::Document.load($path);
     user-error("{$path.basename}: {$doc.errors[0].message}") if $doc.form eq 'earlier';
     $doc;
 }
@@ -656,7 +656,7 @@ sub full-identity(Str $name, Str $namespace? --> Str) is export {
 }
 
 #| Refuse a name no new invariant in $path may take.
-sub check-new-name(IO::Path $path, IZ4::Document $doc, Str $id) is export {
+sub check-new-name(IO::Path $path, IZ4::Intent::Document $doc, Str $id) is export {
     with identity-problem($id) -> $why {
         user-error("'$id' is not a name an invariant can have: $why") if $why;
     }
@@ -736,7 +736,7 @@ sub set-because(IO::Path $path, Str $ref, Str $text, Bool :$replace = False --> 
     $inv.id;
 }
 
-sub invariant-or-die(IZ4::Document $doc, IO::Path $path, Str $ref) {
+sub invariant-or-die(IZ4::Intent::Document $doc, IO::Path $path, Str $ref) {
     my $id = resolve-identity($doc, $ref) // $ref;
     user-error("$id is part of the foundation; its words are the same in every IZ4 and not yours to change") if is-foundation-id($id);
     $doc.invariant($id) // user-error("no invariant '$ref' in {$path.basename}; {own-names($doc)}");
@@ -744,7 +744,7 @@ sub invariant-or-die(IZ4::Document $doc, IO::Path $path, Str $ref) {
 
 #| Give one promise new words: its ALWAYS and PROTECTS.  Everything
 #| outside them is untouched.
-sub rewrite-invariant(IO::Path $path, IZ4::Document $doc, $inv, Str $claim, Str $reason) {
+sub rewrite-invariant(IO::Path $path, IZ4::Intent::Document $doc, $inv, Str $claim, Str $reason) {
     my @lines = $doc.lines;
     # only ALWAYS and PROTECTS are replaced; the heading, WHEN and the governance stay as written
     my %part;

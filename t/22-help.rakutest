@@ -1,7 +1,7 @@
 use lib $?FILE.IO.parent.add('lib').Str;
 use Test;
 use IZ4Test;
-use IZ4::Help;
+use IZ4::CLI::Help;
 
 # Help is read by a person in the middle of something else.  Each screen
 # has to fit in their head: these tests hold the sizes down.

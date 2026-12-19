@@ -3,12 +3,12 @@
 unit module IZ4::Command::Add;
 
 use IZ4;
-use IZ4::Document;
+use IZ4::Intent::Document;
 use IZ4::Register;
-use IZ4::Coach;
-use IZ4::Help;
-use IZ4::Pack;
-use IZ4::Screen;
+use IZ4::Intent::Coach;
+use IZ4::CLI::Help;
+use IZ4::Intent::Pack;
+use IZ4::CLI::Screen;
 use IZ4::CLI::Talk;
 use IZ4::CLI::Naming;
 
@@ -175,7 +175,7 @@ sub promises-from(Str $source --> List) {
     my $theirs = $source.IO.d ?? $source.IO.add(ROOT-NAME) !! $source.IO;
     user-error("no IZ4 at $source: give the path to an IZ4, a directory that holds one, or a pack (saas, sovereignty)")
         unless $theirs.f;
-    my $doc = IZ4::Document.parse($theirs.slurp);
+    my $doc = IZ4::Intent::Document.parse($theirs.slurp);
     user-error("$theirs does not read as an IZ4, so nothing can be taken from it: iz4 check --file=$theirs says why")
         unless $doc.ok;
     ("the IZ4 at $theirs", promises-of-file($doc));
@@ -188,7 +188,7 @@ sub promises-of-pack(@cards, Str $label --> List) {
     }).List);
 }
 
-sub promises-of-file(IZ4::Document $doc --> List) {
+sub promises-of-file(IZ4::Intent::Document $doc --> List) {
     my $domain = $doc.domain // '';
     # the name without the domain; a name from another domain is known by its first word
     my sub short-of(Str $id) {

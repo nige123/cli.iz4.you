@@ -8,11 +8,11 @@ unit module IZ4::Command::Check;
 
 use IZ4::Settings;
 use IZ4;
-use IZ4::Document;
-use IZ4::Help;
-use IZ4::Screen;
-use IZ4::Evidence;
-use IZ4::Integrations;
+use IZ4::Intent::Document;
+use IZ4::CLI::Help;
+use IZ4::CLI::Screen;
+use IZ4::Gate::Evidence;
+use IZ4::Agents::Integrations;
 use IZ4::CLI::Talk;
 
 #| One line of the checklist.
@@ -64,7 +64,7 @@ sub check-command(Str $file?, Bool :$strict = False, Bool :brief($brief-flag) = 
 # ------------------------------------------------------------ the findings
 
 #| Its structure, its two answers and the foundation.
-sub facts-about-the-file(IZ4::Document $doc --> List) {
+sub facts-about-the-file(IZ4::Intent::Document $doc --> List) {
     my $errors = +$doc.errors;
     my $warns  = +$doc.warnings;
     my $structure = $errors
@@ -83,7 +83,7 @@ sub facts-about-the-file(IZ4::Document $doc --> List) {
 }
 
 #| Whether every invariant of its own has a name.
-sub named-or-not(IZ4::Document $doc --> Finding) {
+sub named-or-not(IZ4::Intent::Document $doc --> Finding) {
     my $count   = $doc.invariants.elems;
     my $unnamed = +$doc.unnamed-invariants;
     return fault("invariants: $unnamed of $count unnamed - every invariant has a name") if $unnamed;
@@ -94,7 +94,7 @@ sub named-or-not(IZ4::Document $doc --> Finding) {
 #| Evidence: a test that names the invariant.  Named is a test; scaffolded
 #| is the born-red placeholder; drafted awaits a person's review; none is
 #| none.
-sub evidence-for-each(IZ4::Document $doc, IO::Path $path --> List) {
+sub evidence-for-each(IZ4::Intent::Document $doc, IO::Path $path --> List) {
     my $count = $doc.invariants.elems;
     return () unless $count;
     my %evidence = evidence-for($doc, $path.parent);
@@ -118,7 +118,7 @@ sub evidence-for-each(IZ4::Document $doc, IO::Path $path --> List) {
 }
 
 #| Still settling: say where things stand in a line, and ask for nothing.
-sub still-settling(IZ4::Document $doc, %evidence --> Finding) {
+sub still-settling(IZ4::Intent::Document $doc, %evidence --> Finding) {
     my $count = $doc.invariants.elems;
     my $named = +$doc.invariants.grep({ .id.defined && (%evidence<state>{.id} // '') eq 'named' });
     tick("exploring: $count settling, $named with a test. Nothing waits on you; 'iz4 establish NAME' when a promise is agreed.");
@@ -155,7 +155,7 @@ sub agent-entry-points(IO::Path $path --> List) {
     }).List;
 }
 
-sub what-no-checker-can-know(IZ4::Document $doc --> Finding) {
+sub what-no-checker-can-know(IZ4::Intent::Document $doc --> Finding) {
     my $count = $doc.invariants.elems;
     unknowable("the system keeps its invariants (the foundation" ~ ($count ?? " and its own $count" !! '') ~ "): uncertain - a checker cannot verify "
         ~ "natural-language invariants; review consequential changes against 'iz4 invariants'");
@@ -165,7 +165,7 @@ sub what-no-checker-can-know(IZ4::Document $doc --> Finding) {
 
 #| The next steps, each once, in the order that clears the most first:
 #| the structural fixes in line order, then each fault in checklist order.
-sub next-steps(IZ4::Document $doc, @findings --> List) {
+sub next-steps(IZ4::Intent::Document $doc, @findings --> List) {
     my @next = $doc.fixes;
     for @findings.grep({ .is-fault && .next ne '' }).map({ |.next.lines }) -> $step {
         @next.push($step) unless @next.first(* eq $step).defined;
@@ -183,7 +183,7 @@ sub record-the-findings(Screen $sc, @findings, @next) {
 }
 
 #| The last word.  With --strict, for a gate, a cross is a failure.
-sub say-the-verdict(Screen $sc, IZ4::Document $doc, Str :$name!, Int :$crosses!, Bool :$passed!) {
+sub say-the-verdict(Screen $sc, IZ4::Intent::Document $doc, Str :$name!, Int :$crosses!, Bool :$passed!) {
     return $sc.note("OK $name" ~ ($crosses ?? " ($crosses to remedy above)" !! '')) if $passed;
     return $sc.note("NOT YET $name: $crosses to remedy above (--strict) - do the next steps above, then 'iz4 check --strict' again")
         if $doc.ok;

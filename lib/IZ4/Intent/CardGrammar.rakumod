@@ -40,8 +40,8 @@
 #| 'error' accept what a person might write by accident.  Whether a name is
 #| well formed, whether every field is there and in order, whether a list
 #| is allowed where it stands, and whether the governance fields carry one
-#| of the fixed values, is judged in IZ4::Document.
-unit grammar IZ4::CardGrammar;
+#| of the fixed values, is judged in IZ4::Intent::Document.
+unit grammar IZ4::Intent::CardGrammar;
 
 token TOP { ^ <prelude>* <header> <item>* $ }
 

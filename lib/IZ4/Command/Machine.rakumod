@@ -5,9 +5,9 @@ unit module IZ4::Command::Machine;
 
 use IZ4::Settings;
 use IZ4;
-use IZ4::Document;
+use IZ4::Intent::Document;
 use IZ4::Register;
-use IZ4::Machine;
+use IZ4::Agents::Machine;
 use IZ4::CLI::Talk;
 use IZ4::CLI::Repository;
 use IZ4::CLI::Unseen;
@@ -64,7 +64,7 @@ sub add-what-the-name-settles(%result, Str $name, IO::Path $path, Str :$when!, S
 }
 
 #| Nothing when the name is free to use; else the reason, in iz4's words.
-sub why-the-name-cannot-be-used(IO::Path $path, IZ4::Document $doc, Str $id --> Str) {
+sub why-the-name-cannot-be-used(IO::Path $path, IZ4::Intent::Document $doc, Str $id --> Str) {
     my $why = Str;
     try {
         check-new-name($path, $doc, $id);

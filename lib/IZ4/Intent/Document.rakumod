@@ -1,11 +1,11 @@
-unit class IZ4::Document;
+unit class IZ4::Intent::Document;
 
 #| IZ4 means Is For.  A file answers three questions and nothing else:
 #| what is this system for, who is it for, and what must remain true for
 #| it to keep serving them.  It is deliberately incomplete: enduring
 #| intent, never everything known about the system.
 #|
-#| The format is promise cards, specified by IZ4::CardGrammar and
+#| The format is promise cards, specified by IZ4::Intent::CardGrammar and
 #| restated in docs/format.md.  This class parses a file with that
 #| grammar, keeps what it found, and judges it: which of the grammar's
 #| forgiving productions are errors, which are warnings, and what the
@@ -25,7 +25,7 @@ unit class IZ4::Document;
 #| project answers for.
 
 use IZ4::Settings;
-use IZ4::CardGrammar;
+use IZ4::Intent::CardGrammar;
 
 #| The last iz4 that reads the earlier forms and moves them to cards.
 constant LAST-TO-MIGRATE is export = '0.37.0';
@@ -457,11 +457,11 @@ has      %!promise-seen;                      # a project promise's whole name =
 has      %!foundation-seen;                   # a foundation name => line
 has Bool $!foundation-broken = False;         # a foundation card is misplaced, twice there, or altered
 
-method load(IO::Path() $path --> IZ4::Document) {
+method load(IO::Path() $path --> IZ4::Intent::Document) {
     self.parse($path.slurp, :$path);
 }
 
-method parse(Str $source, IO::Path :$path --> IZ4::Document) {
+method parse(Str $source, IO::Path :$path --> IZ4::Intent::Document) {
     my $doc = self.bless(:$source, :$path);
     $doc!parse;
     $doc;
@@ -542,7 +542,7 @@ method !parse() {
     self!report-invisible-characters;
     $!text = $!source.ends-with("\n") || $!source eq '' ?? $!source !! $!source ~ "\n";
     return self!say-it-is-in-an-earlier-form if earlier-form($!text);
-    with IZ4::CardGrammar.parse($!text) -> $match { return self!parse-card($match) }
+    with IZ4::Intent::CardGrammar.parse($!text) -> $match { return self!parse-card($match) }
     self!say-it-does-not-begin-as-an-iz4;
 }
 

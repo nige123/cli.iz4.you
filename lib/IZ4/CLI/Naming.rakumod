@@ -3,7 +3,7 @@
 unit module IZ4::CLI::Naming;
 
 use IZ4;
-use IZ4::Document;
+use IZ4::Intent::Document;
 use IZ4::CLI::Talk;
 
 #| A promise's name as people say it: without the project's domain.
@@ -62,7 +62,7 @@ sub which-invariant(IO::Path $path, Str $ref --> Str) is export {
 
 #| One of the project's own promises, by its full name, its short name
 #| (without the domain) or the start of either where that is unambiguous.
-sub pick-invariant(IZ4::Document $doc, Str $which) is export {
+sub pick-invariant(IZ4::Intent::Document $doc, Str $which) is export {
     my @own = $doc.invariants.grep(*.id.defined);
     my sub short($id) { short-name($id, $doc.domain) }
 

@@ -3,8 +3,8 @@
 unit module IZ4::Command::Test;
 
 use IZ4;
-use IZ4::Document;
-use IZ4::Evidence;
+use IZ4::Intent::Document;
+use IZ4::Gate::Evidence;
 use IZ4::CLI::Talk;
 use IZ4::CLI::Progress;
 use IZ4::Command::Test::Drafts;
@@ -38,7 +38,7 @@ sub test-command(*@which, Str :$file, Str :$lang, Bool :$list = False, Bool :$dr
 # ------------------------------------------------------------ iz4 test list
 
 #| Each invariant of its own and the evidence it has; nothing is written.
-sub list-the-evidence(IZ4::Document $doc, IO::Path $path --> Int) {
+sub list-the-evidence(IZ4::Intent::Document $doc, IO::Path $path --> Int) {
     my %evidence = evidence-for($doc, $path.parent);
     my @own      = $doc.invariants.grep(*.id.defined);
     my $width    = @own.map(*.id.chars).max // 0;
@@ -57,7 +57,7 @@ sub list-the-evidence(IZ4::Document $doc, IO::Path $path --> Int) {
 # ------------------------------------------------------------ what to write, and in what
 
 #| The invariants named on the command line, by their full names.
-sub those-asked-for(IZ4::Document $doc, IO::Path $path, @which --> List) {
+sub those-asked-for(IZ4::Intent::Document $doc, IO::Path $path, @which --> List) {
     my $name = display-name($path);
     my @only = @which.map({ resolve-identity($doc, $_) // user-error("no invariant '$_' in $name; 'iz4 test list' shows the names") });
     for @only { user-error("no invariant $_ in $name of its own to test") unless $doc.invariant($_) }

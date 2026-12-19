@@ -1,4 +1,4 @@
-unit module IZ4::Review;
+unit module IZ4::Gate::Review;
 
 #| Reviewing a change against the invariants.
 #|
@@ -16,7 +16,7 @@ unit module IZ4::Review;
 
 use IZ4::Settings;
 use IZ4;
-use IZ4::Document;
+use IZ4::Intent::Document;
 use IZ4::Git;
 
 #| The five honesty levels, from the agent protocol.
@@ -121,7 +121,7 @@ sub is-a-changed-line(Str $line --> Bool) {
 #| (the words that matched).  A promise counts as touched when at
 #| least two of its words appear, or one word that is rare enough to be
 #| specific.  This is a pointer for a person, not a judgement.
-sub touched-invariants(IZ4::Document $doc, Str $diff --> List) is export {
+sub touched-invariants(IZ4::Intent::Document $doc, Str $diff --> List) is export {
     my %in = diff-terms($diff);
     my @out;
     for $doc.invariants -> $inv {
@@ -136,7 +136,7 @@ sub touched-invariants(IZ4::Document $doc, Str $diff --> List) is export {
 }
 
 #| The offline report, as lines.
-sub offline-report(IZ4::Document $doc, Str $diff, Str :$what --> List) is export {
+sub offline-report(IZ4::Intent::Document $doc, Str $diff, Str :$what --> List) is export {
     my @touched = touched-invariants($doc, $diff);
     my $files = $diff.lines.grep(*.starts-with('+++ ')).elems;
     return ("Nothing to review: no change in $what.",) unless $diff.trim;
@@ -150,7 +150,7 @@ sub offline-report(IZ4::Document $doc, Str $diff, Str :$what --> List) is export
     @out;
 }
 
-sub what-it-touches(IZ4::Document $doc, @touched --> List) {
+sub what-it-touches(IZ4::Intent::Document $doc, @touched --> List) {
     my @lines = "This change touches, by its own words, {@touched.map({ label($doc, .<id>) }).join(', ')}. Look at each before you push:";
     for @touched -> %t {
         @lines.push: "  {label($doc, %t<id>)}: {short(%t<text>)}";
@@ -161,7 +161,7 @@ sub what-it-touches(IZ4::Document $doc, @touched --> List) {
 }
 
 #| How an invariant is named to a reader: its name.
-sub label(IZ4::Document $doc, Str $id --> Str) { $id }
+sub label(IZ4::Intent::Document $doc, Str $id --> Str) { $id }
 
 sub short(Str $s --> Str) { $s.chars > CHANGED-LINE ?? $s.substr(0, CHANGED-LINE - 3).trim-trailing ~ '...' !! $s }
 
@@ -250,7 +250,7 @@ sub candidate-on(@fields) {
 }
 
 #| The agent's assessments as report lines, worded as opinions.
-sub assessment-lines(%review, IZ4::Document $doc --> List) is export {
+sub assessment-lines(%review, IZ4::Intent::Document $doc --> List) is export {
     my @out;
     unless %review<assessments> {
         @out.push: 'The agent named no invariant the change could affect.';

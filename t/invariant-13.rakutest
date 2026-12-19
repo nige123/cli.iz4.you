@@ -9,7 +9,7 @@ use lib $?FILE.IO.parent.add('lib').Str;
 use Test;
 use IZ4Test;
 use IZ4;
-use IZ4::Document;
+use IZ4::Intent::Document;
 
 # the five foundation names mean the same in every IZ4
 is foundation-ids(), <humans-first.iz4.you do-no-harm.iz4.you human-agency.iz4.you honesty.iz4.you binding.iz4.you>,
@@ -18,7 +18,7 @@ my $dir = temp-dir;
 my $iz4 = minimal-iz4(:$dir);
 for foundation-ids() -> $id {
     throws-like { add-invariant($iz4, 'Mine.', :name($id), :reach('it applies'), :established) }, X::IZ4, message => /'part of the foundation'/, "$id cannot be given to a project invariant";
-    nok IZ4::Document.parse("IZ4 example.com\n\nIS FOR WHAT?\nx\n\nIS FOR WHO?\ny\n\n" ~ foundation-block() ~ "\n" ~ card($id, 'Mine.')).ok, "nor written a second time by hand";
+    nok IZ4::Intent::Document.parse("IZ4 example.com\n\nIS FOR WHAT?\nx\n\nIS FOR WHO?\ny\n\n" ~ foundation-block() ~ "\n" ~ card($id, 'Mine.')).ok, "nor written a second time by hand";
 }
 like invariant-text($iz4, 'human-agency.iz4.you'), /'keep people in charge'/, "'human-agency.iz4.you' always means the foundation's";
 throws-like { add-invariant($iz4, 'Mine.', :name('profit-first.iz4.you'), :reach('it applies'), :established) }, X::IZ4, message => /"the foundation's"/,

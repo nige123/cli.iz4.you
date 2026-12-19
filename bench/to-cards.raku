@@ -7,14 +7,14 @@
 #| repository root; a file already in the card form is left alone.
 use lib 'lib';
 use IZ4;
-use IZ4::Document;
+use IZ4::Intent::Document;
 
 sub items-of(Str $text --> List) {
     # the foundation's sentences as items, as the canonical cards write them: lower case, no full stop
     $text.split(/ '. ' /).map({ .subst(/ '.' $ /, '') }).map({ .substr(0, 1).lc ~ .substr(1) }).List;
 }
 sub convert(IO::Path $f) {
-    my $doc = IZ4::Document.parse($f.slurp);
+    my $doc = IZ4::Intent::Document.parse($f.slurp);
     return "skip (card)   $f" if $doc.form eq 'card';
     return "skip (named)  $f" if $doc.form eq 'named';
     my @lines = $doc.lines;
@@ -47,7 +47,7 @@ sub convert(IO::Path $f) {
     # one blank line before each card heading, as the writer leaves it
     my @spaced; for @tidy -> $l { @spaced.push('') if $l ~~ / ^ [ 'PROMISE' | 'FOUNDATION' ] \h / && @spaced && @spaced.tail ne ''; @spaced.push($l) }
     $f.spurt(@spaced.join("\n") ~ "\n");
-    my $after = IZ4::Document.parse($f.slurp);
+    my $after = IZ4::Intent::Document.parse($f.slurp);
     "wrote {$after.ok ?? 'ok    ' !! 'errors'} $f" ~ ($after.ok ?? '' !! "  ({$after.errors.head.message.substr(0, 70)})");
 }
 my @files = 'bench'.IO.dir.grep(*.d).map({ |find-iz4($_) });

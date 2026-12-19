@@ -1,4 +1,4 @@
-unit module IZ4::Pack;
+unit module IZ4::Intent::Pack;
 
 # Starter packs: words to think with.  A pack only suggests.  Nothing here
 # writes an IZ4: a person reads these and, with 'iz4 add', says what they

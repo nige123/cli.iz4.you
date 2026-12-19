@@ -1,6 +1,6 @@
 use lib $?FILE.IO.parent.add('lib').Str;
 use Test;
-use IZ4::Document;
+use IZ4::Intent::Document;
 
 # every file carries the foundation after IS FOR WHO?; f() puts it there,
 # and FL is how many lines that adds; c() is one promise as a card
@@ -40,7 +40,7 @@ my $job = q:to/END/;
       CHECKED WITH    linked tests; failures block commit
     END
 
-my $doc = IZ4::Document.parse(f($job));
+my $doc = IZ4::Intent::Document.parse(f($job));
 ok $doc.ok, 'the example from the brief is a valid IZ4';
 nok $doc.warnings, 'and draws no warnings';
 is $doc.for-what, 'Helping people find work they love to do.', 'IS FOR WHAT read';
@@ -56,18 +56,18 @@ is $doc.invariants[1].because, 'Job seekers should not acquire another unsolicit
 is $doc.invariants[0].line, 10 + $FL, 'invariant line tracked';
 
 # the headers are questions; a file that leaves out the question mark is read, with a warning
-my $unasked = IZ4::Document.parse(f("IZ4 shop.example.com\n\nIS FOR WHAT\nSign-in codes.\n\nIS FOR WHO?\nPeople signing in.\n"));
+my $unasked = IZ4::Intent::Document.parse(f("IZ4 shop.example.com\n\nIS FOR WHAT\nSign-in codes.\n\nIS FOR WHO?\nPeople signing in.\n"));
 ok $unasked.ok, 'IS FOR WHAT without its question mark still parses';
 is $unasked.for-what, 'Sign-in codes.', 'and is read';
 like $unasked.warnings».Str.join, /"IS FOR WHAT is a question: write it as 'IS FOR WHAT?'"/, 'with a warning saying how to write it';
 
 # minimal files are valid: two answers are a real IZ4
-my $minimal = IZ4::Document.parse(f("IZ4 shop.example.com\n\nIS FOR WHAT?\nSign-in codes.\n\nIS FOR WHO?\nPeople signing in.\n"));
+my $minimal = IZ4::Intent::Document.parse(f("IZ4 shop.example.com\n\nIS FOR WHAT?\nSign-in codes.\n\nIS FOR WHO?\nPeople signing in.\n"));
 ok $minimal.ok && !$minimal.warnings, 'a two-question IZ4 with no invariants is valid';
 nok $minimal.invariants, 'and has no project invariants of its own';
 
 # every field of a card is required
-my $bare = IZ4::Document.parse(f(HEAD ~ "\nPROMISE holds.shop.example.com\n  WHEN it applies\n  ALWAYS Something holds.\n  CHANGES REQUIRE signed human approval for the exact change\n  CHECKED WITH linked tests; failures block commit\n"));
+my $bare = IZ4::Intent::Document.parse(f(HEAD ~ "\nPROMISE holds.shop.example.com\n  WHEN it applies\n  ALWAYS Something holds.\n  CHANGES REQUIRE signed human approval for the exact change\n  CHECKED WITH linked tests; failures block commit\n"));
 nok $bare.ok, 'a promise without PROTECTS is an error';
 like $bare.errors[0].Str, /'holds.shop.example.com has no PROTECTS'/, 'and is named';
 
@@ -94,7 +94,7 @@ ok is-identity('x.cli.iz4.you') && !reserved-identity('x.cli.iz4.you'), 'a deepe
 ok reserved-identity('sneaky.iz4.you'), 'a name directly under iz4.you that is not one of the five is reserved';
 nok reserved-identity('honesty.iz4.you'), 'the five themselves are not "reserved": they are the foundation';
 
-sub with-inv(Str $label, Str $text = 'Something holds.') { IZ4::Document.parse(f(HEAD ~ "\n" ~ c($label, $text))) }
+sub with-inv(Str $label, Str $text = 'Something holds.') { IZ4::Intent::Document.parse(f(HEAD ~ "\n" ~ c($label, $text))) }
 like with-inv('sneaky.iz4.you').errors[0].Str, /"names directly under iz4.you are the foundation's" .* 'the same in every IZ4'/, 'a project cannot take a name in the foundation\'s namespace';
 like with-inv('Owner_Adjusted').errors[0].Str, /"'Owner_Adjusted' is not a name a promise can have"/, 'an invalid name is an error that says why';
 like with-inv('Owner_Adjusted').errors[0].fix, /'rename the promise on line ' \d+/, 'and says what to change, and where';
@@ -110,25 +110,25 @@ for foundation-ids() -> $id {
     my $override = with-inv($id, 'My own version.');
     nok $override.ok, "$id cannot be redefined by a project";
 }
-my $none = IZ4::Document.parse(HEAD);
+my $none = IZ4::Intent::Document.parse(HEAD);
 nok $none.ok, 'a file without the foundation fails';
 like $none.errors[0].Str, /'the foundation is missing' .* 'humans-first.iz4.you, do-no-harm.iz4.you' .* 'iz4 foundation restore'/, 'and the error names what is missing and how to write it';
 nok $none.foundation-intact, 'and is not intact';
-my $altered = IZ4::Document.parse(f(HEAD).subst('do not harm people,', 'do not harm people much,'));
+my $altered = IZ4::Intent::Document.parse(f(HEAD).subst('do not harm people,', 'do not harm people much,'));
 nok $altered.ok, 'an altered foundation fails';
 like $altered.errors[0].Str, /'do-no-harm.iz4.you is part of the foundation' .* 'not yours to edit'/, 'naming the invariant and saying it is not the owner\'s to edit';
-my $rewrapped = IZ4::Document.parse(f(HEAD).subst("do not harm people, or help", "do not harm people,\n      or help"));
+my $rewrapped = IZ4::Intent::Document.parse(f(HEAD).subst("do not harm people, or help", "do not harm people,\n      or help"));
 ok $rewrapped.ok && $rewrapped.foundation-intact, 'wrapping the foundation differently is fine: only the words count';
-my $one-gone = IZ4::Document.parse(f(HEAD).subst(/ 'FOUNDATION honesty.iz4.you' .*? <before 'FOUNDATION binding.iz4.you'> /, ''));
+my $one-gone = IZ4::Intent::Document.parse(f(HEAD).subst(/ 'FOUNDATION honesty.iz4.you' .*? <before 'FOUNDATION binding.iz4.you'> /, ''));
 like $one-gone.errors».Str.join, /'the foundation is missing: every IZ4 carries honesty.iz4.you word for word'/, 'one missing foundation invariant is named alone';
-my $twice-f = IZ4::Document.parse(f(HEAD) ~ "\n" ~ c('honesty.iz4.you', 'Again.').subst('PROMISE', 'FOUNDATION'));
+my $twice-f = IZ4::Intent::Document.parse(f(HEAD) ~ "\n" ~ c('honesty.iz4.you', 'Again.').subst('PROMISE', 'FOUNDATION'));
 like $twice-f.errors».Str.join, /'duplicate honesty.iz4.you'/, 'a foundation invariant appears once';
 
 # order is presentation: the foundation may come last, or in any order
-my $late = IZ4::Document.parse(HEAD ~ "\n" ~ c('mine.shop.example.com', 'Mine.') ~ "\n" ~ $F);
+my $late = IZ4::Intent::Document.parse(HEAD ~ "\n" ~ c('mine.shop.example.com', 'Mine.') ~ "\n" ~ $F);
 ok $late.ok && $late.foundation-intact, 'the foundation after a project invariant is the same file';
 my @blocks = $F.split(/ <?before 'FOUNDATION '> /);
-my $shuffled = IZ4::Document.parse(HEAD ~ "\n" ~ @blocks[0] ~ @blocks[1 .. *].reverse.join);
+my $shuffled = IZ4::Intent::Document.parse(HEAD ~ "\n" ~ @blocks[0] ~ @blocks[1 .. *].reverse.join);
 ok $shuffled.ok && $shuffled.foundation-intact, 'and so is the foundation in another order';
 is $doc.foundation-spans.elems, 5, 'the document knows where each foundation block is';
 like $doc.foundation-status, /"the foundation: in the file word for word (sha256 {FOUNDATION-CARD-DIGEST.substr(0, 12)})"/, 'every file carries it, and the status says so';
@@ -145,22 +145,22 @@ nok FOUNDATION-COMMENT ~~ /:i 'five'/, 'without counting it out';
 
 # ---- structural problems -------------------------------------------------
 
-my $dups = IZ4::Document.parse(f(HEAD ~ "\nIS FOR WHO?\nz\n\n" ~ c('a.shop.example.com', 'a') ~ "\n" ~ c('a.shop.example.com', 'b')));
+my $dups = IZ4::Intent::Document.parse(f(HEAD ~ "\nIS FOR WHO?\nz\n\n" ~ c('a.shop.example.com', 'a') ~ "\n" ~ c('a.shop.example.com', 'b')));
 like $dups.report.join("\n"), /'IZ4:' $(9 + $FL) ': duplicate IS FOR WHO (first at line 6)'/, 'duplicate IS FOR reported';
 like $dups.report.join("\n"), /'duplicate a.shop.example.com (first at line ' $(12 + $FL) ')'/, 'duplicate name reported';
 
-my $missing = IZ4::Document.parse("IZ4 shop.example.com\n\n" ~ c('some.shop.example.com'));
+my $missing = IZ4::Intent::Document.parse("IZ4 shop.example.com\n\n" ~ c('some.shop.example.com'));
 like $missing.errors».Str.join("\n"), /'missing IS FOR WHAT' .* 'missing IS FOR WHO'/,
     'both IS FOR answers are required';
 
-my $unnamed = IZ4::Document.parse(f(HEAD ~ "\nPROMISE\n  WHEN it applies\n"));
+my $unnamed = IZ4::Intent::Document.parse(f(HEAD ~ "\nPROMISE\n  WHEN it applies\n"));
 nok $unnamed.ok, 'a card with no name is an error: every invariant is named';
 
 # a withdrawn name is retired: the comment says so, and the name cannot come back as something else
-my $retired = IZ4::Document.parse(f(HEAD ~ "\n# PROMISE gone.shop.example.com was withdrawn on 2026-01-01; its name is retired.\n\n" ~ c('gone.shop.example.com', 'Something else.')));
+my $retired = IZ4::Intent::Document.parse(f(HEAD ~ "\n# PROMISE gone.shop.example.com was withdrawn on 2026-01-01; its name is retired.\n\n" ~ c('gone.shop.example.com', 'Something else.')));
 is $retired.retired, ('gone.shop.example.com',), 'a withdrawal comment retires the name';
 like $retired.errors[0].Str, /'reuses a withdrawn name'/, 'and reusing it is an error';
-ok IZ4::Document.parse(f(HEAD ~ "\n# INVARIANT gone.shop.example.com was withdrawn on 2026-01-01; its name is retired.\n")).retired.grep('gone.shop.example.com'), 'and so does one written before cards';
+ok IZ4::Intent::Document.parse(f(HEAD ~ "\n# INVARIANT gone.shop.example.com was withdrawn on 2026-01-01; its name is retired.\n")).retired.grep('gone.shop.example.com'), 'and so does one written before cards';
 
 # the namespace is what the header names
 nok $minimal.namespace ne 'shop.example.com', 'even in a file with no invariant of its own';
@@ -168,24 +168,24 @@ nok $minimal.namespace ne 'shop.example.com', 'even in a file with no invariant 
 # ---- every problem carries its next step ----------------------------------
 is $missing.fixes, ('iz4 add for-what "what it is for"', 'iz4 add for-who "who it is for"', 'iz4 foundation restore'),
     'fixes are the next steps for the errors, in line order';
-my $twice = IZ4::Document.parse("IZ4 shop.example.com\n\n" ~ c('a.shop.example.com') ~ "\n" ~ c('a.shop.example.com', 'Again.'));
+my $twice = IZ4::Intent::Document.parse("IZ4 shop.example.com\n\n" ~ c('a.shop.example.com') ~ "\n" ~ c('a.shop.example.com', 'Again.'));
 is $twice.fixes.grep(* eq 'iz4 foundation restore').elems, 1, 'a step that clears several errors is listed once';
 ok $twice.fixes.first(*.contains('line ')), 'and the duplicate names its line';
 
 # old concepts have no place, and the error says where they belong
-my $spec = IZ4::Document.parse(f(HEAD ~ "\nBEHAVIOURS\nSearch shows 20 results.\n"));
+my $spec = IZ4::Intent::Document.parse(f(HEAD ~ "\nBEHAVIOURS\nSearch shows 20 results.\n"));
 like $spec.errors[0].Str, /"unknown block 'BEHAVIOURS'" .* 'README, ADRs, tests or issues'/,
     'an unknown block steers specification content elsewhere';
 
-like IZ4::Document.parse('').report.join, /'file is empty'/, 'empty file reported';
-like IZ4::Document.parse("IS FOR WHAT?\nx\n").report[0], /'expected' .* 'IZ4'/, 'missing header reported';
-like IZ4::Document.parse("IZ4\n\nIS FOR WHAT?\nx\n").report[0], /'expected' .* 'IZ4' .* 'domain'/, 'and one with no domain';
+like IZ4::Intent::Document.parse('').report.join, /'file is empty'/, 'empty file reported';
+like IZ4::Intent::Document.parse("IS FOR WHAT?\nx\n").report[0], /'expected' .* 'IZ4'/, 'missing header reported';
+like IZ4::Intent::Document.parse("IZ4\n\nIS FOR WHAT?\nx\n").report[0], /'expected' .* 'IZ4' .* 'domain'/, 'and one with no domain';
 
 # ---- a file from before cards is told so, and read no further -----------------
 for "IZ4\n\nIS FOR WHAT?\nx\n\nIS FOR WHO?\ny\n\nINVARIANT rule.shop.example.com\nRule.\n\nBECAUSE\nwhy\n",
     "IZ4\n\nIS FOR WHAT?\nx\n\nINVARIANT\nUnnamed.\n",
     "IZ4 shop.example.com\n\nIS FOR WHAT?  x\nIS FOR WHO?   y\n\nrule:\n  WHERE:    it applies\n  ALWAYS:   Rule.\n  PROTECTS: them\n" -> $old {
-    my $was = IZ4::Document.parse($old);
+    my $was = IZ4::Intent::Document.parse($old);
     is $was.form, 'earlier', 'a form from before cards is known for what it is';
     is $was.errors.elems, 1, 'in one finding';
     like $was.errors[0].Str, / 'earlier form' .* $(LAST-TO-MIGRATE) .* 'iz4 migrate' /, 'naming the last iz4 that moves it';
@@ -193,25 +193,25 @@ for "IZ4\n\nIS FOR WHAT?\nx\n\nIS FOR WHO?\ny\n\nINVARIANT rule.shop.example.com
     nok $was.ok, 'so nothing is reported as held';
     nok $was.foundation-intact, 'least of all the foundation';
 }
-is IZ4::Document.parse(f(HEAD ~ "\nINVARIANT stray.shop.example.com\n")).form, 'card', 'a card file with a mistake in it stays a card file';
+is IZ4::Intent::Document.parse(f(HEAD ~ "\nINVARIANT stray.shop.example.com\n")).form, 'card', 'a card file with a mistake in it stays a card file';
 
 # ---- mistakes the grammar catches by line ---------------------------------------
-my $stray = IZ4::Document.parse(f("IZ4 shop.example.com\n\nsome prose\n\nIS FOR WHAT?\nx\n\nIS FOR WHO?\ny\n"));
+my $stray = IZ4::Intent::Document.parse(f("IZ4 shop.example.com\n\nsome prose\n\nIS FOR WHAT?\nx\n\nIS FOR WHO?\ny\n"));
 like $stray.errors[0].Str, /'stray line'/, 'text outside a block is an error';
 is $stray.errors[0].line, 3, 'at its line';
-ok IZ4::Document.parse(f("\n# leading comment\n" ~ HEAD)).ok, 'blank and comment lines may precede the header';
-ok IZ4::Document.parse(f(HEAD).chomp).ok, 'a file without a final newline is read';
+ok IZ4::Intent::Document.parse(f("\n# leading comment\n" ~ HEAD)).ok, 'blank and comment lines may precede the header';
+ok IZ4::Intent::Document.parse(f(HEAD).chomp).ok, 'a file without a final newline is read';
 
 
 # ---- what a person reads must be what is stored -----------------------------
 subtest 'an invisible or direction-changing character is an error' => {
     my $src = "IZ4 jobs.example.com\n\nIS FOR WHAT?  Work.\n\nIS FOR WHO?   People.\n\nPROMISE private.jobs.example.com\n  WHEN      a private profile is requested\n  ALWAYS    It is shown \x[202E]only to people its owner chose\x[202C].\n  PROTECTS  a job seeker's say\n";
-    my $doc = IZ4::Document.parse($src);
+    my $doc = IZ4::Intent::Document.parse($src);
     nok $doc.ok, 'a right-to-left override makes the file invalid';
     like $doc.report.join("\n"), / 'IZ4:9: invisible or direction-changing character U+202E' /, 'named by line and code';
-    like IZ4::Document.parse($src.subst("\x[202E]", "\x[200B]").subst("\x[202C]", '')).report.join("\n"), / 'U+200B' /, 'so is a zero-width space';
-    ok IZ4::Document.parse($src.subst("\x[202E]", '').subst("\x[202C]", '')).errors.grep(*.Str.contains('invisible')) == 0, 'the same words in plain characters are not';
-    ok IZ4::Document.parse("IZ4 jobs.example.com\n\nIS FOR WHAT?\tWork.\n").errors.grep(*.Str.contains('invisible')) == 0, 'a tab is not invisible in that sense';
+    like IZ4::Intent::Document.parse($src.subst("\x[202E]", "\x[200B]").subst("\x[202C]", '')).report.join("\n"), / 'U+200B' /, 'so is a zero-width space';
+    ok IZ4::Intent::Document.parse($src.subst("\x[202E]", '').subst("\x[202C]", '')).errors.grep(*.Str.contains('invisible')) == 0, 'the same words in plain characters are not';
+    ok IZ4::Intent::Document.parse("IZ4 jobs.example.com\n\nIS FOR WHAT?\tWork.\n").errors.grep(*.Str.contains('invisible')) == 0, 'a tab is not invisible in that sense';
 }
 
 done-testing;

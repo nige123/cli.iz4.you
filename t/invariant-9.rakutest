@@ -9,9 +9,9 @@ use lib $?FILE.IO.parent.add('lib').Str;
 use Test;
 use IZ4Test;
 use IZ4;
-use IZ4::Document;
-use IZ4::Agent;
-use IZ4::Integrations;
+use IZ4::Intent::Document;
+use IZ4::Agents::Packet;
+use IZ4::Agents::Integrations;
 
 my $dir = temp-dir;
 my $iz4 = minimal-iz4(:$dir);

@@ -1,7 +1,7 @@
 use lib $?FILE.IO.parent.add('lib').Str;
 use Test;
 use IZ4Test;
-use IZ4::Document;
+use IZ4::Intent::Document;
 
 # The three levels of one CLI: a slip is answered with what was not
 # understood; a script gets the pipeline form and JSON on failure; a shell
@@ -202,7 +202,7 @@ else { skip 'no Rakudo here', 1 }
     is $rc, 0, 'naming one adds it';
     like $out, / 'Added PROMISE human-in-control.shop.example.com, exploring' /, 'under this project\'s own domain, exploring';
     like $out, / 'next:  iz4 test human-in-control' /, 'and the next step is a test for it';
-    my $doc = IZ4::Document.parse($d.add('IZ4').slurp);
+    my $doc = IZ4::Intent::Document.parse($d.add('IZ4').slurp);
     ok $doc.ok, 'the file still reads as an IZ4';
     my $inv = $doc.invariant('human-in-control.shop.example.com');
     is $inv.text, 'the human remains in control', 'its ALWAYS is the pack\'s, word for word';
@@ -230,7 +230,7 @@ else { skip 'no Rakudo here', 1 }
     ($rc, $out, $err) = iz4($d, 'add', 'from', $src.Str, 'two-things', '--name=both-things', :%env);
     is $rc, 0, 'a promise is taken from another IZ4 by its path';
     like $out.subst(/\s+/, ' ', :g), / 'Added PROMISE both-things.shop.example.com' .* 'those of two-things.agents.example.org, copied in' /, 'named anew here, and it says whose words they were';
-    $doc = IZ4::Document.parse($d.add('IZ4').slurp);
+    $doc = IZ4::Intent::Document.parse($d.add('IZ4').slurp);
     ok $doc.ok, 'the file still reads as an IZ4';
     is $doc.invariant('both-things.shop.example.com').always-items.join('|'), 'first thing holds|second thing holds', 'a list arrives as a list, item for item';
     nok $d.add('IZ4').slurp.contains('agents.example.org'), 'nothing in the file points back at the source: it stands alone';

@@ -2,7 +2,7 @@ use lib $?FILE.IO.parent.add('lib').Str;
 use Test;
 use IZ4Test;
 use IZ4;
-use IZ4::Document;
+use IZ4::Intent::Document;
 use IZ4::Gate;
 
 # Each promise card says what a change to it requires and what is checked.
@@ -139,7 +139,7 @@ like $out, / 'a new name is a new commitment, not a rename' /, 'and is called wh
 g($r, 'checkout', 'HEAD', '--', 'IZ4'); g($r, 'reset', '-q');
 
 # ---- the fixed values: nothing else parses -----------------------------------------
-sub errors(Str $text --> Str) { IZ4::Document.parse($text).errors.map(*.message).join(' | ') }
+sub errors(Str $text --> Str) { IZ4::Intent::Document.parse($text).errors.map(*.message).join(' | ') }
 my $text = $iz4.slurp;
 like errors($text.subst('failures block commit', 'failures block the commit')), / 'CHECKED WITH of charged-once.shop.example.com is not one of the values it can take' /, 'a value off by a word is an error';
 like errors($text.subst('signed human approval for the exact change', 'no approval; current promise still applies')), / 'does not follow from its CHANGES REQUIRE' .* 'a test cannot hold what the words are free to redefine' /, 'free wording with blocking tests is refused';
@@ -165,36 +165,36 @@ g($r, 'checkout', 'HEAD', '--', 'IZ4'); g($r, 'reset', '-q');
 {
     my $list = $text.subst("  ALWAYS    An order is charged at most twice.\n", "  ALWAYS\n    - an order is charged at most twice\n    - a refund never exceeds what was charged\n")
                     .subst("  PROTECTS  a customer's money\n", "  PROTECTS\n    - a customer's money\n    - the shop's good name\n");
-    my $d = IZ4::Document.parse($list);
+    my $d = IZ4::Intent::Document.parse($list);
     ok $d.ok, 'ALWAYS and PROTECTS take flat lists' or diag $d.report.join("\n");
     my $i = $d.invariant('charged-once.shop.example.com');
     is $i.always-items, ('an order is charged at most twice', 'a refund never exceeds what was charged'), 'every ALWAYS item is kept, in order';
     is $i.protects-items, ("a customer's money", "the shop's good name"), 'and every PROTECTS item';
     is $i.text, 'an order is charged at most twice; a refund never exceeds what was charged', 'the text reads them all';
     like $i.canonical, / 'ALWAYS' \n '- an order is charged at most twice' \n '- a refund never exceeds what was charged' \n 'PROTECTS' \n "- a customer's money" \n "- the shop's good name" \n /, 'the canonical form keeps the items apart';
-    isnt $i.canonical, IZ4::Document.parse($text).invariant('charged-once.shop.example.com').canonical, 'so a list is a different promise from one statement';
-    is IZ4::Document.parse($list.subst("    - a refund never exceeds what was charged\n", "    - a refund never\n      exceeds what was charged\n")).invariant('charged-once.shop.example.com').canonical, $i.canonical,
+    isnt $i.canonical, IZ4::Intent::Document.parse($text).invariant('charged-once.shop.example.com').canonical, 'so a list is a different promise from one statement';
+    is IZ4::Intent::Document.parse($list.subst("    - a refund never exceeds what was charged\n", "    - a refund never\n      exceeds what was charged\n")).invariant('charged-once.shop.example.com').canonical, $i.canonical,
         'and re-wrapping an item changes nothing';
     like errors($list.subst("    - the shop's good name\n", "      - the shop's good name\n")), / 'a list inside a list' /, 'a nested list is refused';
     like errors($list.subst("  PROTECTS\n", "  PROTECTS  someone\n")), / 'has words on its line and a list below it' /, 'a statement and a list together are refused';
     like errors($list.subst("    - a customer's money\n    - the shop's good name\n", '')), / 'PROTECTS of charged-once.shop.example.com is empty' /, 'an empty list is empty';
     like errors($list.subst("  WHEN      the shop takes an order\n", "  WHEN\n    - the shop takes an order\n    - a refund is made\n")), / 'WHEN of charged-once.shop.example.com is a list' /, 'WHEN is one statement';
     nok $d.invariants[0].always-items.first({ $_ ~~ / ^ 'AND ' | ' OR ' / }).defined, 'nothing in a list is an operator: the items are English';
-    my $colon = IZ4::Document.parse($list.subst('a refund never exceeds what was charged', 'a refund: never more than was charged'));
+    my $colon = IZ4::Intent::Document.parse($list.subst('a refund never exceeds what was charged', 'a refund: never more than was charged'));
     ok $colon.ok && $colon.invariant('charged-once.shop.example.com').always-items[1] eq 'a refund: never more than was charged', 'a colon inside an item is only a colon';
 }
 
 # ---- formatting is not meaning ---------------------------------------------------------
 {
-    my $a = IZ4::Document.parse($text);
+    my $a = IZ4::Intent::Document.parse($text);
     my $flat = $text.subst(/ ^^ \h+ /, '', :g);
-    my $b = IZ4::Document.parse($flat);
+    my $b = IZ4::Intent::Document.parse($flat);
     ok $b.ok, 'a file with every line at column 0 checks' or diag $b.report.join("\n");
     is $b.invariant('charged-once.shop.example.com').canonical, $a.invariant('charged-once.shop.example.com').canonical, 'and reads as the same promise';
     is $b.invariant('charged-once.shop.example.com').change, $a.invariant('charged-once.shop.example.com').change, 'with the same governance';
     ok $b.foundation-intact, 'and the same foundation';
     my $wide = $text.subst('WHEN      the shop', 'WHEN             the shop');
-    is IZ4::Document.parse($wide).invariant('charged-once.shop.example.com').canonical, $a.invariant('charged-once.shop.example.com').canonical, 'alignment spaces change nothing';
+    is IZ4::Intent::Document.parse($wide).invariant('charged-once.shop.example.com').canonical, $a.invariant('charged-once.shop.example.com').canonical, 'alignment spaces change nothing';
 }
 
 done-testing;

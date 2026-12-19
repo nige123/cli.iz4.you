@@ -4,8 +4,8 @@ unit module IZ4::CLI::Talk;
 
 use IZ4::Settings;
 use IZ4;
-use IZ4::Help;
-use IZ4::Screen;
+use IZ4::CLI::Help;
+use IZ4::CLI::Screen;
 
 #| Stop the command with a mistake a person can put right: said in one
 #| line, with exit code 1, by whatever is running the command.

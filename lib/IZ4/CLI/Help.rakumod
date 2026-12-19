@@ -1,4 +1,4 @@
-unit module IZ4::Help;
+unit module IZ4::CLI::Help;
 use IZ4::Settings;
 
 #| Help a person can hold in their head.
@@ -237,7 +237,7 @@ sub text-logo(--> List) is export {
 
 sub help-index(--> Str) is export {
     my @l = '', |text-logo(), '';
-    for EVERY-DAY, CHANGE -> $g {
+    for (EVERY-DAY, CHANGE) -> $g {
         @l.push: $g;
         @l.push: sprintf('  iz4 %-10s %s', .name, .summary) for topics().grep({ .group eq $g });
         @l.push: '';

@@ -10,8 +10,8 @@ use lib $?FILE.IO.parent.add('lib').Str;
 use Test;
 use IZ4Test;
 use IZ4;
-use IZ4::Document;
-use IZ4::Coach;
+use IZ4::Intent::Document;
+use IZ4::Intent::Coach;
 
 sub always(%f) { %f<always>.list.join('; ') }
 sub words-of(%f) { (%f<when>, |%f<always>.list, |%f<protects>.list).join(' ') }

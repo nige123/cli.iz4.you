@@ -1,4 +1,4 @@
-unit module IZ4::LegacyHook;
+unit module IZ4::Agents::LegacyHook;
 
 #| COMPATIBILITY ONLY, DEPRECATED.  The hook command iz4 shipped up to
 #| 0.14: 'iz4 hook session-start | pre-edit | stop', and the reading of the
@@ -6,7 +6,7 @@ unit module IZ4::LegacyHook;
 #|
 #| iz4 installs itself into no agent environment any more and holds no
 #| harness knowledge in its core: a driver (321) does that, and calls the
-#| machine interface (IZ4::Machine).  This module is what is left so that
+#| machine interface (IZ4::Agents::Machine).  This module is what is left so that
 #| repositories wired by an earlier iz4 keep exactly the enforcement they
 #| had until a driver adopts the wiring ('321 iz4 install'): the old
 #| commands still answer, and status can still say they are there.  It
@@ -19,8 +19,8 @@ unit module IZ4::LegacyHook;
 #| no longer asked for anything.  None of that proves an invariant was honoured.
 
 use IZ4;
-use IZ4::Document;
-use IZ4::Agent;
+use IZ4::Intent::Document;
+use IZ4::Agents::Packet;
 use IZ4::Git;
 use IZ4::Register;
 

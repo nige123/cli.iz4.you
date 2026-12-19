@@ -2,8 +2,8 @@ use lib $?FILE.IO.parent.add('lib').Str;
 use Test;
 use IZ4Test;
 use IZ4;
-use IZ4::Document;
-use IZ4::Integrations;
+use IZ4::Intent::Document;
+use IZ4::Agents::Integrations;
 
 # Never let a test reach a real agent.
 %*ENV<IZ4_AGENT_CMD> = 'false';
@@ -27,7 +27,7 @@ like $out, /'Add an invariant now? [Y/n]'/, 'and offers to add one';
 unlike $out, /:i 'behaviour' | 'requirement' | 'constraint'/, 'without asking for a specification';
 like $coached.add('IZ4').slurp, /^ 'IZ4 shop.example.com' \n .* 'IS FOR WHAT?' \h+ 'Helping people find work they love to do.' \n+ 'IS FOR WHO?' \h+ 'People looking for work.'/,
     'the header names the domain, and the two answers are on their lines';
-my $declined = IZ4::Document.load($coached.add('IZ4'));
+my $declined = IZ4::Intent::Document.load($coached.add('IZ4'));
 ok $declined.ok && !$declined.invariants && $declined.form eq 'card', 'declining the offer leaves a valid card-form IZ4 with only the foundation';
 ($rc, $out, $err) = iz4($coached, 'init', '--namespace=shop.example.com', '--for-what=x', '--for-who=y');
 is $rc, 1, 'second init fails';

@@ -7,7 +7,7 @@ use lib $?FILE.IO.parent.add('lib').Str;
 use Test;
 use IZ4Test;
 use IZ4;
-use IZ4::Document;
+use IZ4::Intent::Document;
 
 my $dir = temp-dir;
 my $iz4 = $dir.add('IZ4');

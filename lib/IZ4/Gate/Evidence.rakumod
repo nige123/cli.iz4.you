@@ -1,4 +1,4 @@
-unit module IZ4::Evidence;
+unit module IZ4::Gate::Evidence;
 
 #| Evidence that an invariant is kept.
 #|
@@ -23,7 +23,7 @@ unit module IZ4::Evidence;
 #|
 
 use IZ4::Settings;
-use IZ4::Document;
+use IZ4::Intent::Document;
 
 #| The phrase a scaffold carries until it is written; its presence marks
 #| a file as scaffolded rather than as evidence.
@@ -104,7 +104,7 @@ sub names-identity(Str $text, Str $id --> Bool) is export {
 #| identity => 'named' (a reviewed test names it) | 'drafted' (an agent's
 #| draft awaiting review) | 'scaffolded' (only the born-red scaffold) |
 #| 'none', plus 'files' => identity => the files naming it.
-sub evidence-for(IZ4::Document $doc, IO::Path $root --> Hash) is export {
+sub evidence-for(IZ4::Intent::Document $doc, IO::Path $root --> Hash) is export {
     my @ids   = $doc.invariants.map(*.id).grep(*.defined);
     my %state = @ids.map({ $_ => 'none' });
     my %files;
@@ -308,7 +308,7 @@ sub comment-lines(Str $mark, Str $text --> Str) {
 
 #| Write scaffolds for the promises that have no evidence (or for @only).
 #| Never overwrites.  Returns (path, identity) pairs written.
-sub write-scaffolds(IZ4::Document $doc, IO::Path $root, Str :$lang = detect-language($root), :@only --> List) is export {
+sub write-scaffolds(IZ4::Intent::Document $doc, IO::Path $root, Str :$lang = detect-language($root), :@only --> List) is export {
     my %e = evidence-for($doc, $root);
     my @done;
     for $doc.invariants -> $inv {

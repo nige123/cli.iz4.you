@@ -2,9 +2,9 @@ use lib $?FILE.IO.parent.add('lib').Str;
 use Test;
 use IZ4Test;
 use IZ4;
-use IZ4::Document;
-use IZ4::Agent;
-use IZ4::Integrations;
+use IZ4::Intent::Document;
+use IZ4::Agents::Packet;
+use IZ4::Agents::Integrations;
 my $SECTION-VERSION = SECTION-VERSION;
 
 my $dir = temp-dir;

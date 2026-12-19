@@ -4,10 +4,10 @@ unit module IZ4::Command::Suggest;
 
 use IZ4;
 use IZ4::Register;
-use IZ4::Help;
-use IZ4::Pack;
-use IZ4::Screen;
-use IZ4::Assist;
+use IZ4::CLI::Help;
+use IZ4::Intent::Pack;
+use IZ4::CLI::Screen;
+use IZ4::Agents::Assist;
 use IZ4::CLI::Talk;
 use IZ4::CLI::Progress;
 use IZ4::Command::Add;

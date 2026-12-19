@@ -8,7 +8,7 @@ use lib $?FILE.IO.parent.add('lib').Str;
 use Test;
 use IZ4Test;
 use IZ4;
-use IZ4::Document;
+use IZ4::Intent::Document;
 
 my $dir = temp-dir;
 my $iz4 = init(:$dir, :for-what('Small.'), :for-who('Readers.'), :namespace('shop.example.com'));
@@ -17,7 +17,7 @@ ok $iz4.slurp.lines.grep(*.chars).elems - foundation-block().lines.grep(*.chars)
 # a card has exactly five fields, and any other block is refused, with
 # where such content belongs
 is @CARD-LABELS, ('WHEN', 'ALWAYS', 'PROTECTS', 'CHANGES REQUIRE', 'CHECKED WITH'), 'a promise has five fields';
-my $spec = IZ4::Document.parse("IZ4 example.com\n\nIS FOR WHAT?\nx\n\nIS FOR WHO?\ny\n\nREQUIREMENTS\nSearch shows 20 results.\n\nTASKS\nShip it.\n\n" ~ foundation-block());
+my $spec = IZ4::Intent::Document.parse("IZ4 example.com\n\nIS FOR WHAT?\nx\n\nIS FOR WHO?\ny\n\nREQUIREMENTS\nSearch shows 20 results.\n\nTASKS\nShip it.\n\n" ~ foundation-block());
 like $spec.errors.map(*.Str).join("\n"), /'REQUIREMENTS' .* 'belong in the README, ADRs, tests or issues'/, 'a requirements block is steered elsewhere';
 like $spec.errors.map(*.Str).join("\n"), /'TASKS' .* 'belong in'/, 'so is a tasks block';
 

@@ -5,7 +5,7 @@ use IZ4::Settings;
 use IZ4;
 use IZ4::Register;
 use IZ4::Git;
-use IZ4::Help;
+use IZ4::CLI::Help;
 use IZ4::CLI::Talk;
 
 # ------------------------------------------------------------ iz4 register

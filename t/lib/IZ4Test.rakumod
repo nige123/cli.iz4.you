@@ -21,7 +21,7 @@ INIT {
     END { try $cfg.unlink }
 }
 
-use IZ4::Document;
+use IZ4::Intent::Document;
 use IZ4;
 
 #| A fresh temporary directory; removed at process exit.

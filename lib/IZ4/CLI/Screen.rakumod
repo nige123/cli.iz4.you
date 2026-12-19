@@ -1,6 +1,6 @@
-unit module IZ4::Screen;
+unit module IZ4::CLI::Screen;
 
-use IZ4::Help;
+use IZ4::CLI::Help;
 use IZ4::Register;
 
 #| One result of a command, said three ways: a screen for a person (its

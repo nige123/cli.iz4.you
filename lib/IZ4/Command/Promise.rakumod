@@ -3,9 +3,9 @@
 unit module IZ4::Command::Promise;
 
 use IZ4;
-use IZ4::Document;
-use IZ4::Coach;
-use IZ4::Help;
+use IZ4::Intent::Document;
+use IZ4::Intent::Coach;
+use IZ4::CLI::Help;
 use IZ4::CLI::Talk;
 use IZ4::CLI::Naming;
 use IZ4::CLI::Marks;
@@ -77,7 +77,7 @@ sub say-it-is-exploring(Str $id, Str $which) {
 }
 
 #| With no name: which promises are exploring and which are established.
-sub say-where-each-stands(IZ4::Document $doc, Str :$name!, Str :$command! --> Int) {
+sub say-where-each-stands(IZ4::Intent::Document $doc, Str :$name!, Str :$command! --> Int) {
     my @own         = $doc.invariants.grep(*.id.defined);
     my @exploring   = @own.grep(*.exploring);
     my @established = @own.grep({ !.exploring });

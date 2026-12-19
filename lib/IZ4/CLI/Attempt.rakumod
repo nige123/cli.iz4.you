@@ -3,7 +3,7 @@
 unit module IZ4::CLI::Attempt;
 
 use IZ4;
-use IZ4::Launcher;
+use IZ4::Agents::Launcher;
 use IZ4::CLI::Talk;
 
 constant INACTIVE-NOTE = 'The IZ4 intent is recorded, but harness enforcement is currently inactive.';

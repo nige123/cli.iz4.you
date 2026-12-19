@@ -5,13 +5,13 @@ use lib $?FILE.IO.parent.add('lib').Str;
 use Test;
 use IZ4Test;
 use IZ4;
-use IZ4::Document;
-use IZ4::Review;
+use IZ4::Intent::Document;
+use IZ4::Gate::Review;
 
 %*ENV<IZ4_INTERACTIVE>:delete;
 
 # ---- offline: an invariant's own words in the change --------------------
-my $doc = IZ4::Document.parse(q:to/END/);
+my $doc = IZ4::Intent::Document.parse(q:to/END/);
     IZ4 shop.example.com
 
     IS FOR WHAT?

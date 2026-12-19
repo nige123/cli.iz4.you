@@ -51,8 +51,9 @@ ok $dir.add('IZ4').slurp.contains('The file is the source.'), 'and the file, pla
 # the README: the register commands, update, an agent behind suggest and
 # review, and fetching the environment driver once after a change of
 # intent, which the core does not depend on (above).
-for <Document CardGrammar Coach Evidence Agent Git Gate Machine Review LegacyHook Integrations> -> $m {
-    my $src = $root.add("lib/IZ4/$m.rakumod").slurp;
+for <Intent::Document Intent::CardGrammar Intent::Coach Gate::Evidence Agents::Packet Git Gate
+     Agents::Machine Gate::Review Agents::LegacyHook Agents::Integrations> -> $m {
+    my $src = $root.add("lib/IZ4/{$m.subst('::', '/', :g)}.rakumod").slurp;
     unlike $src, /'curl' | 'http://' | 'https://iz4.you/api' | 'IO::Socket'/, "IZ4::$m makes no network call";
 }
 like $root.add('README.md').slurp, /'The core needs no network, ever'/, 'the README says so';

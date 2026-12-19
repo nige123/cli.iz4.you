@@ -53,11 +53,11 @@ unit module IZ4::Gate;
 
 use IZ4::Settings;
 use IZ4;
-use IZ4::Document;
+use IZ4::Intent::Document;
 use IZ4::Git;
-use IZ4::Evidence;
-use IZ4::Register;     # json-encode, json-field
-use IZ4::Review;       # touched-invariants
+use IZ4::Gate::Evidence;
+use IZ4::Register;        # json-encode, json-field
+use IZ4::Gate::Review;     # touched-invariants
 
 constant GATE-SCHEMA     is export = 'iz4-gate/2';
 constant PROPOSAL-SCHEMA is export = 'iz4-proposal/2';
@@ -291,7 +291,7 @@ sub by-identity(@ids --> List) { @ids.sort.List }
 
 #| How a base's invariants correspond to a candidate's: identity => identity.
 #| The same name is the same invariant.
-sub correspondence(IZ4::Document $base, IZ4::Document $cand --> Hash) is export {
+sub correspondence(IZ4::Intent::Document $base, IZ4::Intent::Document $cand --> Hash) is export {
     my %m;
     return %m unless $base.defined && $cand.defined;
     my @b = $base.invariants.grep(*.id.defined);
@@ -305,7 +305,7 @@ sub correspondence(IZ4::Document $base, IZ4::Document $cand --> Hash) is export 
 #| the exact before/after wording.  Blocking kinds (invalid, foundation,
 #| reused-name, format-regressed) are never approvable; the others need a
 #| person's agreement.
-sub commitment-changes(IZ4::Document $was, IZ4::Document $cand, Str :$base-source = '' --> List) is export {
+sub commitment-changes(IZ4::Intent::Document $was, IZ4::Intent::Document $cand, Str :$base-source = '' --> List) is export {
     my @changes;
     without $cand {
         @changes.push: %( kind => 'removed-file', detail => 'the IZ4 is gone from the candidate tree' ) if $was.defined;
@@ -321,7 +321,7 @@ sub commitment-changes(IZ4::Document $was, IZ4::Document $cand, Str :$base-sourc
         return @changes;
     }
     my $migrating = $was.defined && $was.form eq 'earlier' && $cand.form eq 'card';
-    my $base = $migrating ?? IZ4::Document !! $was;
+    my $base = $migrating ?? IZ4::Intent::Document !! $was;
     @changes.push: the-move-to-cards() if $migrating && $cand.foundation-intact;
     @changes.push: %( kind => 'invalid', detail => $cand.errors.map(*.Str).join('; ') ) unless $cand.ok;
     @changes.push: %( kind => 'foundation', detail => $cand.foundation-status ) unless $cand.foundation-intact;
@@ -479,7 +479,7 @@ sub extended-only(Str $old, Str $new --> Bool) {
 #| What happened to the tests that name invariants, between the two
 #| trees: removed, no longer naming the invariant, carrying a new skip
 #| marker (weakened, as a suspicion), or merely changed.
-sub protection-changes(IZ4::Document $base, IO::Path $base-dir, IZ4::Document $cand, IO::Path $cand-dir --> List) is export {
+sub protection-changes(IZ4::Intent::Document $base, IO::Path $base-dir, IZ4::Intent::Document $cand, IO::Path $cand-dir --> List) is export {
     return () without $base;
     return () without $cand;
     my %was  = evidence-for($base, $base-dir);
@@ -599,7 +599,7 @@ sub have-timeout(--> Bool) {
 #| movement: once with kind 'begin' and the number of files, then for
 #| each file 'start' and 'done' (with the check's outcome and seconds).
 #| It is for the eye only: the results come back the same with or without it.
-sub run-checks(IZ4::Document $cand, IO::Path $cand-dir, Int :$timeout = CHECK-TIMEOUT, Str :$cmd, Int :$jobs = check-jobs(), :&progress --> List) is export {
+sub run-checks(IZ4::Intent::Document $cand, IO::Path $cand-dir, Int :$timeout = CHECK-TIMEOUT, Str :$cmd, Int :$jobs = check-jobs(), :&progress --> List) is export {
     return () without $cand;
     my $at-once = $jobs max 1;
     my $lock    = Lock.new;
@@ -1149,8 +1149,8 @@ sub run-gate(IO::Path $root, Bool :$staged = False, Str :$base, Str :$candidate,
     my %snap = snapshots($root, :$staged, :$base, :$candidate);
     my $base-src = %snap<base>.defined ?? tree-file($root, %snap<base>, ROOT-NAME) !! Str;
     my $cand-src = tree-file($root, %snap<candidate>, ROOT-NAME);
-    my $base-doc = $base-src.defined ?? IZ4::Document.parse($base-src) !! IZ4::Document;
-    my $cand-doc = $cand-src.defined ?? IZ4::Document.parse($cand-src) !! IZ4::Document;
+    my $base-doc = $base-src.defined ?? IZ4::Intent::Document.parse($base-src) !! IZ4::Intent::Document;
+    my $cand-doc = $cand-src.defined ?? IZ4::Intent::Document.parse($cand-src) !! IZ4::Intent::Document;
     my %r = the-result-begins(%snap, $base-doc, $cand-doc, :$enforce);
     return nothing-is-committed-to-here(%r, %snap, $root) unless $cand-doc.defined || $base-doc.defined;
 

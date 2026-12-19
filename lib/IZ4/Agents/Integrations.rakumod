@@ -1,4 +1,4 @@
-unit module IZ4::Integrations;
+unit module IZ4::Agents::Integrations;
 
 #| The files that point an agent tool at 'iz4 agent': the managed section
 #| in AGENTS.md and CLAUDE.md, and the portable skill, with their status.
@@ -10,8 +10,8 @@ unit module IZ4::Integrations;
 #| adherence in tools that load them.
 
 use IZ4;
-use IZ4::Document;
-use IZ4::Agent;
+use IZ4::Intent::Document;
+use IZ4::Agents::Packet;
 
 constant STATUS-SCHEMA   is export = 'iz4-agent-status/4';
 constant SECTION-VERSION is export = 8;
@@ -221,7 +221,7 @@ sub skill-status(IO::Path :$root! --> Str) is export {
 sub agent-status(IO::Path $iz4, IO::Path :$root! --> Hash) is export {
     my %iz4;
     if $iz4.defined && $iz4.f {
-        my $doc = IZ4::Document.load($iz4);
+        my $doc = IZ4::Intent::Document.load($iz4);
         %iz4 =
             present  => True,
             file     => $iz4.Str,

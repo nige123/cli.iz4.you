@@ -5,11 +5,11 @@ unit module IZ4::Command::Settle;
 use IZ4::Settings;
 use IZ4;
 use IZ4::Git;
-use IZ4::Coach;
-use IZ4::Help;
-use IZ4::Evidence;
-use IZ4::Launcher;
-use IZ4::Assist;
+use IZ4::Intent::Coach;
+use IZ4::CLI::Help;
+use IZ4::Gate::Evidence;
+use IZ4::Agents::Launcher;
+use IZ4::Agents::Assist;
 use IZ4::CLI::Talk;
 
 #| An invariant's test fails: the software and the IZ4 disagree, and only

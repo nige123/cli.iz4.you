@@ -4,8 +4,8 @@ unit module IZ4::Command::Gate::Screens;
 
 use IZ4::Settings;
 use IZ4::Gate;
-use IZ4::Help;
-use IZ4::Screen;
+use IZ4::CLI::Help;
+use IZ4::CLI::Screen;
 use IZ4::CLI::Talk;
 use IZ4::CLI::Naming;
 

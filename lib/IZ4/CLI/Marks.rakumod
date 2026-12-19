@@ -3,8 +3,8 @@
 unit module IZ4::CLI::Marks;
 
 use IZ4;
-use IZ4::Document;
-use IZ4::Help;
+use IZ4::Intent::Document;
+use IZ4::CLI::Help;
 use IZ4::CLI::Naming;
 use IZ4::CLI::Repository;
 
@@ -13,7 +13,7 @@ use IZ4::CLI::Repository;
 #| it, unknown when that run could not assess it, and otherwise a promise
 #| nothing yet shows.  Names are mapped short and long, as the file writes
 #| them.  Returns the map; the checks come from the caller or the record.
-sub mark-states(IZ4::Document $doc, IO::Path $root, :@checks = recorded-checks($root) --> Hash) is export {
+sub mark-states(IZ4::Intent::Document $doc, IO::Path $root, :@checks = recorded-checks($root) --> Hash) is export {
     my %outcomes;      # an invariant's name -> the outcome of each test that names it
     for @checks -> %check { %outcomes{$_}.push(%check<outcome>) for |(%check<invariants> // ()) }
 

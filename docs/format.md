@@ -157,7 +157,7 @@ on each card. A commit that moves a file is one the gate asks you to agree to.
 
 ## For tools
 
-The grammar is `lib/IZ4/CardGrammar.rakumod`, and the parser is that
+The grammar is `lib/IZ4/Intent/CardGrammar.rakumod`, and the parser is that
 grammar. `iz4 discover --json` gives each promise with its whole name and a
 digest of its exact words (rule `iz4-invariant/5`: the heading, then one
 line per field for WHEN, ALWAYS and PROTECTS, a list as its label and one

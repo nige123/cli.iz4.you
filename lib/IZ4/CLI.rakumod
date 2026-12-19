@@ -5,7 +5,7 @@ unit module IZ4::CLI;
 
 use IZ4::Settings;
 use IZ4::Register;
-use IZ4::Help;
+use IZ4::CLI::Help;
 use IZ4::CLI::Air;
 use IZ4::CLI::Attempt;
 use IZ4::Command::Init;

@@ -4,7 +4,7 @@ unit module IZ4::Command::Status;
 use IZ4::Settings;
 use IZ4;
 use IZ4::Register;
-use IZ4::Screen;
+use IZ4::CLI::Screen;
 use IZ4::CLI::Talk;
 use IZ4::Command::Status::Standing;
 

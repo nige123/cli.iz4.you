@@ -4,9 +4,9 @@ unit module IZ4::Command::Read;
 
 use IZ4::Settings;
 use IZ4;
-use IZ4::Document;
-use IZ4::Help;
-use IZ4::Screen;
+use IZ4::Intent::Document;
+use IZ4::CLI::Help;
+use IZ4::CLI::Screen;
 use IZ4::CLI::Talk;
 use IZ4::CLI::Marks;
 

@@ -1,13 +1,13 @@
-unit module IZ4::Agent;
+unit module IZ4::Agents::Packet;
 
 use IZ4;
-use IZ4::Document;
+use IZ4::Intent::Document;
 
 #| The agent packet: ONE canonical adherence protocol bundled here and
 #| printed by `iz4 agent` as a self-contained packet, the same for every
 #| agent and every harness.  CORE: deterministic, offline, and it knows no
 #| agent environment.  The files that point particular tools at it are
-#| written by IZ4::Integrations.  Nothing here proves that an agent read
+#| written by IZ4::Agents::Integrations.  Nothing here proves that an agent read
 #| anything or that software conforms - the wording keeps that distinction
 #| everywhere.
 
@@ -116,7 +116,7 @@ sub agent-error(Str $message) { X::IZ4.new(:$message).throw }
 #| file: it never invents a valid packet.
 sub agent-packet(IO::Path $iz4 --> Hash) is export {
     agent-error("{$iz4}: no such file") unless $iz4.f;
-    my $doc = IZ4::Document.load($iz4);
+    my $doc = IZ4::Intent::Document.load($iz4);
     if $doc.errors {
         agent-error("cannot build an agent packet from an invalid IZ4:\n"
             ~ $doc.errors.map({ "{$iz4}:{.line}: {.Str}" }).join("\n")

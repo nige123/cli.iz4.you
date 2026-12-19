@@ -5,7 +5,7 @@ use lib $?FILE.IO.parent.add('lib').Str;
 use Test;
 use IZ4Test;
 use IZ4;
-use IZ4::Coach;
+use IZ4::Intent::Coach;
 
 # No test here inherits a namespace from the machine it runs on.
 %*ENV<IZ4_NAMESPACE>:delete;

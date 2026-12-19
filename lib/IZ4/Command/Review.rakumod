@@ -3,8 +3,8 @@
 unit module IZ4::Command::Review;
 
 use IZ4;
-use IZ4::Review;
-use IZ4::Assist;
+use IZ4::Gate::Review;
+use IZ4::Agents::Assist;
 use IZ4::CLI::Talk;
 use IZ4::CLI::Progress;
 use IZ4::Command::Add;

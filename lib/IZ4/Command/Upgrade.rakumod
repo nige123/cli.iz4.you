@@ -3,8 +3,8 @@ unit module IZ4::Command::Upgrade;
 
 use IZ4::Settings;
 use IZ4;
-use IZ4::Help;
-use IZ4::Launcher;
+use IZ4::CLI::Help;
+use IZ4::Agents::Launcher;
 use IZ4::CLI::Talk;
 
 sub upgrade-command(Bool :$check = False) is export {

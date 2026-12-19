@@ -7,7 +7,7 @@ use lib $?FILE.IO.parent.add('lib').Str;
 use Test;
 use IZ4Test;
 use IZ4;
-use IZ4::Document;
+use IZ4::Intent::Document;
 
 my $dir = temp-dir;
 my $iz4 = init(:$dir, :for-what('Editable.'), :for-who('People with an editor.'), :namespace('shop.example.com'));
@@ -17,9 +17,9 @@ add-invariant($iz4, 'Nothing here needs a tool.', :name('no-tool.shop.example.co
 my $text = $iz4.slurp;
 ok $text.lines.grep({ .chars > 80 && !.starts-with('#') }) == 0, 'no line is longer than 80 columns';
 nok $text ~~ /<[{}<>\[\]]>/, 'no brackets, braces or angle markup';
-my $flat = IZ4::Document.parse($text.lines.map(*.trim-leading).join("\n") ~ "\n");
+my $flat = IZ4::Intent::Document.parse($text.lines.map(*.trim-leading).join("\n") ~ "\n");
 ok $flat.ok, 'indentation is only for the eye: a file with none reads the same';
-is $flat.invariant('no-tool.shop.example.com').canonical, IZ4::Document.parse($text).invariant('no-tool.shop.example.com').canonical, 'word for word';
+is $flat.invariant('no-tool.shop.example.com').canonical, IZ4::Intent::Document.parse($text).invariant('no-tool.shop.example.com').canonical, 'word for word';
 ok $text.encode('utf8').decode('utf8') eq $text, 'it is UTF-8';
 
 # a file written by hand in an editor, with its own wrapping and comments, reads back exactly
@@ -45,7 +45,7 @@ $hand.spurt(q:to/END/);
     END
 # the foundation is written by hand too, wrapped as the person likes
 $hand.spurt($hand.slurp.subst("IS FOR WHO?\nMe.\n", "IS FOR WHO?\nMe.\n\n" ~ foundation-block().subst("do not harm people, or help", "do not harm people,\n      or help")));
-my $doc = IZ4::Document.load($hand);
+my $doc = IZ4::Intent::Document.load($hand);
 ok $doc.ok, 'a hand-written file with its own line breaks is valid';
 is $doc.for-what, 'A thing I typed by hand, over three lines.', 'and reads as the person meant it';
 is $doc.invariant('keeps-working.shop.example.com').because, 'I said so.', 'with its PROTECTS';
