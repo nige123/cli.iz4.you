@@ -771,7 +771,8 @@ method !take-an-item($node, Int $line, Int $indent, Str $what, @items) {
 #| Words on a line under a field: they continue its last item, or its
 #| statement when it has no list.
 sub continue-the-words(Str $words, @statement, @items) {
-    if @items { @items[*-1] ~= " $words" } else { @statement.push: $words }
+    if @items { @items[*-1] ~= " $words" }
+    else      { @statement.push: $words }
 }
 
 #| A field is one statement or one flat list, never both and never empty;

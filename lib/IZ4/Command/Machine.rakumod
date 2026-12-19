@@ -78,7 +78,8 @@ sub why-the-name-cannot-be-used(IO::Path $path, IZ4::Document $doc, Str $id --> 
 #| A check's answer: the document for a program, else its lines; the exit
 #| code is the check's own.
 sub say-check(%result, Bool $json --> Int) {
-    if $json { say json-encode(%result) } else { .say for check-lines(%result) }
+    if $json { say json-encode(%result) }
+    else     { .say for check-lines(%result) }
     %result<exit_code>;
 }
 

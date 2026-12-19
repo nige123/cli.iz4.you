@@ -59,7 +59,8 @@ sub git(IO::Path $repo, *@args) { sh('git', '-C', $repo.Str, |@args) }
 sub copy-tree(IO::Path $from, IO::Path $to) {
     for $from.dir -> $f {
         my $t = $to.add($f.basename);
-        if $f.d { $t.mkdir; copy-tree($f, $t) } else { $t.parent.mkdir; $f.copy($t) }
+        if $f.d { $t.mkdir; copy-tree($f, $t) }
+        else    { $t.parent.mkdir; $f.copy($t) }
     }
 }
 

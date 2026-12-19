@@ -23,7 +23,8 @@ sub agent-status-command(Bool :$json = False, Bool :$strict = False, Str :$file)
     my IO::Path $path = (try resolve-target($file)) // IO::Path;   # no IZ4 here is a status, not an error
     my $root   = $path.defined ?? $path.parent !! $*CWD;
     my $wiring = Wiring.here($path, $root);
-    if $json { say json-encode($wiring.status) } else { $wiring.say-it }
+    if $json { say json-encode($wiring.status) }
+    else     { $wiring.say-it }
     ($strict && $wiring.needs-attention) ?? 1 !! 0;
 }
 
