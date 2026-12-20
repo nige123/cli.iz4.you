@@ -114,7 +114,7 @@ the full screen.
 | `lib/IZ4/Command/Test.rakumod` | `iz4 test`: a test for each invariant that has none |
 | `lib/IZ4/Command/Test/Words.rakumod` | what `iz4 test` says, apart from the logic that chooses it |
 | `lib/IZ4/Command/Test/Drafts.rakumod` | a test drafted with an agent, shown, and written only on a yes |
-| `lib/IZ4/Command/TUI.rakumod` | `iz4 tui`: the full screen, its demo, and its welcome again |
+| `lib/IZ4/Command/TUI.rakumod` | `iz4 tui`, and `iz4` alone at a terminal in a project: the full screen, its demo, and its welcome again |
 | `lib/IZ4/Command/Upgrade.rakumod` | `iz4 upgrade`: iz4, and the 321 it installed, brought up to date |
 | `lib/IZ4/Command/Upgrade/Words.rakumod` | what `iz4 upgrade` says, apart from the logic that chooses it |
 | `lib/IZ4/Gate.rakumod` | whether a change alters what the software promises, and whether a signed approval covers it |
