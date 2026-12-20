@@ -4,6 +4,7 @@ unit module IZ4::CLI::Progress;
 
 use IZ4::Settings;
 use IZ4::CLI::Help;
+use IZ4::CLI::Words;
 
 # ------------------------------------------------------------ the live line
 
@@ -63,7 +64,7 @@ class TestProgress {
         $!began = now;
         return self!bar() unless $!as-lines;
         say '';
-        say pretty("checking {tests($!total)} from the candidate tree ...");
+        say pretty(checking-from-the-candidate(tests($!total)));
     }
 
     #| A test that failed beside the others is run again alone before it is called broken.

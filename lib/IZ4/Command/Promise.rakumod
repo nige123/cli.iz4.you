@@ -53,7 +53,7 @@ sub governance-command(Str $stage, Str $which, Str $file) is export {
 
     my $inv = pick-invariant($doc, $which);
     if set-governance($path, $inv.id, $stage) eq 'unchanged' {
-        calm(already($inv.id, $stage), :$command, :next(['status' => 'where everything stands']));
+        calm(already($inv.id, $stage), :$command, :next(['status' => WHERE-EVERYTHING-STANDS]));
         return 0;
     }
     $stage eq 'established' ?? say-it-is-established($inv.id) !! say-it-is-exploring($inv.id, $which);
@@ -62,12 +62,12 @@ sub governance-command(Str $stage, Str $which, Str $file) is export {
 
 sub say-it-is-established(Str $id) {
     calm(is-established($id), :command<establish>, |WHAT-ESTABLISHED-MEANS,
-         :next(['test' => 'writes the test that is missing, if any', 'status' => 'where everything stands']));
+         :next(AFTER-ESTABLISHING.Array));
 }
 
 sub say-it-is-exploring(Str $id, Str $which) {
     calm(is-exploring($id), :command<explore>, |WHAT-EXPLORING-MEANS,
-         :next(['establish ' ~ $which => 'when its words are agreed']));
+         :next(['establish ' ~ $which => WHEN-ITS-WORDS-ARE-AGREED]));
 }
 
 #| With no name: which promises are exploring and which are established.
@@ -79,8 +79,8 @@ sub say-where-each-stands(IZ4::Intent::Document $doc, Str :$name!, Str :$command
     @body.push: those-exploring(@exploring.map(*.id))     if @exploring;
     @body.push: those-established(@established.map(*.id)) if @established;
     my @next;
-    @next.push: 'establish NAME' => 'when a promise is agreed' if @exploring;
-    @next.push: 'explore NAME' => 'to let one move again while it settles' if @established;
+    @next.push: 'establish NAME' => WHEN-A-PROMISE-IS-AGREED if @exploring;
+    @next.push: 'explore NAME'   => TO-LET-ONE-MOVE          if @established;
     calm(:$command, "$name, {how-they-stand(+@established, +@exploring)}", |@body, :@next);
     0;
 }

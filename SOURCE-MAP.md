@@ -24,7 +24,7 @@ Keyed by what someone wants to change, in the words they would use.
 | the status screen | `lib/IZ4/Command/Status/Standing.rakumod`; its sentences in `lib/IZ4/Command/Status/Words.rakumod` | `t/28-status.rakutest` | |
 | the mark before an invariant's name | `lib/IZ4/CLI/Marks.rakumod` | `t/28-status.rakutest` | |
 | the checklist `iz4 check` prints | `lib/IZ4/Command/Check.rakumod`; its sentences in `lib/IZ4/Command/Check/Words.rakumod` | `t/04-cli.rakutest`, `t/invariant-9.rakutest` | |
-| a help screen, or shell completion | `lib/IZ4/CLI/Help.rakumod` | `t/22-help.rakutest`, `t/29-human-first.rakutest` | |
+| a help screen, or shell completion | `lib/IZ4/CLI/Help.rakumod`; each command's help in `lib/IZ4/CLI/Help/Words.rakumod` | `t/22-help.rakutest`, `t/29-human-first.rakutest` | |
 | the words of a starter pack | `lib/IZ4/Intent/Pack.rakumod` | `t/29-human-first.rakutest` | the register's pack pages, which are changed first |
 | what an agent is told before it works | `lib/IZ4/Agents/Packet.rakumod` | `t/08-agent.rakutest` | |
 | the section iz4 keeps in CLAUDE.md and AGENTS.md, and the skill | `lib/IZ4/Agents/Integrations.rakumod` | `t/08-agent.rakutest` | |
@@ -63,6 +63,7 @@ commands share, and `Command/` holds one module for each command.
 | `lib/IZ4/CLI/Air.rakumod` | the blank row above and below what iz4 says on a terminal |
 | `lib/IZ4/CLI/Attempt.rakumod` | running a command: a mistake becomes one line and an exit code |
 | `lib/IZ4/CLI/Help.rakumod` | every help screen, the nearest command to a slip, and shell completion |
+| `lib/IZ4/CLI/Help/Words.rakumod` | every command's help topic, and the help screens' fixed lines, apart from how they are laid out |
 | `lib/IZ4/CLI/Marks.rakumod` | the mark before each invariant's name |
 | `lib/IZ4/CLI/Naming.rakumod` | a promise's name: its domain, its short form, finding the one a person typed |
 | `lib/IZ4/CLI/Progress.rakumod` | the one line shown while something slow runs |
@@ -70,6 +71,7 @@ commands share, and `Command/` holds one module for each command.
 | `lib/IZ4/CLI/Screen.rakumod` | one result said three ways: a screen, records, a document |
 | `lib/IZ4/CLI/Talk.rakumod` | asking, telling, the pipeline form, and the one-line refusal |
 | `lib/IZ4/CLI/Unseen.rakumod` | the record of exploring changes no person has seen yet |
+| `lib/IZ4/CLI/Words.rakumod` | what the shared parts say: naming a promise, running a command, asking a person, finding the repository |
 | `lib/IZ4/Command/Add.rakumod` | `iz4 add`: a promise put in, coached, in one line, or copied from elsewhere |
 | `lib/IZ4/Command/Add/Words.rakumod` | what `iz4 add` says, apart from the logic that chooses it |
 | `lib/IZ4/Command/Agents.rakumod` | `iz4 agent`: the packet, its entry points, and how strongly a harness is held |

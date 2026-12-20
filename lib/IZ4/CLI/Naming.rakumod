@@ -5,6 +5,7 @@ unit module IZ4::CLI::Naming;
 use IZ4;
 use IZ4::Intent::Document;
 use IZ4::CLI::Talk;
+use IZ4::CLI::Words;
 
 #| A promise's name as people say it: without the project's domain.
 sub short-name(Str $id, Str $domain --> Str) is export {
@@ -16,8 +17,8 @@ sub short-name(Str $id, Str $domain --> Str) is export {
 #| first line, or the option.  It is never asked for: every IZ4 says it.
 sub choose-namespace(IO::Path $path, Str :$namespace --> Str) {
     my $ns = project-namespace($path, :given($namespace));
-    user-error("the first line of {display-name($path)} names your domain: IZ4 your.domain") without $ns;
-    with namespace-problem($ns) -> $why { user-error("'$ns' cannot be a namespace: $why") if $why }
+    user-error(names-your-domain(display-name($path))) without $ns;
+    with namespace-problem($ns) -> $why { user-error(cannot-be-a-namespace($ns, $why)) if $why }
     $ns;
 }
 
@@ -32,7 +33,7 @@ sub choose-identity(IO::Path $path, Str $name? is copy, Str :$namespace, Str :$t
     return ($name, $known) if is-identity($name) && (!$known || $name.ends-with(".$known"));
 
     if is-identity($name) && $known {
-        note "note: $name is outside this project's namespace ($known); taken as the whole name";
+        note outside-the-namespace($name, $known);
         return ($name, Str);
     }
     my $ns = choose-namespace($path, :$namespace);
@@ -41,17 +42,15 @@ sub choose-identity(IO::Path $path, Str $name? is copy, Str :$namespace, Str :$t
 
 #| Ask a person at a terminal for the name, up to three times.
 sub ask-for-a-name(Str $known, Str :$for --> Str) {
-    user-error("an invariant needs a name: --name=a-few-words (lower case, joined by hyphens), which is how people and tools will refer to it")
-        unless interactive();
-    say "Name $for: a few lower-case words joined by hyphens, like owner-adjusted.";
-    say "The name is how people, tests and tools refer to it, and it never changes.";
+    user-error(A-NAME-IS-NEEDED) unless interactive();
+    .say for name-it($for);
     for ^3 {
-        my $answer = (ask("> ") // user-error('no name given')).trim;
+        my $answer = (ask("> ") // user-error(NO-NAME-GIVEN)).trim;
         my $trial  = is-identity($answer) ?? $answer !! $answer ~ '.' ~ ($known // 'example.com');
         return $answer if $answer ne '' && identity-problem($trial) eq '';
-        say $answer eq '' ?? 'A name, like owner-adjusted.' !! "'$answer' cannot be used: {identity-problem($trial)}";
+        say $answer eq '' ?? A-NAME-LIKE !! that-name-cannot-be-used($answer, identity-problem($trial));
     }
-    user-error('no name given');
+    user-error(NO-NAME-GIVEN);
 }
 
 #| The identity a person means, or what they typed when nothing matches:
@@ -71,6 +70,6 @@ sub pick-invariant(IZ4::Intent::Document $doc, Str $which) is export {
     my @starting = @own.grep({ .id.starts-with($which) || short(.id).starts-with($which) });
     return @starting[0] if @starting == 1;
 
-    user-error("no promise of this project is named '$which'") unless @starting;
-    user-error("'$which' could be any of {@starting.map({ short(.id) }).join(', ')}: say more of the name");
+    user-error(no-promise-named($which)) unless @starting;
+    user-error(could-be-any-of($which, @starting.map({ short(.id) })));
 }

@@ -94,3 +94,15 @@ sub re-home(Str $file, Str $id --> Str) is export {
 sub commit-the-withdrawal(Str $id --> Str) is export {
     "git add -A && git commit -m 'Withdraw $id: ...'  (say why, so the history explains it)";
 }
+
+# ------------------------------------------------------------ what comes next
+
+constant AFTER-ESTABLISHING is export = (
+    'test'   => 'writes the test that is missing, if any',
+    'status' => 'where everything stands',
+);
+
+constant WHEN-ITS-WORDS-ARE-AGREED is export = 'when its words are agreed';
+constant WHEN-A-PROMISE-IS-AGREED  is export = 'when a promise is agreed';
+constant TO-LET-ONE-MOVE           is export = 'to let one move again while it settles';
+constant WHERE-EVERYTHING-STANDS   is export = 'where everything stands';

@@ -11,6 +11,7 @@ use IZ4::Agents::Machine;
 use IZ4::CLI::Talk;
 use IZ4::CLI::Repository;
 use IZ4::CLI::Unseen;
+use IZ4::CLI::Words;
 
 sub print-as-json(%document --> Int) {
     say json-encode(%document);
@@ -85,8 +86,7 @@ sub say-check(%result, Bool $json --> Int) {
 
 sub check-action-command(Bool :$json = False, Str :$action, Str :$dir) is export {
     my $described = try Rakudo::Internals::JSON.from-json($action // $*IN.slurp);
-    user-error('check action reads one JSON object describing the action: operation, target, and optionally parameters, resource, repository, recipient, context')
-        unless $described ~~ Associative;
+    user-error(ONE-JSON-ACTION) unless $described ~~ Associative;
     say-check(check-action(%$described, :dir($dir.defined ?? $dir.IO !! $*CWD)), $json);
 }
 

@@ -5,8 +5,7 @@ unit module IZ4::CLI::Attempt;
 use IZ4;
 use IZ4::Agents::Launcher;
 use IZ4::CLI::Talk;
-
-constant INACTIVE-NOTE = 'The IZ4 intent is recorded, but harness enforcement is currently inactive.';
+use IZ4::CLI::Words;
 
 #| Run a command's body and leave with its exit code.  A mistake a person
 #| can put right is said in one line and exits 1.  A command that changes
@@ -63,7 +62,7 @@ sub what-became-of-the-iz4(Str $before --> Str) {
 #| that was just made: it is said, and the command still succeeds.
 sub make-sure-of-enforcement() {
     activate-enforcement();
-    CATCH { default { note "enforcement: {.message.lines.head}"; note INACTIVE-NOTE } }
+    CATCH { default { note "enforcement: {.message.lines.head}"; note ENFORCEMENT-INACTIVE } }
 }
 
 #| After a successful change of intent: make sure the environment driver
@@ -79,37 +78,27 @@ sub activate-enforcement() {
     my %result = ensure-enforcement(:root($path.parent));
     my %driver = %result<driver>;
     say-what-became-of-the-driver(%driver);
-    return say-inactive(why-no-driver(%driver)) if %driver<state> eq any(<failed too-old foreign>);
-    return say-inactive("321 {%driver<version>} could not activate enforcement ($_).") with %result<error>;
-    return say "enforcement: 321 {%driver<version>} found no agent harness here, so there is nothing to wire."
-        unless %result<detected>;
+    return say-inactive(why-no-driver(%driver<state>, %driver<note>)) if %driver<state> eq any(<failed too-old foreign>);
+    return say-inactive(could-not-activate(%driver<version>, $_)) with %result<error>;
+    return say no-harness-here(%driver<version>) unless %result<detected>;
     return if nothing-new-was-wired(%result);
 
     say '';
-    say "enforcement, as 321 {%driver<version>} wired it and read it back:";
+    say as-wired-and-read-back(%driver<version>);
     say "  $_" for driver-lines(%result<report>);
-    note INACTIVE-NOTE if !%result<active>;
+    note ENFORCEMENT-INACTIVE if !%result<active>;
 }
 
 sub say-what-became-of-the-driver(%driver) {
     given %driver<state> {
-        when 'installed' { say "321 {%driver<version>} installed at {%driver<path>}: the environment driver iz4 uses to activate enforcement." }
-        when 'updated'   { say "321 updated from {%driver<from>} to {%driver<version>} at {%driver<path>}." }
+        when 'installed' { say driver-installed-for-enforcement(%driver<version>, %driver<path>) }
+        when 'updated'   { say driver-updated-from(%driver<from>, %driver<version>, %driver<path>) }
     }
-}
-
-sub why-no-driver(%driver --> Str) {
-    my $why = do given %driver<state> {
-        when 'failed'  { "321 could not be installed ({%driver<note>})" }
-        when 'too-old' { "{%driver<note>}" }
-        default        { "321 was left alone ({%driver<note>})" }
-    };
-    "$why, so agent enforcement could not be activated.";
 }
 
 sub say-inactive(Str $why) {
     quiet($why);
-    quiet(INACTIVE-NOTE);
+    quiet(ENFORCEMENT-INACTIVE);
 }
 
 #| Wiring that was already in place and stayed so is nothing to tell a person.

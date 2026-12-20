@@ -7,6 +7,7 @@ use IZ4;
 use IZ4::Register;
 use IZ4::Git;
 use IZ4::CLI::Talk;
+use IZ4::CLI::Words;
 
 # ------------------------------------------------------------ the root
 
@@ -17,13 +18,11 @@ sub gate-root(Str $file --> IO::Path) is export {
     # no IZ4 here: if this is a repository whose HEAD has one, the gate's answer is that it is gone
     return repository-that-had-an-iz4() // $!.rethrow without $path;
 
-    user-error("the gate works on a repository root IZ4; {display-name($path)} is not named {ROOT-NAME}")
-        unless $path.basename eq ROOT-NAME;
+    user-error(not-the-root-iz4(display-name($path), ROOT-NAME)) unless $path.basename eq ROOT-NAME;
     my ($rc, $out, $) = git($path, 'rev-parse', '--show-toplevel');
-    user-error('not in a Git repository; the gate compares Git trees') if $rc != 0;
+    user-error(NOT-IN-GIT) if $rc != 0;
     my $root = $out.trim.IO;
-    user-error("{display-name($path)} is not at the repository root ({$root})")
-        unless $path.parent.resolve eq $root.resolve;
+    user-error(not-at-the-root(display-name($path), $root)) unless $path.parent.resolve eq $root.resolve;
     $root;
 }
 

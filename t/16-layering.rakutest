@@ -21,12 +21,12 @@ my $lib  = $root.add('lib');
 # ---- every module is in exactly one layer --------------------------------
 my @CORE        = <IZ4 IZ4::Intent::CardGrammar IZ4::Intent::Document IZ4::Git IZ4::Gate::Evidence IZ4::Gate::Review IZ4::Gate
                    IZ4::Agents::Machine IZ4::Agents::Packet IZ4::Register IZ4::Intent::Coach IZ4::Intent::Pack IZ4::Settings>;
-my @CONVENIENCE = <IZ4::Agents::Launcher IZ4::Agents::Assist IZ4::Agents::Integrations IZ4::CLI::Help IZ4::CLI::Screen>;
+my @CONVENIENCE = <IZ4::Agents::Launcher IZ4::Agents::Assist IZ4::Agents::Integrations IZ4::CLI::Help IZ4::CLI::Help::Words IZ4::CLI::Screen>;
 my @LEGACY      = <IZ4::Agents::LegacyHook>;
 # the command line itself: the table of commands, what the commands share, and one module for each
 # command or family of them.  Together they bring every layer together, as bin/iz4 did
 my @COMMANDS    = <IZ4::CLI IZ4::CLI::Air IZ4::CLI::Attempt IZ4::CLI::Marks IZ4::CLI::Naming IZ4::CLI::Progress
-                   IZ4::CLI::Repository IZ4::CLI::Talk IZ4::CLI::Unseen
+                   IZ4::CLI::Repository IZ4::CLI::Talk IZ4::CLI::Unseen IZ4::CLI::Words
                    IZ4::Command::Add IZ4::Command::Add::Words IZ4::Command::Agents IZ4::Command::Agents::Words IZ4::Command::Agents::Wiring IZ4::Command::Approve IZ4::Command::Approve::Words IZ4::Command::Check IZ4::Command::Check::Words IZ4::Command::Gate
                    IZ4::Command::Gate::Screens IZ4::Command::Gate::Words IZ4::Command::Init IZ4::Command::Init::Words IZ4::Command::Machine IZ4::Command::Promise IZ4::Command::Promise::Words
                    IZ4::Command::Read IZ4::Command::Read::Words IZ4::Command::Register IZ4::Command::Register::Words IZ4::Command::Review IZ4::Command::Review::Words IZ4::Command::Seen IZ4::Command::Seen::Words IZ4::Command::Settle IZ4::Command::Settle::Words

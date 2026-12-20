@@ -6,6 +6,7 @@ unit module IZ4::CLI;
 use IZ4::Settings;
 use IZ4::Register;
 use IZ4::CLI::Help;
+use IZ4::CLI::Help::Words;
 use IZ4::CLI::Air;
 use IZ4::CLI::Attempt;
 use IZ4::Command::Init;
@@ -65,10 +66,9 @@ sub say-how-it-is-called($topic, Bool :$json) {
     my $usage = $topic.usage.join(' ');
     my @odd = @*ARGS.grep(*.starts-with('-')).map({ .subst(/ '=' .* /, '') })
                     .grep({ $_ ne '--json' && !$usage.contains(.subst(/ ^ '--' ['/' | 'no-'] /, '--')) });
-    my $what = @odd ?? "iz4 {$topic.name} did not understand {@odd.join(', ')}"
-                    !! "iz4 {$topic.name} was not given what it needs";
+    my $what = @odd ?? did-not-understand($topic.name, @odd) !! not-given-what-it-needs($topic.name);
     return usage-as-json($what, "iz4 help {$topic.name}") if $json;
-    note "$what. Here is how it is called:";
+    note here-is-how($what);
     note help-topic($topic).trim-trailing;
 }
 
