@@ -36,7 +36,7 @@ Keyed by what someone wants to change, in the words they would use.
 | how a command asks, tells or refuses | `lib/IZ4/CLI/Talk.rakumod` | `t/29-human-first.rakutest`, `t/04-cli.rakutest` | |
 | the line shown while something slow runs | `lib/IZ4/CLI/Progress.rakumod` | `t/28-status.rakutest` | |
 | a time limit, a width, how much is shown before "and N more", a mark or a colour | `lib/IZ4/Settings.rakumod` | `t/28-status.rakutest`, `t/29-human-first.rakutest` | |
-| the full screen (`iz4 tui`): what it shows, its choices, its keys | `lib/IZ4/TUI/Draw.rakumod` for the home screen, `lib/IZ4/TUI/Choices.rakumod` for 0 to 4, `lib/IZ4/TUI/Session.rakumod` for keys and what each choice does; its sentences in `lib/IZ4/TUI/Words.rakumod` | `t/31-tui.rakutest` | |
+| the full screen (`iz4 tui`): what it shows, its choices, its keys | `lib/IZ4/TUI/Draw.rakumod` for the home screen, `lib/IZ4/TUI/Change/` for reading and signing a change, `lib/IZ4/TUI/Asking/` for a new promise, `lib/IZ4/TUI/Choices.rakumod` for 0 to 4, `lib/IZ4/TUI/Session.rakumod` for keys and what each choice does; its sentences in `lib/IZ4/TUI/Words.rakumod` | `t/31-tui.rakutest` | |
 | the welcome, or the mark it builds | `lib/IZ4/TUI/Welcome.rakumod`, `lib/IZ4/TUI/Mark.rakumod`; its timings in `lib/IZ4/Settings.rakumod` | `t/31-tui.rakutest` | |
 | the demo's story | `lib/IZ4/TUI/Demo.rakumod` | `t/31-tui.rakutest` | |
 | the blank row round a screen | `lib/IZ4/CLI/Air.rakumod` | `t/29-human-first.rakutest` | |
@@ -130,6 +130,12 @@ the full screen.
 | `lib/IZ4/Intent/Pack.rakumod` | the starter packs' words |
 | `lib/IZ4/Register.rakumod` | what is sent to the register, and how |
 | `lib/IZ4/Settings.rakumod` | every number iz4 paces or limits itself by, and the marks and colours it draws |
+| `lib/IZ4/TUI/Asking/Conversation.rakumod` | a new promise asked for in the full screen: iz4 add's own coach, run in the background, its questions brought to the screen |
+| `lib/IZ4/TUI/Asking/Draw.rakumod` | a new promise drawn: the card's three parts, what was said, the question and the answer being typed |
+| `lib/IZ4/TUI/Asking/Words.rakumod` | what the full screen says around a new promise |
+| `lib/IZ4/TUI/Change/Draw.rakumod` | a change of intent drawn while it is read, one item at a time, and the confirm over it |
+| `lib/IZ4/TUI/Change/Walk.rakumod` | a staged change read as iz4 approve reads it, walked one item at a time, and the yes recorded as approve records it |
+| `lib/IZ4/TUI/Change/Words.rakumod` | what the full screen says while a change is read and signed |
 | `lib/IZ4/TUI/Choices.rakumod` | the choices 0 to 4 for what is under the lens, each with its word and what it does |
 | `lib/IZ4/TUI/Demo.rakumod` | the demo: a made-up bakery's story, told in five scenes of the home screen |
 | `lib/IZ4/TUI/Draw.rakumod` | the home screen drawn from a Home: title, foundation, promises, card, feedback, choices, keys |

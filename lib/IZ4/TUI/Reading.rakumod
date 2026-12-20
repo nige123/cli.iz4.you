@@ -15,6 +15,7 @@ use IZ4::CLI::Naming;
 use IZ4::CLI::Repository;
 use IZ4::TUI::Home;
 use IZ4::TUI::Welcome;
+use IZ4::TUI::Change::Walk;
 
 #| The home screen for the IZ4 at a path, as the last run left it.
 sub home-from(IO::Path $iz4, Int :$lens = 0 --> Home) is export {
@@ -27,7 +28,8 @@ sub home-from(IO::Path $iz4, Int :$lens = 0 --> Home) is export {
         promise-of($inv, $doc.domain, %marks, %files, %said);
     });
     my $home = Home.new(:domain($doc.domain // ''), :person(first-name($root)),
-                        :foundation-intact($doc.foundation-intact), :@promises);
+                        :foundation-intact($doc.foundation-intact), :@promises,
+                        :change(change-standing($root)));
     $home.lens = ($lens max 0) min (@promises.end max 0);
     $home;
 }
@@ -47,6 +49,16 @@ sub promise-of($inv, $domain, %marks, %files, %said --> ShownPromise) {
         detail    => %said{$test} // '',
         exploring => $inv.exploring,
     );
+}
+
+#| Whether a staged change of intent waits on the person's yes, or has it
+#| and is ready to commit.  Read as the gate reads it, without running
+#| the tests: those run when the person reads the change.
+sub change-standing(IO::Path $root --> Str) {
+    my $gate = try run-gate($root, :staged, :!checks, :approvers(approvers-the-gate-uses()));
+    return '' without $gate;
+    return '' unless needs-agreement(%( changes => $gate<changes>, protections => $gate<protections> ));
+    ($gate<approval><status> // '') eq 'valid' ?? 'signed' !! 'waits';
 }
 
 #| What each failed test said when it last ran, by file.

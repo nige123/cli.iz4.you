@@ -10,6 +10,7 @@ use IZ4::TUI::Term;
 use IZ4::TUI::Home;
 use IZ4::TUI::Choices;
 use IZ4::TUI::Words;
+use IZ4::TUI::Change::Words;
 
 #| The mark before a promise, and its style, by what its last run showed.
 my constant MARK-LOOK = %(
@@ -67,6 +68,8 @@ sub draw-title(Canvas $cv, Home $home) {
 sub what-waits(Home $home --> List) {
     return (DEMO-NOTICE, 'dim')                     if $home.demo;
     return (n-broken($home.count('broken')), 'red') if $home.count('broken');
+    return (WAITS-ON-YOUR-YES, 'amber')              if $home.change eq 'waits';
+    return (SIGNED-READY, 'green')                   if $home.change eq 'signed';
     my $unchecked = $home.count('promised') + $home.count('unknown');
     return (n-unchecked($unchecked), 'amber') if $unchecked;
     return (NONE-OF-ITS-OWN-YET, 'dim') unless $home.promises;
@@ -165,7 +168,7 @@ sub draw-feedback(Canvas $cv, Home $home, Int $r, $now) {
         $cv.put($r, $c, $home.word ~ '▌', 'bold');
         return;
     }
-    return $cv.put($r, 1, '◉ ' ~ running-its-test($home.running) ~ spinner($now), 'amber') if $home.running;
+    return $cv.put($r, 1, '◉ ' ~ what-is-running($home.running) ~ spinner($now), 'amber') if $home.running;
     my $line = feedback-line($home, $now);
     $cv.put($r, 1, fit($line, $cv.cols - 2), feedback-style($line));
 }
@@ -173,6 +176,8 @@ sub draw-feedback(Canvas $cv, Home $home, Int $r, $now) {
 sub feedback-line(Home $home, $now --> Str) {
     return $home.flash if $home.flash && $now - $home.flash-at < TUI-FLASH-SECS;
     return $home.invite if $home.invite;
+    return the-change-waits(:later($home.later)) if $home.change eq 'waits';
+    return SIGNED-COMMIT-IT if $home.change eq 'signed';
     my $p = $home.lensed // return FIRST-PROMISE-AWAY;
     return all-held(+$home.promises) if $home.all-held;
     standing-of($p.name, $p.mark, $p.test);
@@ -187,26 +192,37 @@ sub feedback-style(Str $line --> Str) {
     }
 }
 
+sub what-is-running(Str $running --> Str) { $running eq 'change' ?? READING-THE-CHANGE !! running-its-test($running) }
+
 sub spinner($now --> Str) { ' ' ~ <. .. ...>[($now * 3).Int % 3] }
 
 # ------------------------------------------------------------ the choices
 
 sub draw-choices(Canvas $cv, Home $home, Int $top) {
-    my $title = ' ' ~ choices-title($home) ~ ' ';
-    my $inner = $cv.cols - 2;
-    $cv.put($top, 0, '┏━' ~ $title ~ '━' x ($inner - 1 - text-width($title)) ~ '┓', 'green');
-    for 1..5 -> $k { $cv.put($top + $k, 0, '┃', 'green'); $cv.put($top + $k, $cv.cols - 1, '┃', 'green') }
-    $cv.put($top + 6, 0, '┗' ~ '━' x $inner ~ '┛', 'green');
-    for choices-for($home) -> $choice { draw-choice($cv, $home, $choice, $top + 1 + $choice.number) }
+    draw-choice-box($cv, $top, choices-title($home), choices-for($home), $home.choice);
 }
 
-sub draw-choice(Canvas $cv, Home $home, Choice $choice, Int $r) {
-    my $chosen = $choice.number == $home.choice;
+#| A box of numbered choices under a title, with the cursor on one.  Any
+#| screen with choices draws them this way, so they look the same
+#| everywhere.  It is rows + 2 high.
+sub draw-choice-box(Canvas $cv, Int $top, Str $title, @choices, Int $chosen, Int :$rows = 5) is export {
+    my $named = ' ' ~ $title ~ ' ';
+    my $inner = $cv.cols - 2;
+    $cv.put($top, 0, '┏━' ~ $named ~ '━' x ($inner - 1 - text-width($named)) ~ '┓', 'green');
+    for 1..$rows -> $k { $cv.put($top + $k, 0, '┃', 'green'); $cv.put($top + $k, $cv.cols - 1, '┃', 'green') }
+    $cv.put($top + $rows + 1, 0, '┗' ~ '━' x $inner ~ '┛', 'green');
+    draw-choice($cv, $_, $_.number == $chosen, $top + 1 + $_.number) for @choices;
+}
+
+sub draw-choice(Canvas $cv, Choice $choice, Bool $chosen, Int $r) {
     $cv.put($r, 2, '❯', 'green+bold') if $chosen;
     $cv.put($r, 4, $choice.number ~ '.', $chosen ?? 'bold' !! 'dim');
     $cv.put($r, 8, $choice.label, $chosen ?? 'bold' !! '');
     $cv.put($r, 34, '/' ~ $choice.word, 'dim') if $choice.word;
 }
+
+#| The rule across the screen that parts one chunk from the next.
+sub rule-across(Canvas $cv, Int $r) is export { $cv.put($r, 0, '─' x $cv.cols, 'rule') }
 
 # ------------------------------------------------------------ the keys
 

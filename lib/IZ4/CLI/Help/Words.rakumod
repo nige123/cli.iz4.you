@@ -121,7 +121,7 @@ sub help-topics(--> List) is export {
 
     t('tui', 'The tool', 'the full screen: your promises, one at a time',
       ['iz4 tui', 'iz4 tui demo', 'iz4 tui welcome'],
-      'Your promises with a lens on one, and 0 to 4 for what to do about it; 0 is the main thing, the one Enter does. Arrows move the lens, / takes a word, ? shows the keys, Esc leaves. demo plays a made-up bakery; welcome shows the welcome again. Linux and macOS, on a terminal of 80 by 24 or more.',
+      'Your promises with a lens on one, and 0 to 4 for what to do; 0 is the one Enter does. A staged change is read one thing at a time and signed as iz4 approve signs; a new promise is asked for as iz4 add asks. Arrows move the lens, ? shows the keys, Esc leaves. demo plays a made-up bakery. Linux and macOS, 80 by 24 or more.',
       'iz4 tui'),
     t('version', 'The tool', 'which iz4 this is', ['iz4 version', 'iz4 version --brief'], '--brief prints the version alone, for a script.', 'iz4 version'),
     t('completion', 'The tool', 'tab completion for your shell',

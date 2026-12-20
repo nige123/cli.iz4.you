@@ -48,7 +48,14 @@ sub output-of-git(IO::Path $root, *@words --> Str) is export {
     $p.out.slurp(:close) ~ $p.err.slurp(:close);
 }
 
-sub wait-for-enter() {
+#| git commit, with the terminal: the person's editor for the message, and
+#| the gate's own words if it holds the commit.
+sub commit-with-git(IO::Path $root) is export {
+    run 'git', '-C', $root.Str, 'commit';
+    wait-for-enter();
+}
+
+sub wait-for-enter() is export {
     say '';
     say PRESS-TO-RETURN;
     $*IN.get;

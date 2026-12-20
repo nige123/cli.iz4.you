@@ -47,13 +47,13 @@ sub approve-command(Str :$base, Str :$candidate, Str :$sign, Str :$by, Str :$out
     record-the-yes($root, %gate, %signer, :$by, :$out, :$note);
 }
 
-sub what-is-proposed(%gate --> Hash) { %( changes => %gate<changes>, protections => %gate<protections> ) }
+sub what-is-proposed(%gate --> Hash) is export { %( changes => %gate<changes>, protections => %gate<protections> ) }
 
-sub failed-checks(%gate --> List) { %gate<checks>.grep({ .<outcome> eq 'failed' }).List }
+sub failed-checks(%gate --> List) is export { %gate<checks>.grep({ .<outcome> eq 'failed' }).List }
 
 #| Whether the only thing in the way is a test that fails, which a person
 #| can answer; a broken file or foundation is not theirs to agree away.
-sub only-failing-tests-block(%gate --> Bool) {
+sub only-failing-tests-block(%gate --> Bool) is export {
     so failed-checks(%gate) && !%gate<changes>.grep({ .<kind> eq any(<invalid foundation reused-name format-regressed>) });
 }
 
@@ -93,7 +93,7 @@ sub say-it-takes-a-person(IO::Path $root, %gate, @items --> Int) {
 #| is one question each.  A test that protects several promises and changed
 #| once is one question, not one for each promise it names: the same change
 #| asked three times teaches a person to say yes without reading.
-sub approve-items(%gate --> List) {
+sub approve-items(%gate --> List) is export {
     my @items = |%gate<changes>.map({ %( changes => ($_,), protections => (), files => (ROOT-NAME,), question => IS-THAT-RIGHT ) });
     @items.push: one-question-for($_) for changed-once(%gate<protections>);
     @items.List;
@@ -123,7 +123,7 @@ sub one-question-for(@protections --> Hash) {
 
 #| One item in words, and under a changed test the lines that changed in
 #| it: a person agreeing to a change is shown the change.
-sub approve-item-lines(IO::Path $root, %gate, %item --> List) {
+sub approve-item-lines(IO::Path $root, %gate, %item --> List) is export {
     my @protections = |%item<protections>;
     my @lines = @protections > 1 ?? one-test-for-several-promises(@protections) !! proposal-lines(%item);
     return @lines.List unless @protections;
@@ -186,7 +186,7 @@ sub the-answer-about(IO::Path $root, %gate, %item, Int :$tries = 0) {
     the-answer-about($root, %gate, %item, :tries($tries + 1));
 }
 
-sub show-the-whole-change(IO::Path $root, %gate, %item) {
+sub show-the-whole-change(IO::Path $root, %gate, %item) is export {
     my $diff = whole-change($root, %gate<base>, %gate<candidate>, %item<files>.list);
     say '';
     print $diff ne '' ?? $diff !! no-difference-in(%item<files>.list);
@@ -197,7 +197,7 @@ sub show-the-whole-change(IO::Path $root, %gate, %item) {
 
 #| Every item got a yes: record it against this exact tree, signed where
 #| the person has a key, and offer to send it where the commit will go.
-sub record-the-yes(IO::Path $root, %gate, %signer, Str :$by, Str :$out, Str :$note --> Int) {
+sub record-the-yes(IO::Path $root, %gate, %signer, Str :$by, Str :$out, Str :$note = '' --> Int) is export {
     my $who  = %signer<by> // $by // the-person-at-this-terminal($root);
     my %tree = repository => %gate<repository>, base => (%gate<base> eq 'none' ?? Str !! %gate<base>), candidate => %gate<candidate>;
     my %approval = approval-body(%tree, %gate<proposal_digest>, :by($who), :method(%signer ?? 'ssh-signature' !! 'terminal'), :$note);

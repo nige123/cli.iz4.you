@@ -39,8 +39,15 @@ class Home is export {
     has Bool $.paused     is rw = False;   # the demo's story, held where it is
     has      @.feed       is rw;        # the demo's story so far, a line each
     has Str  $.invite     is rw = '';   # a line of invitation, where feedback goes
+    has Str  $.change     is rw = '';   # a staged change of intent: '' none, waits (for a yes) or signed
+    has Bool $.later      is rw = False;   # the person chose to look around before reading it
 
     method lensed() { @!promises[$!lens] // ShownPromise }
+
+    #| Whether a staged change is what the choices are about: it waits on
+    #| the person, or is signed and ready to commit, and they have not
+    #| chosen to look around first.
+    method change-comes-first(--> Bool) { $!change ne '' && !$!later }
 
     method count(Str $mark --> Int) { +@!promises.grep(*.mark eq $mark) }
 

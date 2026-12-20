@@ -6,6 +6,7 @@
 unit module IZ4::TUI::Choices;
 
 use IZ4::TUI::Home;
+use IZ4::TUI::Change::Words;
 
 class Choice is export {
     has Int $.number;
@@ -17,6 +18,7 @@ class Choice is export {
 #| The choices for the home screen's present state.
 sub choices-for(Home $home --> List) is export {
     return demo-choices($home.paused) if $home.demo;
+    return change-choices($home.change) if $home.change-comes-first;
     my $p = $home.lensed // return no-promise-choices();
     given $p.mark {
         when 'broken'                   { broken-choices() }
@@ -28,6 +30,7 @@ sub choices-for(Home $home --> List) is export {
 #| The box's title: the name of what the choices are about.
 sub choices-title(Home $home --> Str) is export {
     return 'the demo' if $home.demo;
+    return THIS-CHANGE if $home.change-comes-first;
     ($home.lensed // return 'a first promise').name;
 }
 
@@ -65,6 +68,25 @@ sub no-promise-choices(--> List) {
              ('Read the foundation',   'foundation',  'read-the-foundation'));
 }
 
+#| A staged change of intent, waiting for the person's yes or signed and
+#| ready to commit.
+sub change-choices(Str $change --> List) {
+    my @first = $change eq 'signed' ?? (COMMIT-THE-CHANGE, 'commit', 'commit-the-change')
+                                    !! (READ-THIS-CHANGE,  'yes',    'read-the-change');
+    numbered(@first,
+             ($change eq 'signed' ?? SEE-WHAT-CHANGED !! SEE-THE-WHOLE-DIFF, 'diff', 'see-the-staged-diff'),
+             (RUN-ALL-THE-TESTS, 'all',   'run-all-tests'),
+             (NOT-NOW,           'later', 'look-around'));
+}
+
+#| While a change is read, one item at a time.
+sub walk-choices(--> List) is export {
+    numbered((YES-THAT-IS-RIGHT,  '',      'yes-to-this'),
+             (SEE-THE-WHOLE-DIFF, 'diff',  'see-this-diff'),
+             (OPEN-IN-THE-EDITOR, 'edit',  'edit-this'),
+             (NOT-YET-LEAVE-IT,   'later', 'not-yet'));
+}
+
 sub demo-choices(Bool $paused --> List) {
     numbered(('Show me what happens next', '',       'demo-next'),
              ($paused ?? 'Carry on with the story' !! 'Pause the story', 'pause', 'demo-pause'),
@@ -78,5 +100,6 @@ sub choice-for-word(Home $home, Str $word --> Choice) is export {
     my $w = $word.trim.subst(/^ '/'/, '').lc;
     return Choice if $w eq '';
     return Choice.new(:number(-1), :label('Leave'), :word<quit>, :action<leave>) if $w eq 'quit' | 'q' | 'exit';
-    choices-for($home).first({ .word eq $w }) // Choice;
+    my @also = $home.change && !$home.demo ?? change-choices($home.change) !! ();    # /yes still reads a change put off for later
+    (|choices-for($home), |@also).first({ .word eq $w }) // Choice;
 }

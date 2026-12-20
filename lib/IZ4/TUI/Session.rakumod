@@ -1,8 +1,10 @@
 # One full-screen session of iz4: the welcome, then the home screen, until
-# the person leaves.  Each turn takes the keys that came, sees whether a
-# test that was running has finished, moves the demo on, and draws.  Work
-# that takes time (a test) runs in the background, so the screen stays
-# alive and the person can still look around while it runs.
+# the person leaves.  From home a person can read a staged change of
+# intent one thing at a time and sign their yes to it, or make a new
+# promise one question at a time.  Each turn takes the keys that came,
+# sees whether work in the background has finished, moves the demo on,
+# and draws.  Work that takes time (a test, reading a change, the coach
+# thinking) runs in the background, so the screen stays alive.
 unit module IZ4::TUI::Session;
 
 use IZ4::Settings;
@@ -15,6 +17,11 @@ use IZ4::TUI::Reading;
 use IZ4::TUI::Demo;
 use IZ4::TUI::HandOver;
 use IZ4::TUI::Words;
+use IZ4::TUI::Change::Walk;
+use IZ4::TUI::Change::Draw;
+use IZ4::TUI::Change::Words;
+use IZ4::TUI::Asking::Conversation;
+use IZ4::TUI::Asking::Draw;
 
 class Session is export {
     has IO::Path $.iz4;                  # the project's IZ4; none in the demo
@@ -30,6 +37,10 @@ class Session is export {
     has          $!scene-at = now;
     has Bool     $!leaving = False;
     has          $!sized-at = 0;
+    has Str      $!screen  = 'home';     # home, change (read and signed) or asking (a new promise)
+    has          $!reading;              # the staged change, being read in the background
+    has ChangeWalk   $!walk;             # the change being read
+    has Conversation $!talk;             # the new promise being asked for
 
     method run() {
         $!home = self!read-home;
@@ -41,6 +52,8 @@ class Session is export {
         until $!leaving {
             self!take-the-keys;
             self!see-if-the-work-is-done;
+            self!see-if-the-change-is-read;
+            self!hear-the-coach;
             self!move-the-demo-on;
             self!draw;
             sleep TUI-FRAME;
@@ -82,13 +95,24 @@ class Session is export {
         my $cv = Canvas.new(:rows($!term.rows), :cols($!term.cols));
         return self!say-too-small($cv) if $cv.rows < TUI-MIN-ROWS || $cv.cols < TUI-MIN-COLS;
         my $ms = self!welcome-ms;
-        if $ms < welcome-length() { draw-welcome($cv, $ms, greeting-for($!home)) }
-        else {
-            draw-home($cv, $!home);
-            $cv.fade($_) for $ms < WELCOME-END ?? ^$cv.rows !! ();   # the home screen comes in quietly
-            $!welcome-began = Nil if $ms >= WELCOME-END;
+        return self!draw-the-welcome($cv, $ms) if $ms < welcome-length();
+        given $!screen {
+            when 'change' { draw-walk($cv, $!walk) }
+            when 'asking' { draw-asking($cv, $!talk) }
+            default       { self!draw-home($cv, $ms) }
         }
         $!term.draw($cv);
+    }
+
+    method !draw-the-welcome(Canvas $cv, Int $ms) {
+        draw-welcome($cv, $ms, greeting-for($!home));
+        $!term.draw($cv);
+    }
+
+    method !draw-home(Canvas $cv, Int $ms) {
+        draw-home($cv, $!home);
+        $cv.fade($_) for $ms < WELCOME-END ?? ^$cv.rows !! ();   # the home screen comes in quietly
+        $!welcome-began = Nil if $ms >= WELCOME-END;
     }
 
     method !say-too-small(Canvas $cv) {
@@ -106,6 +130,8 @@ class Session is export {
     #| One key.  While the welcome plays, any key ends it and does nothing else.
     method !take(Key $key) {
         return $!welcome-began = now - WELCOME-END / 1000 if self!welcoming;     # as if it had played to its end
+        return self!walk-key($key)   if $!screen eq 'change';
+        return self!asking-key($key) if $!screen eq 'asking';
         given $!home.mode {
             when 'keys' { $!home.mode = 'home' }
             when 'word' { self!word-key($key) }
@@ -163,7 +189,11 @@ class Session is export {
             when 'open-its-test'       { self!hand-over(the-test($p), { edit-at($!iz4.parent.add($p.test)) }) }
             when 'give-it-a-test'      { self!hand-over('iz4 test', { run-iz4('test', $p.id) }) }
             when 'change-its-words'    { self!hand-over('your editor', { edit-at($!iz4, $p.line) }) }
-            when 'new-promise'         { self!hand-over('iz4 add', { run-iz4('add') }) }
+            when 'new-promise'         { self!ask-for-a-promise }
+            when 'read-the-change'     { self!read-the-change }
+            when 'see-the-staged-diff' { self!show(output-of-git($!iz4.parent, 'diff', '--cached')) }
+            when 'look-around'         { $!home.later = True }
+            when 'commit-the-change'   { self!hand-over('git commit', { commit-with-git($!iz4.parent) }) }
             when 'see-its-history'     { self!show(history-of($!iz4, $p)) }
             when 'show-what-it-said'   { self!show(what-it-said($p)) }
             when 'see-what-changed'    { self!show(output-of-git($!iz4.parent, 'diff', 'HEAD')) }
@@ -184,6 +214,102 @@ class Session is export {
     }
 
     method !show(Str $text) { self!hand-over('reading', { read-in-the-pager($text) }) }
+
+    # ------------------------------------------------------------ a change, read and signed
+
+    #| Read the staged change in the background, its tests run as the gate
+    #| runs them; the walk begins when it is read.
+    method !read-the-change() {
+        return if $!work || $!reading;
+        my ($iz4, $domain) = ($!iz4, $!home.domain);
+        $!home.running = 'change';
+        $!reading = start { walk-the-change($iz4, :$domain) };
+    }
+
+    method !see-if-the-change-is-read() {
+        return unless $!reading && $!reading.status !~~ Planned;
+        my $read = $!reading;
+        ($!reading, $!home.running) = (Nil, '');
+        return $!home.say("? The change could not be read: {$read.cause.message}") if $read.status ~~ Broken;
+        return $!home.say($read.result) if $read.result ~~ Str;
+        ($!walk, $!screen) = ($read.result, 'change');
+    }
+
+    method !walk-key(Key $key) {
+        return self!confirm-key($key) if $!walk.confirming;
+        given $key.name {
+            when 'enter' { self!do-in-the-walk((walk-choices()[$!walk.choice] // return).action) }
+            when 'esc'   { self!leave-the-walk(CHANGE-NOT-READ) unless $!walk.back }
+            when 'char'  { $!walk.choice = +$key.text if $key.text ~~ /^ <[0..3]> $/ }
+        }
+    }
+
+    #| The confirm takes two keys: enter, once the person has had a moment
+    #| to see it, signs; esc goes back.  Nothing else does anything.
+    method !confirm-key(Key $key) {
+        given $key.name {
+            when 'enter' { self!sign if $!walk.may-sign }
+            when 'esc'   { $!walk.back }
+        }
+    }
+
+    method !do-in-the-walk(Str $action) {
+        given $action {
+            when 'yes-to-this'   { $!walk.yes-to-this }
+            when 'see-this-diff' { self!show($!walk.whole-diff) }
+            when 'edit-this'     { self!edit-what-is-read }
+            when 'not-yet'       { self!leave-the-walk(CHANGE-NOT-READ) }
+        }
+    }
+
+    #| The person's editor on the file the item is about.  A yes covers one
+    #| exact change, so after an edit the walk ends, to be read again.
+    method !edit-what-is-read() {
+        my $file = $!walk.file;
+        self!leave-the-walk(EDITED-READ-AGAIN, :hand-over({ edit-at($file) }));
+    }
+
+    #| Sign, with the terminal handed to approve's own way of recording a
+    #| yes, then home, where the change is now ready to commit.
+    method !sign() {
+        my $walk = $!walk;
+        self!leave-the-walk('', :hand-over({ sign-in-the-terminal($walk) }));
+        $!home.say($!home.change eq 'signed' ?? SIGNED-COMMIT-IT !! CHANGE-NOT-READ);
+    }
+
+    method !leave-the-walk(Str $said, :&hand-over) {
+        ($!walk, $!screen) = (ChangeWalk, 'home');
+        $!home.later = False;
+        self!hand-over('the change', &hand-over) with &hand-over;
+        $!home.say($said) if $said;
+    }
+
+    # ------------------------------------------------------------ a new promise
+
+    method !ask-for-a-promise() {
+        $!talk   = Conversation.new(:iz4($!iz4), :domain($!home.domain)).begin;
+        $!screen = 'asking';
+    }
+
+    method !hear-the-coach() {
+        return unless $!talk;
+        $!talk.take-what-was-said;
+        return unless $!talk.is-over;
+        my $talk = $!talk;
+        ($!talk, $!screen) = (Conversation, 'home');
+        $!home = self!read-home;
+        with $!home.promises.first(*.id eq $talk.added, :k) { $!home.lens = $_ }
+        $!home.say($talk.ended);
+    }
+
+    method !asking-key(Key $key) {
+        given $key.name {
+            when 'enter'            { $!talk.answer }
+            when 'esc' | 'ctrl-c'   { $!talk.leave }
+            when 'backspace'        { $!talk.typed = $!talk.typed.chop }
+            when 'char'             { $!talk.typed ~= $key.text }
+        }
+    }
 
     # ------------------------------------------------------------ tests
 
@@ -227,6 +353,17 @@ class Session is export {
         $!scene-at = now;
         $!home     = self!demo-home;
     }
+}
+
+# ------------------------------------------------------------ signing
+
+#| Record the yes with the terminal handed over: approve's own words, a
+#| key that may ask for its passphrase, and enter to come back.  If it
+#| cannot be recorded, the person reads why.
+sub sign-in-the-terminal(ChangeWalk $walk) {
+    CATCH { default { note "iz4 could not record your yes: {.message}"; wait-for-enter() } }
+    sign-what-was-read($walk);
+    wait-for-enter();
 }
 
 # ------------------------------------------------------------ what was said

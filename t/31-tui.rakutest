@@ -11,6 +11,10 @@ use IZ4::TUI::Demo;
 use IZ4::TUI::Reading;
 use IZ4::CLI::Repository;
 use IZ4::Settings;
+use IZ4::TUI::Change::Walk;
+use IZ4::TUI::Change::Draw;
+use IZ4::TUI::Asking::Conversation;
+use IZ4::TUI::Asking::Draw;
 
 # iz4 tui: the full screen.  Every frame is a function of a Home (or of
 # the time, for the welcome), so these tests draw states and read the
@@ -191,6 +195,66 @@ sub drawn(Home $home, Int :$rows = 24, Int :$cols = 80 --> Canvas) {
     is $rest.elems, 2, 'and is kept';
 }
 
+# ---- a staged change, on the home screen ----------------------------------------
+{
+    my $home = shop();
+    $home.promises[1].mark = 'held';         # nothing broken, so the change is what waits
+    $home.change = 'waits';
+    my $cv = drawn($home);
+    like $cv.line(0), / 'waits on your yes' $ /, 'a change that waits on the person says so in the title';
+    like $cv.text, / '◇ This change waits on your yes. Press 0 to read it, one thing at a time.' /, 'and the line under the card says how to read it';
+    like $cv.text, / '┏━ this change ━' /, 'the choices are about the change, which comes first';
+    like $cv.text, / '❯ 0.  Read this change' /, 'and 0 reads it';
+
+    $home.later = True;
+    $cv = drawn($home);
+    like $cv.text, / '┏━ charged-once ━' /, 'a person who chooses to look around first gets the promise\'s choices back';
+    like $cv.text, / 'still waits on your yes: type /yes to read it' /, 'and is told how to come back to the change';
+    is (choice-for-word($home, '/yes') // Choice).action, 'read-the-change', 'and /yes still reads it';
+
+    $home = shop();
+    $home.promises[1].mark = 'held';
+    $home.change = 'signed';
+    $cv = drawn($home);
+    like $cv.line(0), / 'your yes is recorded' $ /, 'once signed, the title says the yes is recorded';
+    like $cv.text, / '❯ 0.  Commit the change' /, 'and 0 commits the change';
+}
+
+# ---- reading a change, one thing at a time -------------------------------------
+{
+    my @items = %( question => 'Is that right?', files => ('IZ4',) ), %( question => 'Is that right?', files => ('IZ4',) );
+    my @shown = ('IS FOR WHAT changes', '  before: Selling bread.', '  after:  Selling bread online.'),
+                ('PROMISE refund-paid.shop.example.com revised', '  before: within 5 days', '  after:  within 10 days');
+    my $walk = ChangeWalk.new(:domain<shop.example.com>, :@items, :@shown);
+    my $cv = Canvas.new(:rows(24), :cols(80));
+    draw-walk($cv, $walk, 0);
+    ok $cv.text.lines.all.chars <= 80, 'the walk fits 80 columns';
+    like $cv.line(2), / 'This change alters 2 things. Read each one; nothing is signed until the end.' /, 'it says how much there is to read, and that nothing is signed on the way';
+    like $cv.line(3), / '● ○' .* '1 of 2' $ /, 'and how far the person has come';
+    like $cv.line(5), / 'IS FOR WHAT changes' /, 'one item at a time, in approve\'s own words';
+    like $cv.text, / '┏━ 1 of 2 ━' .* '❯ 0.  Yes, that is right' /, '0 says yes to this one item';
+    like $cv.text, / '3.  Not yet: leave it staged' /, 'and the person can always leave it for now';
+
+    $walk.yes-to-this(100e0);
+    is $walk.at, 1, 'a yes moves on to the next item';
+    nok $walk.confirming, 'and signs nothing';
+    $walk.yes-to-this(100e0);
+    ok $walk.confirming, 'after the last item comes the confirm';
+    nok $walk.may-sign(100.1e0), 'a key pressed before the person could see the confirm does not sign';
+    ok $walk.may-sign(100e0 + TUI-CONFIRM-SETTLE), 'once they have seen it, enter signs';
+
+    draw-walk($cv, $walk, 0);
+    like $cv.text, / 'Sign your yes to 2 changes:' /, 'the confirm says what is signed';
+    like $cv.text, / '✓ PROMISE refund-paid.shop.example.com revised' /, 'each item in a line';
+    like $cv.text, / 'No signing key is set up here' /, 'and says plainly when the yes will not be signed';
+    like $cv.line(23), / 'enter signs · esc goes back · no other key does anything' /, 'only two keys do anything';
+
+    ok $walk.back, 'esc leaves the confirm';
+    is ($walk.confirming, $walk.at), (False, 1), 'and goes back to the last item';
+    ok $walk.back, 'esc again goes back an item';
+    nok $walk.back, 'and from the first item, esc ends the walk';
+}
+
 # ---- a real project -----------------------------------------------------------
 if have-git() {
     my $config = temp-dir.add('gitconfig');
@@ -230,6 +294,65 @@ if have-git() {
     run-tests-of($r.add('IZ4'), 'refund-paid.shop.example.com');
     $home = home-from($r.add('IZ4'));
     is $home.promises.map(*.mark).join(' '), 'promised broken', 'once a test changes, an old result is not carried over as held';
+
+    # a staged change of intent waits on the person's yes
+    my $iz4 = $r.add('IZ4');
+    $r.add('t/refund.t').spurt("# refund-paid.shop.example.com\nexit 0\n");
+    run 'git', '-C', $r.Str, 'add', '-A';
+    run 'git', '-C', $r.Str, 'commit', '-q', '-m', 'the shop';
+    is home-from($iz4).change, '', 'with nothing staged, nothing waits';
+    $iz4.spurt($iz4.slurp.subst('A customer is charged once.', 'A customer is charged once, never twice.'));
+    run 'git', '-C', $r.Str, 'add', 'IZ4';
+    is home-from($iz4).change, 'waits', 'a staged change to an established promise waits on the person\'s yes';
+    my $walk = walk-the-change($iz4, :domain<shop.example.com>);
+    ok $walk ~~ ChangeWalk, 'reading it gives a walk';
+    is $walk.count, 1, 'with one item for the one promise changed';
+    like $walk.lines.head, / 'charged-once.shop.example.com' /, 'said as approve says it';
+    $r.add('t/charged-once.t').spurt("# charged-once.shop.example.com\nexit 1\n");
+    run 'git', '-C', $r.Str, 'add', 't/charged-once.t';         # the staged change is what is read
+    like walk-the-change($iz4), / '✕ This change is held: t/charged-once.t fails' /, 'a change whose test fails is held, not offered for a yes';
+
+    # a new promise, asked for one question at a time
+    my $talk = Conversation.new(:$iz4, :domain<shop.example.com>).begin;
+    answer-when-asked($talk, 'stock is shown to a customer');
+    answer-when-asked($talk, 'A customer is never shown more stock than is on the shelf.');
+    answer-when-asked($talk, 'y');
+    answer-when-asked($talk, "a customer's trust that what they order exists");
+    my $cv = Canvas.new(:rows(24), :cols(80));
+    wait-for-a-question($talk);
+    draw-asking($cv, $talk);
+    like $cv.text, / 'Add it as a promise? [Y/n]' /, 'the coach\'s own last question: the person decides';
+    like $cv.line(3), / 'ALWAYS    ✓ A customer is never shown more stock than is on the shelf.' /, 'the card fills in as it is answered';
+    answer-when-asked($talk, '');
+    answer-when-asked($talk, 'Stock Honest');
+    wait-for-a-question($talk);
+    like $talk.told.tail[1], / 'cannot be used' /, 'a name that cannot be used is said so, and asked again';
+    answer-when-asked($talk, 'stock-honest');
+    wait-until-over($talk);
+    is $talk.added, 'stock-honest.shop.example.com', 'the promise is added under its name';
+    like $iz4.slurp, / 'PROMISE stock-honest.shop.example.com' .* 'CHANGES REQUIRE no approval' /, 'exploring, as iz4 add adds it';
+
+    my $before = $iz4.slurp;
+    my $left = Conversation.new(:$iz4, :domain<shop.example.com>).begin;
+    wait-for-a-question($left);
+    $left.leave;
+    wait-until-over($left);
+    like $left.ended, / 'Nothing was added' /, 'a person who leaves a promise out is told nothing was added';
+    is $iz4.slurp, $before, 'and nothing was';
+}
+
+sub wait-for-a-question(Conversation $talk) {
+    for ^400 { $talk.take-what-was-said; last if $talk.waits-for-the-person || $talk.is-over; sleep 0.025 }
+}
+
+sub answer-when-asked(Conversation $talk, Str $said) {
+    wait-for-a-question($talk);
+    $talk.typed = $said;
+    $talk.answer;
+}
+
+sub wait-until-over(Conversation $talk) {
+    for ^400 { $talk.take-what-was-said; last if $talk.is-over; sleep 0.025 }
 }
 
 done-testing;

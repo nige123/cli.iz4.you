@@ -198,6 +198,13 @@ constant TUI-MIN-COLS is export = 80;
 constant TUI-FRAME      is export = 0.05;
 constant TUI-FLASH-SECS is export = 8;
 
+#| Seconds the confirm is on the screen before enter can sign.  A key
+#| pressed before the person could see what they are signing never signs.
+constant TUI-CONFIRM-SETTLE is export = 0.6;
+
+#| How many of the coach's lines a new promise's screen shows at once.
+constant TUI-TOLD-ROWS is export = 6;
+
 #| The welcome, in milliseconds from its start.  Slow enough to read:
 #| each part has time to be seen and its name read, and the brand is held
 #| at the end.  A person sits at the top first, head, arms and legs: 0,
