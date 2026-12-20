@@ -137,27 +137,27 @@ sub drawn(Home $home, Int :$rows = 24, Int :$cols = 80 --> Canvas) {
     draw-welcome($cv, WELCOME-SHOWN + 10, $g);
     my $grey = $cv.text;
     my $alone = Canvas.new(:rows(24), :cols(80));
-    draw-mark($alone, 2, 22, MARK-SIZE);
+    draw-mark($alone, 0, 18, MARK-SIZE);
     is $grey, $alone.text, 'then the whole mark, and nothing else';
     is $cv.text.comb.grep(* ne ' ' | "\n").unique.join, '◆', 'drawn one diamond a cell';
     is $cv.style-at(12, 40), 'dim', 'grey, before anything is named';
 
     draw-welcome($cv, WELCOME-NAMED + 10, $g);
     like $cv.text, / '0  humans first' /, 'then 0, humans first, is named';
-    is $cv.style-at(2, 39), 'bright+bold', 'and the person at the top is lit';
-    is $cv.style-at(10, 56), 'dim', 'the others still grey';
+    is $cv.style-at(2, 37), 'bright+bold', 'and the person at the top is lit';
+    is $cv.style-at(10, 59), 'dim', 'the others still grey';
     unlike $cv.text, / 'do no harm' /, 'one invariant at a time';
 
     draw-welcome($cv, WELCOME-NAMED + WELCOME-BEAT + 10, $g);
     like $cv.text, / '1  do no harm' /, '1, do no harm, is the person at the right';
-    is $cv.style-at(10, 56), 'bright+bold', 'lit as it is named';
-    is $cv.style-at(2, 39), 'green', 'and the one before it stays green';
+    is $cv.style-at(10, 59), 'bright+bold', 'lit as it is named';
+    is $cv.style-at(2, 37), 'green', 'and the one before it stays green';
     unlike $cv.text, / 'humans first' /, 'its name gives way to the next';
 
     draw-welcome($cv, WELCOME-NAMED + 4 * WELCOME-BEAT + 10, $g);
     like $cv.text, / '4  binding' /, 'the heart is named last: 4, binding';
     is $cv.style-at(12, 40), 'bright+bold', 'and lit';
-    is $cv.style-at(10, 56), 'green', 'with the four people green around it';
+    is $cv.style-at(10, 59), 'green', 'with the four people green around it';
 
     draw-welcome($cv, WELCOME-GREEN + 400, $g);
     is $cv.text, $alone.text, 'then the whole mark alone, its names gone';

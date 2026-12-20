@@ -34,8 +34,9 @@ sub less-motion(--> Bool) is export {
     so $v eq '0' | 'no' | 'off';
 }
 
-#| Ready the welcome before its clock starts: the mark worked out.
-sub ready-the-welcome() is export { ready-the-mark(MARK-SIZE) }
+#| Ready the welcome before its clock starts: the mark worked out, at
+#| both its sizes.
+sub ready-the-welcome() is export { ready-the-mark($_) for MARK-SIZE, BRAND-MARK-SIZE }
 
 #| How long the welcome runs, in milliseconds, before home takes over.
 sub welcome-length(--> Int) is export { less-motion() ?? WELCOME-STILL !! WELCOME-LAND }
@@ -99,10 +100,10 @@ my constant BRAND-WORDS = 6;
 #| The mark under the brand: iz4, what it is for, the person, and their
 #| promises as the last check left them.
 sub draw-brand(Canvas $cv, Greeting $g) {
-    my $top  = (($cv.rows - mark-rows(MARK-SIZE) - BRAND-WORDS) div 2) max 0;    # the mark and its words, centred together
-    my $left = ($cv.cols - MARK-SIZE) div 2;
-    draw-mark($cv, $top, $left, MARK-SIZE);
-    my $r = $top + mark-rows(MARK-SIZE) + 1;
+    my $top  = (($cv.rows - mark-rows(BRAND-MARK-SIZE) - BRAND-WORDS) div 2) max 0;    # the mark and its words, centred together
+    my $left = ($cv.cols - BRAND-MARK-SIZE) div 2;
+    draw-mark($cv, $top, $left, BRAND-MARK-SIZE);
+    my $r = $top + mark-rows(BRAND-MARK-SIZE) + 1;
     $cv.centre($r,     'iz4', 'bold');
     $cv.centre($r + 1, STRAPLINE);
     $cv.centre($r + 3, welcome-to($g.domain, $g.person), 'dim');

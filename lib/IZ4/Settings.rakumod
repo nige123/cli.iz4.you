@@ -220,9 +220,12 @@ constant WELCOME-LAND  is export = 10300;   # after a pause to read the brand, t
 constant WELCOME-END   is export = 10800;
 constant WELCOME-STILL is export = 4000;    # with motion turned down: the brand alone, this long
 
-#| How wide the mark is drawn, in columns.  A row is two columns' worth,
-#| so at 36 it is 18 rows: the brand's six rows of words fit under it.
-constant MARK-SIZE is export = 36;
+#| How wide the mark is drawn, in columns; a row is two columns' worth.
+#| At 44 it is 22 rows, with a row for each invariant's name under it, and
+#| draws the brand's shapes cleanly.  Under the brand it is 36, 18 rows,
+#| so the brand's six rows of words fit too.
+constant MARK-SIZE       is export = 44;
+constant BRAND-MARK-SIZE is export = 36;
 
 #| In the demo, seconds a scene is shown before the story moves on by
 #| itself (0 moves it on at once; paused, it waits).
