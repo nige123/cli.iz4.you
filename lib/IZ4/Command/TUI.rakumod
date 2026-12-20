@@ -2,7 +2,8 @@
 # screen: the project's promises, the lens on one, and 0 to 4 for what to
 # do about it.  `iz4 tui demo` plays a made-up bakery; `iz4 tui welcome`
 # shows the welcome again.  Every command still works without it.  `iz4`
-# alone plays the welcome the first time too, before its help.
+# alone opens it too, at a terminal in a project; elsewhere it plays the
+# welcome the first time, before its help.
 unit module IZ4::Command::TUI;
 
 use IZ4;
@@ -20,6 +21,12 @@ sub tui-command(Str :$file, Bool :$demo = False, Bool :$welcome = False) is expo
     my IO::Path $iz4 = (try resolve-target($file)) // IO::Path;
     return refuse-plainly(THERE-IS-NO-IZ4-YET) without $iz4;
     Session.new(:$iz4, :$welcome).run;
+}
+
+#| Whether `iz4` alone opens the full screen here: a terminal that can
+#| show it, in a project with an IZ4.
+sub the-full-screen-fits-here(--> Bool) is export {
+    screen-supported() && (try resolve-target()).defined;
 }
 
 #| The welcome, the first time iz4 is run alone at a terminal: with the

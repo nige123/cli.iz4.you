@@ -80,10 +80,16 @@ sub usage-as-json(Str $message, Str $next) {
                        error   => %( code => 'usage', message => $message, next => $next ) ));
 }
 
-#| 'iz4' alone, and 'iz4 help': the first screen.  'iz4 help add': one
-#| command.  'iz4 help more': the rest.  Always short.  The first time
-#| 'iz4' alone is run at a terminal, the welcome plays before it.
-multi MAIN() { welcome-the-first-time-here(); print pretty(help-index()); exit 0 }
+#| 'iz4' alone, at a terminal in a project: the full screen, as 'iz4 tui'.
+#| Anywhere else (no IZ4 here, a pipe, an agent), the help's first screen,
+#| after the welcome the first time at a terminal.  'iz4 help': that first
+#| screen always.  'iz4 help add': one command.  'iz4 help more': the rest.
+multi MAIN() {
+    return attempt { tui-command() } if the-full-screen-fits-here();
+    welcome-the-first-time-here();
+    print pretty(help-index());
+    exit 0;
+}
 multi MAIN('help', *@words) {
     my ($text, $known) = help-for(@words);
     if $known { print pretty($text); exit 0 }
