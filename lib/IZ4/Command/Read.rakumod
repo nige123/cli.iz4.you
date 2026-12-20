@@ -9,6 +9,7 @@ use IZ4::CLI::Help;
 use IZ4::CLI::Screen;
 use IZ4::CLI::Talk;
 use IZ4::CLI::Marks;
+use IZ4::Command::Read::Words;
 
 # ------------------------------------------------------------ the foundation
 
@@ -17,31 +18,26 @@ use IZ4::CLI::Marks;
 sub foundation-command(Str $file?, Bool :$restore = False) is export {
     return restore-the-foundation(resolve-target($file)) if $restore;
 
-    head('foundation', 'the words every IZ4 carries') if pretty-on();
+    head('foundation', THE-WORDS-EVERY-IZ4-CARRIES) if pretty-on();
     mark-solid(%( |FOUNDATION-CARD.map({ .<id> => 'held' }) ));   # the foundation is always held: a closed diamond, never the title's mark
-    say 'The foundation:';
+    say THE-FOUNDATION;
     for (FOUNDATION-CARD) -> %card {
-        my $is-zero = %card<id> eq INVARIANT-ZERO ?? 'Invariant Zero: the foundation of the foundation' !! '';
+        my $is-zero = %card<id> eq INVARIANT-ZERO ?? INVARIANT-ZERO-IS !! '';
         say sprintf('  %d  %-26s%s', %card<legacy>, %card<id>, $is-zero).trim-trailing;
     }
     say '';
     print pretty(foundation-block());
     say '';
-    say "(sha256 of the foundation text: {FOUNDATION-CARD-DIGEST.substr(0, SHORT-ID)}; every IZ4 carries it word for word, and no project can change it)";
+    say the-foundation-digest(FOUNDATION-CARD-DIGEST.substr(0, SHORT-ID));
     0;
 }
 
 sub restore-the-foundation(IO::Path $path --> Int) {
     my $name = display-name($path);
-    my $what = do given restore-foundation($path) {
-        when 'unchanged' { "  · $name: the foundation is already there, word for word" }
-        when 'written'   { "  ✓ $name: wrote the foundation after IS FOR WHO?" }
-        when 'replaced'  { "  ✓ $name: replaced the foundation with its current words" }
-        when 'tidied'    { "  ✓ $name: the foundation was right; the comments around it are brought up to date" }
-    };
+    my $what = restored(restore-foundation($path), $name);
     my $doc = check-doc($path);
-    answer('foundation restore', $name, [pretty($what), "    now: {$doc.foundation-status}"],
-           [$doc.foundation-intact ?? pretty('The foundation holds, word for word.') !! next-line('iz4 check')]);
+    answer('foundation restore', $name, [pretty($what), now-it-is($doc.foundation-status)],
+           [$doc.foundation-intact ?? pretty(THE-FOUNDATION-HOLDS) !! next-line('iz4 check')]);
     $doc.foundation-intact ?? 0 !! 1;
 }
 
@@ -112,20 +108,20 @@ sub log-command(Str $file?, Bool :brief($brief-flag) = False) is export {
     # the pipeline form: date, revision, subject, tab-separated
     if brief-wanted($brief-flag) { print $text.lines.map({ .split('  ', 3).join("\t") ~ "\n" }).join; return 0 }
 
-    head('log', 'the history of the IZ4') if pretty-on();
+    head('log', THE-HISTORY) if pretty-on();
     print $text;
     0;
 }
 
 sub diff-command(*@args) is export {
     my $file = @args && looks-like-file(@args[0]) ?? @args.shift !! Str;
-    user-error("diff takes at most two revisions") if @args > 2;
+    user-error(AT-MOST-TWO) if @args > 2;
     my ($rc, $out, $err) = diff-result(resolve-target($file), |@args);
     if $rc == 127 { say $err.trim; return 0 }      # no Git: informational, like log
     # a revision Git does not know is said in iz4's words, with where to find one
-    user-error("{@args.map({ "'$_'" }).join(' or ')} is not a revision here; 'iz4 log' lists the IZ4's") if $rc == 128;
+    user-error(not-a-revision(@args)) if $rc == 128;
 
-    head('diff', 'what changed in the IZ4') if pretty-on();
+    head('diff', WHAT-CHANGED) if pretty-on();
     print $out;
     note $err.trim if $err.trim ne '';
     $rc;

@@ -8,6 +8,7 @@ use IZ4::Gate::Evidence;
 use IZ4::CLI::Talk;
 use IZ4::CLI::Progress;
 use IZ4::Command::Test::Drafts;
+use IZ4::Command::Test::Words;
 
 sub test-command(*@which, Str :$file, Str :$lang, Bool :$list = False, Bool :$draft = True) is export {
     my $path = resolve-target($file);
@@ -47,10 +48,9 @@ sub list-the-evidence(IZ4::Intent::Document $doc, IO::Path $path --> Int) {
     });
     my $some-have-none = so @own.grep({ %evidence<state>{.id} eq 'none' });
     answer('test list', display-name($path),
-        @own ?? [@rows] !! ["  No project invariants yet; 'iz4 add' finds one."],
-        [|para("named: a reviewed test names it; drafted: an agent's draft awaiting review; scaffolded: the born-red placeholder; none: nothing."),
-         |para("Evidence that an invariant holds is a test that would fail if it stopped being true; a name alone is not that.")],
-        [$some-have-none ?? next-line('iz4 test', 'a test for each invariant that has none') !! next-line('nothing waits on you')]);
+        @own ?? [@rows] !! [NO-INVARIANTS-YET],
+        [|WHAT-THE-STATES-MEAN.map({ |para($_) })],
+        [$some-have-none ?? next-line('iz4 test', A-TEST-FOR-EACH) !! next-line(NOTHING-WAITS-ON-YOU)]);
     0;
 }
 
@@ -59,15 +59,14 @@ sub list-the-evidence(IZ4::Intent::Document $doc, IO::Path $path --> Int) {
 #| The invariants named on the command line, by their full names.
 sub those-asked-for(IZ4::Intent::Document $doc, IO::Path $path, @which --> List) {
     my $name = display-name($path);
-    my @only = @which.map({ resolve-identity($doc, $_) // user-error("no invariant '$_' in $name; 'iz4 test list' shows the names") });
-    for @only { user-error("no invariant $_ in $name of its own to test") unless $doc.invariant($_) }
+    my @only = @which.map({ resolve-identity($doc, $_) // user-error(no-invariant-to-test($_, $name)) });
+    for @only { user-error(not-its-own($_, $name)) unless $doc.invariant($_) }
     @only.List;
 }
 
 sub language-for(IO::Path $root, Str $asked-for --> Str) {
     my $language = $asked-for // detect-language($root);
-    user-error("no scaffold for language '$language'; --lang takes one of {LANGUAGES.join(', ')}")
-        unless so $language eq any(LANGUAGES);
+    user-error(no-scaffold-for($language, LANGUAGES)) unless so $language eq any(LANGUAGES);
     $language;
 }
 
@@ -75,28 +74,28 @@ sub language-for(IO::Path $root, Str $asked-for --> Str) {
 
 sub say-what-was-drafted(Chunks $chunks, @drafted, Str $language, $seconds) {
     $chunks.next;
-    say "  Drafted {counted(+@drafted, 'test')} ($language) in {clock($seconds.Int)}, each marked for review on its first line:";
+    say drafted(+@drafted, $language, clock($seconds.Int));
     say "    $_[0]  ($_[1])" for @drafted;
-    say "  A draft is not evidence until you have read it, run it, seen that it can fail, and deleted that line.";
+    say A-DRAFT-IS-NOT-EVIDENCE;
 }
 
 sub say-what-was-scaffolded(Chunks $chunks, @scaffolded, Str $language, Bool :$asking) {
     $chunks.next;
-    say "  Scaffolded {counted(+@scaffolded, 'test')} ($language), each failing until you write the assertion:";
+    say scaffolded(+@scaffolded, $language);
     say "    $_[0]  ($_[1])" for @scaffolded;
-    say "  A scaffold is not evidence: 'iz4 check' counts it only once its placeholder is gone.";
-    say "  On a terminal with an agent (IZ4_AGENT_CMD), 'iz4 test' drafts the real test for you to approve." unless $asking;
+    say A-SCAFFOLD-IS-NOT-EVIDENCE;
+    say AN-AGENT-COULD-DRAFT unless $asking;
 }
 
 sub say-nothing-was-written(Chunks $chunks, @only) {
     $chunks.next;
-    return say "  Nothing to write: every invariant already has a test naming it, or its file exists ('iz4 test list')." unless @only;
-    say "  Nothing to write: {@only.join(', ')} already ha{@only == 1 ?? 's' !! 've'} a test naming it (or its file exists).";
+    return say NOTHING-TO-WRITE unless @only;
+    say already-has-a-test(@only);
 }
 
 #| The first file that still needs its assertion, or a draft to read.
 sub the-one-next-step(@drafted, @scaffolded --> Str) {
-    return next-line("read {@drafted[0][0]}", 'run it, see that it can fail, then delete its first line') if @drafted;
-    return next-line("write the assertion in {@scaffolded[0][0]}", 'until then it fails, on purpose')   if @scaffolded;
+    return next-line(read-it(@drafted[0][0]), RUN-IT-SEE-IT-FAIL)                     if @drafted;
+    return next-line(write-the-assertion-in(@scaffolded[0][0]), IT-FAILS-ON-PURPOSE) if @scaffolded;
     next-line('iz4 status');
 }

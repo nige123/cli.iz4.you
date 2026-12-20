@@ -87,16 +87,20 @@ commands share, and `Command/` holds one module for each command.
 | `lib/IZ4/Command/Promise.rakumod` | one promise changed: its WHEN, what it protects, established, exploring, withdrawn |
 | `lib/IZ4/Command/Promise/Words.rakumod` | what `when`, `protects`, `establish`, `explore` and `withdraw` say, apart from the logic that chooses it |
 | `lib/IZ4/Command/Read.rakumod` | the commands that only read: foundation, invariants, show, log, version |
+| `lib/IZ4/Command/Read/Words.rakumod` | what `iz4 foundation`, `iz4 log` and `iz4 diff` say, apart from the logic that chooses it |
 | `lib/IZ4/Command/Register.rakumod` | `iz4 register`, `report` and `badge` |
+| `lib/IZ4/Command/Register/Words.rakumod` | what `iz4 register`, `iz4 report` and `iz4 badge` say, apart from the logic that chooses it |
 | `lib/IZ4/Command/Review.rakumod` | `iz4 review`: a change read against the invariants, for a person to decide |
 | `lib/IZ4/Command/Seen.rakumod` | `iz4 seen`: a person looks at the exploring changes nobody has seen |
 | `lib/IZ4/Command/Settle.rakumod` | a failing protecting test: which is right, the software or the promise |
+| `lib/IZ4/Command/Settle/Words.rakumod` | what is said while a person settles a failing test: the software or the promise, apart from the logic that chooses it |
 | `lib/IZ4/Command/Status.rakumod` | `iz4 status`: the command itself |
 | `lib/IZ4/Command/Status/Standing.rakumod` | where an IZ4 stands, found out once and said three ways |
 | `lib/IZ4/Command/Status/Words.rakumod` | what `iz4 status` says, apart from the logic that chooses it |
 | `lib/IZ4/Command/Suggest.rakumod` | `iz4 suggest`: candidates from an agent's reading, or from a starter pack |
 | `lib/IZ4/Command/Suggest/Words.rakumod` | what `iz4 suggest` says, and how each pack is introduced, apart from the logic that chooses it |
 | `lib/IZ4/Command/Test.rakumod` | `iz4 test`: a test for each invariant that has none |
+| `lib/IZ4/Command/Test/Words.rakumod` | what `iz4 test` says, apart from the logic that chooses it |
 | `lib/IZ4/Command/Test/Drafts.rakumod` | a test drafted with an agent, shown, and written only on a yes |
 | `lib/IZ4/Command/Upgrade.rakumod` | `iz4 upgrade`: iz4, and the 321 it installed, brought up to date |
 | `lib/IZ4/Gate.rakumod` | whether a change alters what the software promises, and whether a signed approval covers it |

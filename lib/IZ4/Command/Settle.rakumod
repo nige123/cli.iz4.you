@@ -11,6 +11,7 @@ use IZ4::Gate::Evidence;
 use IZ4::Agents::Launcher;
 use IZ4::Agents::Assist;
 use IZ4::CLI::Talk;
+use IZ4::Command::Settle::Words;
 
 #| An invariant's test fails: the software and the IZ4 disagree, and only
 #| the person knows which is right.  One invariant at a time, one question
@@ -30,7 +31,7 @@ sub settle-one-test(IO::Path $root, %check --> Bool) {
     my $doc = check-doc($root.add(ROOT-NAME));
     my @own = %check<invariants>.grep({ $doc.invariant($_).defined });
     unless @own {
-        say "{%check<file>} fails, and it stands for the foundation ({%check<invariants>.join(', ')}): that part is the software's to put right.";
+        say it-stands-for-the-foundation(%check);
         return False;
     }
     for @own -> $id {
@@ -47,7 +48,7 @@ sub settle-one-invariant(IO::Path $root, $doc, %check, Str $id --> Bool) {
         when 'i' { bring-the-promise-up-to-date($root, $doc, %check, $id) }
         when 'w' { withdraw-the-promise($root, $doc, $id) }
         when 's' { keep-the-promise(%check, $id) }
-        default  { say 'No answer, so nothing changed.'; False }
+        default  { say NO-ANSWER; False }
     }
 }
 
@@ -55,11 +56,11 @@ sub settle-one-invariant(IO::Path $root, $doc, %check, Str $id --> Bool) {
 
 sub show-the-disagreement(IO::Path $path, %check, Str $id) {
     say '';
-    say pretty("The software and the IZ4 disagree about $id.");
+    say pretty(they-disagree($id));
     say '';
     print pretty(the-promise-as-its-card-says-it($path, $id).join("\n") ~ "\n");
     say '';
-    say pretty("✗ {%check<file>} fails");
+    say pretty(it-fails(%check<file>));
     say "    $_" for what-the-test-said(%check).head(TEST-LINES-SHOWN);
     say '';
 }
@@ -88,17 +89,14 @@ sub what-the-test-said(%check --> List) {
 
 #| s, i or w; anything else after three tries is no answer.
 sub which-is-right(--> Str) {
-    say 'Which is right?';
-    say '  s  the promise: the software should keep it, and I will fix the software';
-    say '  i  the software: bring the promise up to date';
-    say '  w  neither needs it any more: withdraw the promise';
+    .say for WHICH-IS-RIGHT;
     my $answer = '';
     for ^3 {
-        my $said = ask('[s/i/w] ');
+        my $said = ask(S-I-OR-W);
         last without $said;
         $answer = $said.trim.lc.substr(0, 1);
         last if $answer eq any(<s i w>);
-        say 'Type s, i or w.';
+        say TYPE-S-I-OR-W;
     }
     $answer;
 }
@@ -109,8 +107,8 @@ sub which-is-right(--> Str) {
 #| software has not caught up yet.
 sub keep-the-promise(%check, Str $id --> Bool) {
     say '';
-    say pretty("✓ You kept $id. The promise stands; the software has to catch up.");
-    say "  Fix it and commit again: {%check<file>} will say when it holds.";
+    say pretty(you-kept($id));
+    say fix-it(%check<file>);
     False;
 }
 
@@ -121,10 +119,10 @@ sub withdraw-the-promise(IO::Path $root, $doc, Str $id --> Bool) {
     git($path, 'add', '--', ROOT-NAME);
     for remove-tests($root, %tests<remove>) {
         git($path, 'add', '-A', '--', $_);
-        say "Removed $_.";
+        say removed($_);
     }
     say '';
-    say pretty("✓ $id is withdrawn; its name is retired, and Git keeps its words.");
+    say pretty(withdrawn($id));
     True;
 }
 
@@ -135,20 +133,20 @@ sub bring-the-promise-up-to-date(IO::Path $root, $doc, %check, Str $id --> Bool)
     my $draft = what-an-agent-would-say($root, $doc.invariant($id), %check, $id);
     say '';
     if $draft.defined {
-        say 'It could say:';
+        say IT-COULD-SAY;
         say "  $draft";
     }
-    my $said = ask($draft.defined ?? "Enter keeps that; or type the words you mean.\n> " !! "What should it say now?\n> ");
+    my $said = ask($draft.defined ?? ENTER-KEEPS-THAT !! WHAT-SHOULD-IT-SAY);
     return False without $said;
     my $words = $said.trim eq '' ?? ($draft // '') !! $said.trim;
     if $words eq '' {
-        say 'No words, so nothing changed.';
+        say NO-WORDS;
         return False;
     }
     revise-invariant($path, $id, $words);
     git($path, 'add', '--', ROOT-NAME);
     say '';
-    say pretty("✓ $id now says: $words");
+    say pretty(now-says($id, $words));
     offer-to-take-out-its-old-test($root, $doc, %check, $id);
     True;
 }
@@ -158,7 +156,7 @@ sub bring-the-promise-up-to-date(IO::Path $root, $doc, %check, Str $id --> Bool)
 sub what-an-agent-would-say(IO::Path $root, $promise, %check, Str $id) {
     return Str unless agent-reachable();
     try {
-        say "Asking {agent-label()} what is true of the software now ...";
+        say asking-what-is-true(agent-label());
         agent-reword($root, :$id, text => $promise.text, because => ($promise.because // ''), failure => (%check<detail> // ''))
     }
 }
@@ -169,7 +167,7 @@ sub offer-to-take-out-its-old-test(IO::Path $root, $doc, %check, Str $id) {
     my $file = %check<file>;
     my $names-another = so $doc.invariants.grep({ .id.defined && .id ne $id && names-identity(($root.add($file).slurp), .id) });
     return if $names-another;
-    return unless yes-no(ask("$file checks the old words. Take it out, so a new one can be written ('iz4 test')? [Y/n] "), :default);
+    return unless yes-no(ask(take-out-the-old-test($file)), :default);
     git($root.add(ROOT-NAME), 'rm', '-q', '-f', '--', $file);
-    say "Removed $file.";
+    say removed($file);
 }
