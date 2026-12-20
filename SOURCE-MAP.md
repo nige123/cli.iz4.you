@@ -135,12 +135,12 @@ the full screen.
 | `lib/IZ4/TUI/Draw.rakumod` | the home screen drawn from a Home: title, foundation, promises, card, feedback, choices, keys |
 | `lib/IZ4/TUI/HandOver.rakumod` | handing the terminal to the editor, a pager or an iz4 command, and taking it back |
 | `lib/IZ4/TUI/Home.rakumod` | the home screen's state as plain data: the promises, the lens, the choice, the feedback |
-| `lib/IZ4/TUI/Mark.rakumod` | the iz4 mark in half blocks: its five diamonds and frame, at any size |
+| `lib/IZ4/TUI/Mark.rakumod` | the iz4 mark, angular in whole cells: its five diamonds, its frame, and the person at its heart, at any size |
 | `lib/IZ4/TUI/Palette.rakumod` | the full screen's colours, said as this terminal can show them |
 | `lib/IZ4/TUI/Reading.rakumod` | a real project read into a Home, and one promise's test run and remembered honestly |
 | `lib/IZ4/TUI/Session.rakumod` | one full-screen session: the welcome, the keys, the work in the background, the frames |
 | `lib/IZ4/TUI/Term.rakumod` | the terminal: raw keys in through a child it can stop, a canvas of cells out |
-| `lib/IZ4/TUI/Welcome.rakumod` | the welcome: 0 to 4 build the mark, then the brand, as a function of the time |
+| `lib/IZ4/TUI/Welcome.rakumod` | the welcome: a person, then 1 to 4 come together into the mark, then the brand, as a function of the time |
 | `lib/IZ4/TUI/Words.rakumod` | what the full screen says, apart from the logic that chooses it |
 | `lib/IZ4/Words.rakumod` | what the core says: finding the IZ4, writing to it, naming and withdrawing promises, upgrading iz4, and the prompts an agent is given when it drafts |
 

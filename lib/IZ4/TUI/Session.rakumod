@@ -68,6 +68,7 @@ class Session is export {
 
     method !begin-welcome() {
         return unless $!welcome || $!demo || !welcomed-before();
+        ready-the-welcome();
         $!welcome-began = now;
         mark-welcomed() unless $!demo;
     }

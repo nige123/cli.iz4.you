@@ -198,21 +198,28 @@ constant TUI-FRAME      is export = 0.05;
 constant TUI-FLASH-SECS is export = 8;
 
 #| The welcome, in milliseconds from its start.  Calm: each part has time
-#| to be seen.  0 to 4 each bring one foundation invariant to its place in
-#| the mark, a beat apart; then the frame draws, the mark beats once, the
-#| brand is said, and the mark goes to its corner of the home screen.
-constant WELCOME-BEAT    is export = 550;    # between one invariant and the next
-constant WELCOME-FRAME   is export = 2800;   # the frame draws between the five
-constant WELCOME-WHOLE   is export = 3300;   # the whole mark, and its one beat
-constant WELCOME-BRAND   is export = 4400;   # iz4, the strapline, the person's promises
-constant WELCOME-LAND    is export = 5600;   # the mark goes to its corner
-constant WELCOME-END     is export = 6000;
+#| to be seen.  A person comes first, head, arms and legs; then 1 to 4
+#| each bring one foundation invariant in from its own side to its corner,
+#| a beat apart.  When all four are together the mark is whole and beats
+#| once, the brand is said, and the mark goes to its corner of home.
+constant WELCOME-PART    is export = 400;    # between the person's head, arms and legs
+constant WELCOME-CORNERS is export = 1300;   # the first corner sets out
+constant WELCOME-BEAT    is export = 450;    # between one corner setting out and the next
+constant WELCOME-GLIDE   is export = 400;    # a corner's way in to its place
+constant WELCOME-WHOLE   is export = 3100;   # all four are together: the mark is whole, and beats once
+constant WELCOME-BRAND   is export = 4200;   # iz4, the strapline, the person's promises
+constant WELCOME-LAND    is export = 5400;   # the mark goes to its corner
+constant WELCOME-END     is export = 5800;
 constant WELCOME-STILL   is export = 2500;   # with motion turned down: the brand alone, this long
 
 #| How wide the mark is drawn, in columns (each column one pixel, each
 #| row two): large while it is built, smaller under the brand.
 constant MARK-LARGE is export = 40;
-constant MARK-SMALL is export = 32;
+constant MARK-SMALL is export = 36;
+
+#| How far a corner comes from as it glides in, in rows and in columns.
+constant GLIDE-ROWS is export = 8;
+constant GLIDE-COLS is export = 20;
 
 #| In the demo, seconds a scene is shown before the story moves on by
 #| itself (0 moves it on at once; paused, it waits).

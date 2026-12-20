@@ -9,6 +9,7 @@ use IZ4::TUI::Welcome;
 use IZ4::TUI::Demo;
 use IZ4::TUI::Reading;
 use IZ4::CLI::Repository;
+use IZ4::Settings;
 
 # iz4 tui: the full screen.  Every frame is a function of a Home (or of
 # the time, for the welcome), so these tests draw states and read the
@@ -125,18 +126,29 @@ sub drawn(Home $home, Int :$rows = 24, Int :$cols = 80 --> Canvas) {
     my $g  = Greeting.new(:domain<shop.example.com>, :person<Sam>, :held(3), :others(1));
     my $cv = Canvas.new(:rows(24), :cols(80));
 
-    draw-welcome($cv, 300, $g);
-    like $cv.text, / '0  humans first' /, '0 brings humans first, the heart of the mark';
-    unlike $cv.text, / 'do no harm' /, 'and nothing else yet';
+    draw-welcome($cv, 100, $g);
+    like $cv.text, / '0  humans first' /, 'it begins with a person: 0, humans first';
+    like $cv.text, / '▀██▀' /, 'whose head comes first';
+    unlike $cv.text, / '▀▀▀▀▀▀██▀▀▀▀▀▀' /, 'before their arms';
+    draw-welcome($cv, 900, $g);
+    like $cv.text, / '▀▀▀▀▀▀██▀▀▀▀▀▀' /, 'then their arms, held out';
+    unlike $cv.text, / 'do no harm' /, 'and no corner yet';
 
-    draw-welcome($cv, 1300, $g);
-    like $cv.text, / '1  do no harm' /, '1 brings do no harm';
+    draw-welcome($cv, WELCOME-CORNERS + 100, $g);
+    unlike $cv.text, / 'do no harm' /, 'a corner on its way in is not named yet';
+    draw-welcome($cv, WELCOME-CORNERS + WELCOME-GLIDE, $g);
+    like $cv.text, / '1  do no harm' /, '1 brings do no harm, named once it is in its place';
+    unlike $cv.text, / 'human agency' /, 'one at a time';
+
+    draw-welcome($cv, WELCOME-WHOLE - 60, $g);
     like $cv.text, / '2  human agency' /, '2 brings human agency';
-    unlike $cv.text, / 'honesty' /, 'one at a time';
-
-    draw-welcome($cv, 2900, $g);
     like $cv.text, / '3  honesty' /, '3 brings honesty';
-    like $cv.text, / '4  binding' /, 'and 4 binding: all five are in place';
+    like $cv.text, / '4  binding' /, 'and 4 binding: all four have come together';
+    like $cv.text, / '▀██▀' /, 'around the person';
+
+    draw-welcome($cv, WELCOME-WHOLE + 50, $g);
+    unlike $cv.text, / '▀██▀' /, 'then the mark is whole, and the person is its heart';
+    is $cv.line(0).trim, '██', 'with every corner inside the screen, the top one to its point';
 
     draw-welcome($cv, 4500, $g);
     like $cv.text, / 'iz4' \n .* 'what your software is for, who it is for, and what must stay true.' /, 'then the brand, and what iz4 is for';
