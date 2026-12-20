@@ -19,6 +19,7 @@
         "IZ4::CLI::Help": "lib/IZ4/CLI/Help.rakumod",
         "IZ4::CLI::Help::Words": "lib/IZ4/CLI/Help/Words.rakumod",
         "IZ4::Intent::Document": "lib/IZ4/Intent/Document.rakumod",
+        "IZ4::Intent::Words": "lib/IZ4/Intent/Words.rakumod",
         "IZ4::Gate::Evidence": "lib/IZ4/Gate/Evidence.rakumod",
         "IZ4::Gate": "lib/IZ4/Gate.rakumod",
         "IZ4::Git": "lib/IZ4/Git.rakumod",

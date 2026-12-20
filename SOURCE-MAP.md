@@ -11,7 +11,7 @@ Keyed by what someone wants to change, in the words they would use.
 | To change | Go to | Its tests | Changes with it |
 |---|---|---|---|
 | what an IZ4 file may hold, and what the parser accepts | `lib/IZ4/Intent/CardGrammar.rakumod`, then `lib/IZ4/Intent/Document.rakumod` | `t/26-cards.rakutest`, `t/01-document.rakutest` | `docs/format.md`, `IZ4-CONFORMANCE.md` |
-| what the parser says when a file is wrong | `lib/IZ4/Intent/Document.rakumod` | `t/01-document.rakutest`, `t/26-cards.rakutest` | |
+| what the parser says when a file is wrong | `lib/IZ4/Intent/Words.rakumod` for the words, `lib/IZ4/Intent/Document.rakumod` for when each is said | `t/01-document.rakutest`, `t/26-cards.rakutest` | |
 | the foundation's words, or how a file is given them | `lib/IZ4.rakumod` | `t/05-foundation.rakutest` | `docs/foundation.md` |
 | how a file's digest is worked out | `lib/IZ4.rakumod` | `t/06-register.rakutest` | the register reads the same rule |
 | which changes the gate asks a person about | `lib/IZ4/Gate.rakumod` | `t/14-gate.rakutest`, `t/25-governance.rakutest`, `t/27-bench.rakutest` | `docs/gate.md` |
@@ -116,6 +116,7 @@ commands share, and `Command/` holds one module for each command.
 | `lib/IZ4/Intent/CardGrammar.rakumod` | the promise-card form, as a grammar |
 | `lib/IZ4/Intent/Coach.rakumod` | the questions that turn a draft into a promise, one at a time |
 | `lib/IZ4/Intent/Document.rakumod` | one IZ4 file, read: its purpose, people and invariants, and every mistake in it with its line |
+| `lib/IZ4/Intent/Words.rakumod` | what the parser says: each problem it finds in an IZ4 with the step that clears it, and why a name cannot be used |
 | `lib/IZ4/Intent/Pack.rakumod` | the starter packs' words |
 | `lib/IZ4/Register.rakumod` | what is sent to the register, and how |
 | `lib/IZ4/Settings.rakumod` | every number iz4 paces or limits itself by, and the marks and colours it draws |
