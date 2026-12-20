@@ -6,6 +6,7 @@ use IZ4::TUI::Home;
 use IZ4::TUI::Draw;
 use IZ4::TUI::Choices;
 use IZ4::TUI::Welcome;
+use IZ4::TUI::Mark;
 use IZ4::TUI::Demo;
 use IZ4::TUI::Reading;
 use IZ4::CLI::Repository;
@@ -127,39 +128,41 @@ sub drawn(Home $home, Int :$rows = 24, Int :$cols = 80 --> Canvas) {
     my $cv = Canvas.new(:rows(24), :cols(80));
 
     draw-welcome($cv, 100, $g);
-    like $cv.text, / '0  humans first' /, 'it begins with a person: 0, humans first';
-    like $cv.text, / '▀██▀' /, 'whose head comes first';
-    unlike $cv.text, / '▀▀▀▀▀▀██▀▀▀▀▀▀' /, 'before their arms';
-    draw-welcome($cv, 900, $g);
-    like $cv.text, / '▀▀▀▀▀▀██▀▀▀▀▀▀' /, 'then their arms, held out';
-    unlike $cv.text, / 'do no harm' /, 'and no corner yet';
+    like $cv.text, / '0  humans first' /, 'it begins with the heart: 0, humans first';
+    is $cv.style-at(12, 40), 'pale', 'light green, while the mark is not yet whole';
+    unlike $cv.text, / 'do no harm' /, 'nobody has come yet';
 
-    draw-welcome($cv, WELCOME-CORNERS + 100, $g);
-    unlike $cv.text, / 'do no harm' /, 'a corner on its way in is not named yet';
-    draw-welcome($cv, WELCOME-CORNERS + WELCOME-GLIDE, $g);
-    like $cv.text, / '1  do no harm' /, '1 brings do no harm, named once it is in its place';
-    unlike $cv.text, / 'human agency' /, 'one at a time';
+    draw-welcome($cv, WELCOME-FIRST + 10, $g);
+    like $cv.text, / '1  do no harm' /, 'then a person sits at the top: 1, do no harm';
+    is $cv.line(0).trim, '▄▄', 'the top of their head first';
+    unlike $cv.text, / 'human agency' /, 'one person at a time';
 
-    draw-welcome($cv, WELCOME-WHOLE - 60, $g);
-    like $cv.text, / '2  human agency' /, '2 brings human agency';
-    like $cv.text, / '3  honesty' /, '3 brings honesty';
-    like $cv.text, / '4  binding' /, 'and 4 binding: all four have come together';
-    like $cv.text, / '▀██▀' /, 'around the person';
+    draw-welcome($cv, WELCOME-TOGETHER - 10, $g);
+    like $cv.text, / '2  human agency' /, '2 human agency sits at the right';
+    like $cv.text, / '3  honesty' /, '3 honesty at the bottom';
+    like $cv.text, / '4  binding' /, 'and 4 binding at the left';
+
+    draw-welcome($cv, WELCOME-TOGETHER + 100, $g);
+    unlike $cv.text, / 'binding' /, 'as the four come in together their names give way';
 
     draw-welcome($cv, WELCOME-WHOLE + 50, $g);
-    unlike $cv.text, / '▀██▀' /, 'then the mark is whole, and the person is its heart';
-    is $cv.line(0).trim, '██', 'with every corner inside the screen, the top one to its point';
+    my $whole = $cv.text;
+    my $alone = Canvas.new(:rows(24), :cols(80));
+    draw-mark($alone, 2, 22, MARK-SIZE);
+    is $whole, $alone.text, 'when their feet touch, the mark is whole: exactly the mark, nothing else';
+    draw-welcome($cv, WELCOME-WHOLE + 400, $g);
+    is $cv.style-at(12, 40), 'green+bold', 'and its heart turns green';
 
-    draw-welcome($cv, 4500, $g);
+    draw-welcome($cv, WELCOME-BRAND + 100, $g);
     like $cv.text, / 'iz4' \n .* 'what your software is for, who it is for, and what must stay true.' /, 'then the brand, and what iz4 is for';
     like $cv.text, / 'shop.example.com · welcome, Sam' /, 'it welcomes the person by name';
     like $cv.text, / '◆ ◆ ◆ ◇   3 held when last checked · 1 not shown held yet' /, 'and shows their promises only as the last check left them';
 
-    draw-welcome($cv, 4500, Greeting.new(:domain<new.example.com>, :held(0), :others(2)));
+    draw-welcome($cv, WELCOME-BRAND + 100, Greeting.new(:domain<new.example.com>, :held(0), :others(2)));
     like $cv.text, / '◇ ◇   2 not shown held yet' /, 'nothing checked is never shown held';
     unlike $cv.text, / '◆' /, 'not one closed diamond';
 
-    draw-welcome($cv, 4500, Greeting.new(:domain<new.example.com>));
+    draw-welcome($cv, WELCOME-BRAND + 100, Greeting.new(:domain<new.example.com>));
     like $cv.text, / 'Your first promise is one question away.' /, 'a project with no promises is told its first is one question away';
 
     %*ENV<IZ4_MOTION> = '0';

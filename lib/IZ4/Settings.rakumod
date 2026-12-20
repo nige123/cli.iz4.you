@@ -182,6 +182,7 @@ constant INK-OFF  is export = "\e[0m";
 constant TUI-SHADES is export = %(
     green    => ('1f9156', '29',  '32'),
     bright   => ('3ccf86', '42',  '32'),
+    pale     => ('9fdcbc', '151', '92'),     # the heart, light, before the mark is whole
     amber    => ('e0a040', '179', '33'),
     red      => ('',       '',    '31'),
     hairline => ('2a3a33', '237', '2'),
@@ -198,28 +199,26 @@ constant TUI-FRAME      is export = 0.05;
 constant TUI-FLASH-SECS is export = 8;
 
 #| The welcome, in milliseconds from its start.  Calm: each part has time
-#| to be seen.  A person comes first, head, arms and legs; then 1 to 4
-#| each bring one foundation invariant in from its own side to its corner,
-#| a beat apart.  When all four are together the mark is whole and beats
-#| once, the brand is said, and the mark goes to its corner of home.
-constant WELCOME-PART    is export = 400;    # between the person's head, arms and legs
-constant WELCOME-CORNERS is export = 1300;   # the first corner sets out
-constant WELCOME-BEAT    is export = 450;    # between one corner setting out and the next
-constant WELCOME-GLIDE   is export = 400;    # a corner's way in to its place
-constant WELCOME-WHOLE   is export = 3100;   # all four are together: the mark is whole, and beats once
-constant WELCOME-BRAND   is export = 4200;   # iz4, the strapline, the person's promises
-constant WELCOME-LAND    is export = 5400;   # the mark goes to its corner
-constant WELCOME-END     is export = 5800;
+#| to be seen.  The green heart comes first, as 0; then a person sits at
+#| the top, head, arms and legs; then one at the right, the bottom and the
+#| left, a beat apart.  The four come in together until their feet touch
+#| and the mark is whole; it beats once, the brand is said, and home takes over.
+constant WELCOME-FIRST    is export = 600;    # the first person begins, after the heart
+constant WELCOME-PART     is export = 300;    # between the first person's head, arms and legs
+constant WELCOME-BEAT     is export = 450;    # between one person and the next
+constant WELCOME-TOGETHER is export = 2900;   # the four begin to come in together
+constant WELCOME-WHOLE    is export = 3500;   # their feet touch: the mark is whole, and beats once
+constant WELCOME-BRAND    is export = 4600;   # iz4, the strapline, the person's promises
+constant WELCOME-LAND     is export = 5800;   # the mark goes to its corner
+constant WELCOME-END      is export = 6200;
 constant WELCOME-STILL   is export = 2500;   # with motion turned down: the brand alone, this long
 
 #| How wide the mark is drawn, in columns (each column one pixel, each
-#| row two): large while it is built, smaller under the brand.
-constant MARK-LARGE is export = 40;
-constant MARK-SMALL is export = 36;
-
-#| How far a corner comes from as it glides in, in rows and in columns.
-constant GLIDE-ROWS is export = 8;
-constant GLIDE-COLS is export = 20;
+#| row two), and how far apart the four people sit before they come in
+#| together, in rows and in columns.
+constant MARK-SIZE  is export = 36;
+constant APART-ROWS is export = 2;
+constant APART-COLS is export = 4;
 
 #| In the demo, seconds a scene is shown before the story moves on by
 #| itself (0 moves it on at once; paused, it waits).

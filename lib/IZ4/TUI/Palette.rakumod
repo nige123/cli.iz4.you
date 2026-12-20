@@ -1,6 +1,7 @@
 # The full screen's colours, said as this terminal can show them.  A style
 # is a few names joined by '+': green for iz4's own (the mark, the lens,
-# the choices, what held), bright for the moment something is done, amber
+# the choices, what held), pale for the heart of the mark before it is
+# whole, bright for the moment something is done, amber
 # for what waits on a person, red for what failed, rule for the hairlines,
 # bold, dim and rev.  The words always carry the meaning without colour.
 unit module IZ4::TUI::Palette;
@@ -43,6 +44,7 @@ sub code-for(Str $part, Bool $colour --> Str) {
         when 'rev'              { '7' }
         when 'rule'             { $colour ?? colour-sgr('hairline') !! '2' }
         when 'green' | 'bright' { $colour ?? colour-sgr($part) !! '1' }
+        when 'pale'             { $colour ?? colour-sgr($part) !! '2' }
         when 'amber' | 'red'    { $colour ?? colour-sgr($part) !! '' }
         default                 { '' }
     }
