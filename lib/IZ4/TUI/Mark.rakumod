@@ -10,9 +10,8 @@
 # Here the people are numbered by their place, 1 to 4 from the top round
 # to the left, and the heart is 0.
 #
-# It is drawn in quadrant blocks: four pixels a cell, two across and two
-# down, each half a column wide and half a row high.  Its shape is worked
-# out from the brand's own geometry, at any size; the heart is a plain
+# Each cell is one pixel, drawn as the brand's own diamond.  The shape is
+# worked out from the brand's geometry, at any size; the heart is a plain
 # diamond, the same on every side.  Distances are measured in column
 # widths, and a row is two of them high, so the mark is square on a
 # terminal.
@@ -31,16 +30,22 @@ my constant LINE        = 0.093;    # how thick an arm or a leg is
 my constant FEET        = 0.03;     # half the gap where two people's feet meet
 my constant HEART-REACH = 0.4;      # the heart's reach
 
-#| The parts of one of the four people, 1 to 4.
-sub person(Int $k --> List) is export { "head-$k", "arms-$k", "legs-$k" }
+#| What each cell of the mark is drawn with: the brand's own diamond.
+my constant MARK-PIXEL = '◆';
 
-#| Every part of the mark: the heart, and the four people.
-sub the-whole-mark(--> List) is export { (0, |(1..4).map({ |person($_) })) }
+#| Which invariant of the foundation a part of the mark stands for, 0 to
+#| 4: the person at the top is 0, humans first; then round to the right,
+#| the bottom and the left; the heart is 4, binding, which holds them.
+sub invariant-of($part --> Int) is export {
+    return 4 if $part ~~ Int;
+    $part.substr(*-1).Int - 1;
+}
 
 #| Every cell of the mark that holds anything, for one n columns wide,
-#| worked out once a size: its row and column, then the part at each of
-#| its four pixels, top left, top right, bottom left, bottom right.  A part
-#| is 0 for the heart, or a person's head, arms or legs ('legs-2').
+#| worked out once a size: its row, its column and the part there.  Each
+#| cell is one pixel, drawn as a diamond; a cell is twice as tall as it is
+#| wide, so a row is two columns' worth of the mark.  A part is 0 for the
+#| heart, or a person's head, arms or legs ('legs-2').
 my %cells-of-size;
 sub cells-of(Int $n --> List) {
     %cells-of-size{$n} //= cells-worked-out($n);
@@ -52,17 +57,10 @@ sub cells-worked-out(Int $n --> List) {
     my $reach = $half - 0.3;                            # to a head's tip, just inside the mark's edge
     my @cells;
     for (^mark-rows($n) X ^$n) -> ($row, $col) {
-        my @in = pixels-of($row, $col, $half).map(-> ($x, $y) { part-at($reach, $x, $y) });
-        @cells.push([$row, $col, |@in]) if @in.grep(*.defined);
+        my $part = part-at($reach, $col - $half + 0.5, 2 * $row - $half + 1);     # at the cell's middle
+        @cells.push(($row, $col, $part)) if $part.defined;
     }
     @cells.List;
-}
-
-#| The middles of a cell's four pixels, from the mark's middle.
-sub pixels-of(Int $row, Int $col, $half --> List) {
-    my ($left, $top) = ($col - $half, 2 * $row - $half);
-    (($left + 0.25, $top + 0.5), ($left + 0.75, $top + 0.5),       # top left, top right
-     ($left + 0.25, $top + 1.5), ($left + 0.75, $top + 1.5));      # bottom left, bottom right
 }
 
 #| The part of the mark at a point, if any: a person's, else the heart's.
@@ -101,31 +99,12 @@ sub heads($reach --> List) {
     ((0, -$m), ($m, 0), (0, $m), (-$m, 0));
 }
 
-#| The cell, in rows and columns from the mark's top left, at the middle
-#| of the heart (0) or of a person's head (1 to 4).
-sub middle-of(Int $n, Int $part --> List) is export {
-    my $half = $n / 2;
-    my ($cx, $cy) = $part == 0 ?? (0, 0) !! heads($half - 0.3)[$part - 1];
-    ((($cy + $half) / 2).floor, ($cx + $half).floor);
-}
-
-#| Draw the mark n columns wide with its top left at (row, col): only the
-#| parts asked for, each in the style &style gives it.
-sub draw-mark(Canvas $cv, Int $row, Int $col, Int $n, :@show = the-whole-mark(), :&style = &mark-style) is export {
-    my $wanted = @show.map(~*).Set;
-    for cells-of($n) -> ($r, $c, *@parts) {
-        my @shown = @parts.map({ $_.defined && $wanted{~$_} ?? $_ !! Nil });
-        my $first = @shown.first(*.defined);
-        next without $first;
-        $cv.put($row + $r, $col + $c, quadrant-block(@shown), style($first));
+#| Draw the mark n columns wide with its top left at (row, col), one
+#| diamond a cell, each in the style &style gives its part.
+sub draw-mark(Canvas $cv, Int $row, Int $col, Int $n, :&style = &mark-style) is export {
+    for cells-of($n) -> ($r, $c, $part) {
+        $cv.put($row + $r, $col + $c, MARK-PIXEL, style($part));
     }
-}
-
-#| The block whose four quarters are those shown: top left, top right,
-#| bottom left, bottom right.
-my constant QUADRANTS = (' ', '▘', '▝', '▀', '▖', '▌', '▞', '▛', '▗', '▚', '▐', '▜', '▄', '▙', '▟', '█');
-sub quadrant-block(@shown --> Str) {
-    QUADRANTS[[+] @shown.kv.map(-> $i, $part { $part.defined ?? 2 ** $i !! 0 })];
 }
 
 #| Work out the mark at a size before it is first drawn, so that its first
@@ -135,6 +114,5 @@ sub ready-the-mark(Int $n) is export { cells-of($n); }
 #| How many rows the mark takes, n columns wide.
 sub mark-rows(Int $n --> Int) is export { ($n + 1) div 2 }
 
-#| The mark's own colours: the heart green, the four people the ink of the
-#| words, bold.
-sub mark-style($part --> Str) is export { $part ~~ Int ?? 'green+bold' !! 'bold' }
+#| The mark's own colour: green, every part of it.
+sub mark-style($part --> Str) is export { 'green+bold' }

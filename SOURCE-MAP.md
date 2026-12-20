@@ -141,12 +141,12 @@ the full screen.
 | `lib/IZ4/TUI/Draw.rakumod` | the home screen drawn from a Home: title, foundation, promises, card, feedback, choices, keys |
 | `lib/IZ4/TUI/HandOver.rakumod` | handing the terminal to the editor, a pager or an iz4 command, and taking it back |
 | `lib/IZ4/TUI/Home.rakumod` | the home screen's state as plain data: the promises, the lens, the choice, the feedback |
-| `lib/IZ4/TUI/Mark.rakumod` | the iz4 mark: four people, heads, arms and legs, around a green diamond heart, in quadrant blocks from the brand's own proportions, at any size |
+| `lib/IZ4/TUI/Mark.rakumod` | the iz4 mark: four people, heads, arms and legs, around a diamond heart, one diamond a cell from the brand's own proportions, at any size, and which invariant each part stands for |
 | `lib/IZ4/TUI/Palette.rakumod` | the full screen's colours, said as this terminal can show them |
 | `lib/IZ4/TUI/Reading.rakumod` | a real project read into a Home, and one promise's test run and remembered honestly |
 | `lib/IZ4/TUI/Session.rakumod` | one full-screen session: the welcome, the keys, the work in the background, the frames |
 | `lib/IZ4/TUI/Term.rakumod` | the terminal: raw keys in through a child it can stop, a canvas of cells out |
-| `lib/IZ4/TUI/Welcome.rakumod` | the welcome: four people, humans first at the top, then the heart; they come together until their feet touch, then the brand, as a function of the time |
+| `lib/IZ4/TUI/Welcome.rakumod` | the welcome: the mark grey, each part lit green as its invariant is named, humans first at the top and binding the heart last, then the brand, as a function of the time |
 | `lib/IZ4/TUI/Words.rakumod` | what the full screen says, apart from the logic that chooses it |
 | `lib/IZ4/Words.rakumod` | what the core says: finding the IZ4, writing to it, naming and withdrawing promises, upgrading iz4, and the prompts an agent is given when it drafts |
 

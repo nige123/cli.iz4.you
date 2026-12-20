@@ -205,30 +205,24 @@ constant TUI-CONFIRM-SETTLE is export = 0.6;
 #| How many of the coach's lines a new promise's screen shows at once.
 constant TUI-TOLD-ROWS is export = 6;
 
-#| The welcome, in milliseconds from its start.  Slow enough to read:
-#| each part has time to be seen and its name read, and the brand is held
-#| at the end.  A person sits at the top first, head, arms and legs: 0,
-#| humans first.  Then one at the right, the bottom and the left, a beat
-#| apart, and the heart between them, light green: binding.  The four come
-#| in together until their feet touch and the mark is whole; the heart
-#| turns green and beats once, the brand is said, and home takes over.
-constant WELCOME-FIRST     is export = 300;    # the first person begins: the one at the top
-constant WELCOME-PART      is export = 500;    # between the first person's head, arms and legs
-constant WELCOME-BEAT      is export = 900;    # between one person and the next
-constant WELCOME-HEART     is export = 4900;   # the heart, binding, comes after the four
-constant WELCOME-TOGETHER  is export = 6100;   # the four begin to come in together
-constant WELCOME-WHOLE     is export = 7200;   # their feet touch: the mark is whole, and beats once
-constant WELCOME-BRAND     is export = 8400;   # iz4, the strapline, the person's promises
-constant WELCOME-LAND      is export = 11400;  # after a pause to read the brand, the mark goes to its corner
-constant WELCOME-END       is export = 11900;
-constant WELCOME-STILL     is export = 4000;   # with motion turned down: the brand alone, this long
+#| The welcome, in milliseconds from its start.  Slow enough to read.
+#| The mark is there, grey, from the start; then each part of it is lit
+#| green as its invariant is named under it: the person at the top, 0,
+#| humans first; then the right, the bottom and the left; then the heart,
+#| 4, binding.  With all five lit the whole mark beats once, the brand is
+#| said and held, and home takes over.
+constant WELCOME-SHOWN is export = 300;     # the mark comes, grey
+constant WELCOME-NAMED is export = 1300;    # 0, humans first, is lit and named
+constant WELCOME-BEAT  is export = 1000;    # between one invariant and the next
+constant WELCOME-GREEN is export = 6300;    # all five lit: the mark is green, and beats once
+constant WELCOME-BRAND is export = 7300;    # iz4, the strapline, the person's promises
+constant WELCOME-LAND  is export = 10300;   # after a pause to read the brand, the mark goes to its corner
+constant WELCOME-END   is export = 10800;
+constant WELCOME-STILL is export = 4000;    # with motion turned down: the brand alone, this long
 
-#| How wide the mark is drawn, in columns (each column one pixel, each
-#| row two), and how far apart the four people sit before they come in
-#| together, in rows and in columns.
-constant MARK-SIZE  is export = 36;
-constant APART-ROWS is export = 2;
-constant APART-COLS is export = 4;
+#| How wide the mark is drawn, in columns.  A row is two columns' worth,
+#| so at 36 it is 18 rows: the brand's six rows of words fit under it.
+constant MARK-SIZE is export = 36;
 
 #| In the demo, seconds a scene is shown before the story moves on by
 #| itself (0 moves it on at once; paused, it waits).
