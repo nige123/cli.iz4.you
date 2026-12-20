@@ -58,6 +58,7 @@ commands share, and `Command/` holds one module for each command.
 | `lib/IZ4/Agents/Launcher.rakumod` | 321 under iz4: finding it, installing it, handing it work |
 | `lib/IZ4/Agents/LegacyHook.rakumod` | the hook command and wiring an earlier iz4 wrote, still answered |
 | `lib/IZ4/Agents/Machine.rakumod` | the answers a driver is given, as documents: discover, context, check action, check change, verify, draft |
+| `lib/IZ4/Agents/Machine/Words.rakumod` | what a driver is answered: what an agent is told before it works, and the reasons and limits of the check and draft documents |
 | `lib/IZ4/Agents/Packet.rakumod` | the packet an agent is told before it works |
 | `lib/IZ4/CLI.rakumod` | every command iz4 has, and which module carries each out |
 | `lib/IZ4/CLI/Air.rakumod` | the blank row above and below what iz4 says on a terminal |
@@ -116,6 +117,7 @@ commands share, and `Command/` holds one module for each command.
 | `lib/IZ4/Git.rakumod` | running git beside a file |
 | `lib/IZ4/Intent/CardGrammar.rakumod` | the promise-card form, as a grammar |
 | `lib/IZ4/Intent/Coach.rakumod` | the questions that turn a draft into a promise, one at a time |
+| `lib/IZ4/Intent/Coach/Words.rakumod` | what the coach asks and says while a person finds a promise; the same questions answer a driver |
 | `lib/IZ4/Intent/Document.rakumod` | one IZ4 file, read: its purpose, people and invariants, and every mistake in it with its line |
 | `lib/IZ4/Intent/Words.rakumod` | what the parser says: each problem it finds in an IZ4 with the step that clears it, and why a name cannot be used |
 | `lib/IZ4/Intent/Pack.rakumod` | the starter packs' words |

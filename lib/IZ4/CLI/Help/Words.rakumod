@@ -160,8 +160,8 @@ constant FOR-EXAMPLE         is export = 'For example:';
 sub help-more-title(Str $mark --> Str)    is export { "$mark iz4 help more: reading, shaping, agents, the register" }
 sub help-machine-title(Str $mark --> Str) is export { "$mark iz4 help machine: what an environment driver, a hook or a CI job calls" }
 
-constant HIGHLIGHTS is export
-    = 'Highlights appear only on a terminal: NO_COLOR or IZ4_COLOR=0 turns them off, IZ4_COLOR=1 keeps them; --json is for tools.';
+constant HIGHLIGHTS is export =
+    'Highlights appear only on a terminal: NO_COLOR or IZ4_COLOR=0 turns them off, IZ4_COLOR=1 keeps them; --json is for tools.';
 
 #| What a tool reads from each command, under 'iz4 help machine'.
 constant THE-MACHINE-CONTRACT is export = (

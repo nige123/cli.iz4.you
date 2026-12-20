@@ -21,8 +21,8 @@ sub behind($behind, $ref --> Str) is export {
 
 # ------------------------------------------------------------ nothing to ask
 
-constant AN-INVARIANT-NO-LONGER-HOLDS is export
-    = "Nothing to agree to yet: an invariant no longer holds. At a terminal, 'iz4 approve' asks which is right, the software or the invariant.";
+constant AN-INVARIANT-NO-LONGER-HOLDS is export =
+    "Nothing to agree to yet: an invariant no longer holds. At a terminal, 'iz4 approve' asks which is right, the software or the invariant.";
 constant A-FINDING-IS-NOT-A-PROPOSAL is export = 'Nothing to approve: a blocked finding is not a proposal. Fix it first.';
 
 sub it-failed(%check --> Str) is export {

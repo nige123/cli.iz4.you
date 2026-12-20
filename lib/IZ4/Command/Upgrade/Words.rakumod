@@ -13,8 +13,8 @@ sub behind-by($commits --> Str)               is export { "  iz4 is $commits beh
 sub upgraded($from, $to, $commits --> Str)    is export { "  ✓ Upgraded iz4 from $from to $to ($commits):" }
 sub the-old-one-is-kept($kept --> Str)        is export { "    The one it replaced is kept at $kept." }
 
-constant THE-DOWNLOAD-IS-WHOLE is export
-    = '    The file matched the sha256 its release publishes: the download is whole. That does not say who built it.';
+constant THE-DOWNLOAD-IS-WHOLE is export =
+    '    The file matched the sha256 its release publishes: the download is whole. That does not say who built it.';
 
 #| What became of 321, when iz4 is the one that installed it.
 sub the-launcher(%launcher --> Str) is export {

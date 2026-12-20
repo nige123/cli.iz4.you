@@ -11,10 +11,10 @@ unit module IZ4::Command::Promise::Words;
 sub now-applies-when(Str $id, Str $text --> Str) is export { "  ✓ $id now applies when: $text" }
 sub now-protects(Str $id, Str $text --> Str)     is export { "  ✓ PROMISE $id now protects: $text" }
 
-constant PROTECTS-NEEDS-TWO is export
-    = "iz4 protects needs a promise's name and whose what it protects: iz4 protects owner-adjusted 'a customer\'s money'";
-constant RESTATES-ALWAYS    is export
-    = "that restates ALWAYS. What must not be defeated: which person, and what of theirs?\n(--replace sets it anyway)";
+constant PROTECTS-NEEDS-TWO is export =
+    "iz4 protects needs a promise's name and whose what it protects: iz4 protects owner-adjusted 'a customer\'s money'";
+constant RESTATES-ALWAYS    is export =
+    "that restates ALWAYS. What must not be defeated: which person, and what of theirs?\n(--replace sets it anyway)";
 
 sub no-such-invariant(Str $which, Str $file --> Str) is export {
     "no invariant '$which' in $file; 'iz4 invariants --brief' lists the names";
@@ -56,10 +56,10 @@ sub how-they-stand(Int $established, Int $exploring --> Str) is export {
 
 # ------------------------------------------------------------ withdraw
 
-constant WITHDRAWING-NEEDS-A-PERSON is export
-    = 'withdrawing an invariant needs a person: run this on a terminal (a script passes --force)';
-constant ITS-TESTS-GO-WITH-IT is export
-    = 'Its tests go with it: a test for an invariant that is gone protects nothing. Git keeps these too:';
+constant WITHDRAWING-NEEDS-A-PERSON is export =
+    'withdrawing an invariant needs a person: run this on a terminal (a script passes --force)';
+constant ITS-TESTS-GO-WITH-IT is export =
+    'Its tests go with it: a test for an invariant that is gone protects nothing. Git keeps these too:';
 
 sub withdrew(Str $id, Str $file, Str $text --> Str) is export { "  ✓ Withdrew PROMISE $id from $file: $text" }
 

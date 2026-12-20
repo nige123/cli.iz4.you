@@ -6,6 +6,7 @@ use IZ4;
 use IZ4::Intent::Document;
 use IZ4::Register;
 use IZ4::Intent::Coach;
+use IZ4::Intent::Coach::Words;
 use IZ4::CLI::Help;
 use IZ4::Intent::Pack;
 use IZ4::CLI::Screen;

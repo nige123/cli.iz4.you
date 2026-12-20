@@ -13,8 +13,8 @@ use IZ4::Agents::Launcher;     # the oldest 321 that can drive a harness, and wh
 
 constant TELL-AGENTS-HERE is export = 'tell agents here about the IZ4';
 
-constant ADVISORY-BY-DEFAULT is export
-    = 'hooks: installing the advisory set by default, since an agent harness is in use here (--/hooks to skip, --strict to add the gates)';
+constant ADVISORY-BY-DEFAULT is export =
+    'hooks: installing the advisory set by default, since an agent harness is in use here (--/hooks to skip, --strict to add the gates)';
 
 sub only-encourage(Bool :$hooks-wired --> Str) is export {
     "These integrations only encourage adherence in tools that load them"
@@ -34,8 +34,8 @@ sub earlier-hooks-untouched(@legacy --> Str) is export {
     "hooks: the Claude Code hooks an earlier iz4 wrote ({@legacy.join(', ')}) are untouched and still active; 321 {DRIVER-MIN-VERSION} or later can adopt them (321 iz4 install)";
 }
 
-constant HOOKS-ARE-THE-DRIVERS-JOB is export
-    = "hooks: none installed. Driving an agent harness is 321's job: with 321 {DRIVER-MIN-VERSION} or later ({LAUNCHER-RELEASES}), run 321 iz4 install";
+constant HOOKS-ARE-THE-DRIVERS-JOB is export =
+    "hooks: none installed. Driving an agent harness is 321's job: with 321 {DRIVER-MIN-VERSION} or later ({LAUNCHER-RELEASES}), run 321 iz4 install";
 
 sub hooks-via($version --> Str) is export { "hooks via 321 $version, for every harness it knows:" }
 

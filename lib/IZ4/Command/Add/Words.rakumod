@@ -13,8 +13,8 @@ constant ONE-PROMISE-AT-A-TIME is export = 'one promise, a question at a time';
 constant WHAT-IS-THIS-FOR      is export = 'what is this for?';
 constant WHO-IS-THIS-FOR       is export = 'who is this for?';
 
-constant COACHED-ON-A-TERMINAL is export
-    = "iz4 add coaches you on a terminal; in a script use:\n"
+constant COACHED-ON-A-TERMINAL is export =
+    "iz4 add coaches you on a terminal; in a script use:\n"
     ~ "  iz4 add promise 'what must remain true' --when='the situation it applies in' --protects='whose what it protects' --name=a-few-words [--established]";
 
 sub needs-the-answer(Str $kind, Str $question --> Str) is export { "iz4 add $kind needs the answer: $question" }
@@ -45,8 +45,8 @@ sub how-it-is-held(Bool :$established --> Str) is export {
 
 # ------------------------------------------------------------ not added, and why
 
-constant SAY-WHEN-IT-APPLIES is export
-    = "not added: say when it applies with --when='the situation', as WHEN is the first field of a promise";
+constant SAY-WHEN-IT-APPLIES is export =
+    "not added: say when it applies with --when='the situation', as WHEN is the first field of a promise";
 
 sub say-whose-what(Str $nothing-protected --> Str) is export {
     "not added: say whose what it protects with --protects='a customer\'s money', as PROTECTS is the third field. $nothing-protected";
@@ -67,15 +67,15 @@ sub not-added(Str $why --> Str) is export {
     "not added: $why\n(--force adds it anyway, if you have judged that it must remain true)";
 }
 
-constant PROTECTS-RESTATES-ALWAYS is export
-    = "not added: PROTECTS restates ALWAYS. What must not be defeated: which person, and what of theirs?\n(--force adds it anyway)";
+constant PROTECTS-RESTATES-ALWAYS is export =
+    "not added: PROTECTS restates ALWAYS. What must not be defeated: which person, and what of theirs?\n(--force adds it anyway)";
 
 # ------------------------------------------------------------ from elsewhere
 
 constant THAT-IS-THIS-IZ4 is export = 'that is this IZ4: a promise is taken from another file or a pack';
 constant HOLDS-NO-PROMISE is export = '  It holds no promise of its own.';
-constant NONE-IS-ADDED    is export
-    = 'None is added until you name one. It arrives under your own domain, exploring, and its words are yours to change.';
+constant NONE-IS-ADDED    is export =
+    'None is added until you name one. It arrives under your own domain, exploring, and its words are yours to change.';
 
 sub holds-no-promise-named(Str $label, Str $which, @offered --> Str) is export {
     "$label holds no promise named $which. It holds: {@offered.map(*.<short>).join(', ') || 'none'}";

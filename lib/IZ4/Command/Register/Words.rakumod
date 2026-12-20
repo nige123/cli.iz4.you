@@ -22,8 +22,8 @@ constant WORKFLOW-ALREADY-SET-UP is export = '.github/workflows/iz4.yml is alrea
 constant WORKFLOW-WRITTEN        is export = 'Wrote .github/workflows/iz4.yml: every push installs iz4 (runtime cached) and runs iz4 report';
 constant NO-TOKEN-FOR-GITHUB     is export = 'No reporting token yet. Mint one on the Connect CI page, then: iz4 register --token=<token> --github';
 constant SECRET-STORED           is export = 'Stored the token as the repository secret S2R_TOKEN (GitHub CLI).';
-constant NO-GITHUB-CLI           is export
-    = 'No GitHub CLI found. Add a repository secret named S2R_TOKEN with your token (Settings > Secrets and variables > Actions).';
+constant NO-GITHUB-CLI           is export =
+    'No GitHub CLI found. Add a repository secret named S2R_TOKEN with your token (Settings > Secrets and variables > Actions).';
 
 sub secret-not-set($why --> Str) is export {
     "the GitHub CLI could not set the secret ($why). Sign in with: gh auth login, then run: iz4 register --github";

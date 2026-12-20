@@ -9,8 +9,8 @@ unit module IZ4::Command::Check::Words;
 
 use IZ4::CLI::Talk;
 
-constant FILE-FACTS-ONLY is export
-    = 'checked: file facts only; a passing check never means the system is safe, harmless, or keeps its invariants';
+constant FILE-FACTS-ONLY is export =
+    'checked: file facts only; a passing check never means the system is safe, harmless, or keeps its invariants';
 
 # ------------------------------------------------------------ the file itself
 

@@ -8,20 +8,20 @@ unit module IZ4::Command::Init::Words;
 # ------------------------------------------------------------ before the questions
 
 constant ALREADY-AN-IZ4   is export = "IZ4 already exists here; not overwriting. 'iz4 status' shows where it stands.";
-constant NO-LONGER-DRAFTS is export
-    = "init no longer drafts a specification from the repository; after init, 'iz4 suggest' proposes a few candidate invariants";
+constant NO-LONGER-DRAFTS is export =
+    "init no longer drafts a specification from the repository; after init, 'iz4 suggest' proposes a few candidate invariants";
 
 sub starting-the-iz4-for(Str $project --> Str) is export { "iz4 init: starting the IZ4 for $project" }
 
 #| One breath on what is about to happen, so the questions arrive with their reason.
-constant WHAT-INIT-DOES is export
-    = 'An IZ4 says what this software is for, who it is for, and the few promises that must stay true as it changes. '
+constant WHAT-INIT-DOES is export =
+    'An IZ4 says what this software is for, who it is for, and the few promises that must stay true as it changes. '
     ~ 'Two answers start it, in your own words; the file is plain text, kept beside the code, and yours to edit.';
 
 # ------------------------------------------------------------ the two answers
 
-constant TWO-ANSWERS-NEEDED is export
-    = "iz4 init needs two answers: what this is for, and who it is for.\n"
+constant TWO-ANSWERS-NEEDED is export =
+    "iz4 init needs two answers: what this is for, and who it is for.\n"
     ~ "On a terminal it asks; in a script pass --for-what=... --for-who=...";
 
 constant ASK-WHAT-IT-IS-FOR is export = "Step 1 of 3. What is this for?\n> ";
@@ -79,8 +79,8 @@ sub the-commit-hook-left-alone(Str $why --> Str) is export { "  · Commit hook l
 
 constant WHAT-EVERY-IZ4-CARRIES is export = 'What every IZ4 carries';
 constant THE-FOUNDATION-FIRST   is export = 'The foundation, word for word, beginning with Invariant Zero: humans first.';
-constant YOUR-OWN-PROMISES      is export
-    = 'Your own promises say when they apply (WHEN), what must remain true (ALWAYS), whose what they protect (PROTECTS), '
+constant YOUR-OWN-PROMISES      is export =
+    'Your own promises say when they apply (WHEN), what must remain true (ALWAYS), whose what they protect (PROTECTS), '
     ~ 'what a change to them requires and how they are checked.';
 
 constant WHAT-COMES-NEXT is export = (

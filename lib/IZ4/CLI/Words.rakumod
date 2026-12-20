@@ -15,8 +15,8 @@ sub outside-the-namespace($name, $known --> Str) is export {
     "note: $name is outside this project's namespace ($known); taken as the whole name";
 }
 
-constant A-NAME-IS-NEEDED is export
-    = 'an invariant needs a name: --name=a-few-words (lower case, joined by hyphens), which is how people and tools will refer to it';
+constant A-NAME-IS-NEEDED is export =
+    'an invariant needs a name: --name=a-few-words (lower case, joined by hyphens), which is how people and tools will refer to it';
 
 sub name-it($for --> List) is export {
     ("Name $for: a few lower-case words joined by hyphens, like owner-adjusted.",
@@ -84,5 +84,5 @@ sub checking-from-the-candidate($tests --> Str) is export { "checking $tests fro
 
 # ------------------------------------------------------------ for tools
 
-constant ONE-JSON-ACTION is export
-    = 'check action reads one JSON object describing the action: operation, target, and optionally parameters, resource, repository, recipient, context';
+constant ONE-JSON-ACTION is export =
+    'check action reads one JSON object describing the action: operation, target, and optionally parameters, resource, repository, recipient, context';

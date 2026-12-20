@@ -34,8 +34,8 @@ sub drafted(Int $tests, Str $language, Str $took --> Str) is export {
     "  Drafted {counted($tests, 'test')} ($language) in $took, each marked for review on its first line:";
 }
 
-constant A-DRAFT-IS-NOT-EVIDENCE is export
-    = "  A draft is not evidence until you have read it, run it, seen that it can fail, and deleted that line.";
+constant A-DRAFT-IS-NOT-EVIDENCE is export =
+    "  A draft is not evidence until you have read it, run it, seen that it can fail, and deleted that line.";
 
 sub scaffolded(Int $tests, Str $language --> Str) is export {
     "  Scaffolded {counted($tests, 'test')} ($language), each failing until you write the assertion:";
@@ -57,8 +57,8 @@ constant IT-FAILS-ON-PURPOSE  is export = 'until then it fails, on purpose';
 
 # ------------------------------------------------------------ drafting with an agent
 
-constant NO-AGENT-TO-DRAFT-WITH is export
-    = "  No agent to draft with (321, or your own IZ4_AGENT_CMD): writing scaffolds for you to fill in.";
+constant NO-AGENT-TO-DRAFT-WITH is export =
+    "  No agent to draft with (321, or your own IZ4_AGENT_CMD): writing scaffolds for you to fill in.";
 constant A-SCAFFOLD-INSTEAD     is export = '  a scaffold will be written instead';
 
 sub no-draft($why --> Str)           is export { "  no draft: $why; a scaffold will be written instead" }

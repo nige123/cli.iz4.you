@@ -12,28 +12,9 @@ unit module IZ4::Intent::Coach;
 #| must remain true, and nothing is added without their confirmation.
 
 use IZ4::Intent::Document;
+use IZ4::Intent::Coach::Words;
 
-#| The rewrite test, asked of an ALWAYS that could be a task, a step or a
-#| mechanism: a process can name a plausible protected interest, so
-#| PROTECTS alone does not catch it.
-constant REWRITE-TEST is export =
-    'Would this still need to be true if the implementation and the process were completely replaced? If not, it is a task or a mechanism, not an invariant.';
-
-#| The golden test, the question at the heart of every coaching exchange.
-constant GOLDEN-TEST is export =
-    'If the whole system were rewritten tomorrow, would we regret not '
-    ~ 'telling the people and agents rebuilding it this?';
-
-#| The first question of a card, WHEN ('reach' in the code): the situation
-#| a promise applies in.
-constant REACH-QUESTION is export = 'When does this apply? The situation, not the people.';
-
-#| The third question of a card, PROTECTS: the human interest, as whose what.
-constant PROTECTS-QUESTION is export = 'What must not be defeated? Say whose what: a person or people, and the thing of theirs at stake.';
-
-#| Said when nothing a person would lose comes to mind: the surest sign
-#| of a constraint rather than an invariant.
-constant NOTHING-PROTECTED is export = 'If nothing a person would lose comes to mind, this is probably a constraint for the README, not an invariant.';
+# The questions and everything the coach says are in IZ4::Intent::Coach::Words.
 
 #| A reach too wide to say anything, or no answer at all (a 'y' typed at
 #| a question that wanted words): asked about once, never refused.
@@ -276,7 +257,7 @@ class Coaching {
             $!reach = self.ask-when-it-applies;
             return skipped() if $!reach eq '';
         }
-        self.tell("When {$!reach}: what must remain true, whatever is rebuilt?");
+        self.tell(when-it-applies-what-is-true($!reach));
         $!candidate = self.answer('> ');
         return skipped() if $!candidate eq '';
         carry-on();
@@ -285,7 +266,7 @@ class Coaching {
     method ask-when-it-applies(--> Str) {
         my $reach = self.answer(REACH-QUESTION ~ "\n> ");
         return $reach if $reach eq '' || !vague-reach($reach);
-        self.tell("That covers a lot, and an invariant is only as clear as where it applies. Which situations exactly: which data, actions or moments?");
+        self.tell(WHICH-SITUATIONS-EXACTLY);
         my $more = self.answer('> ');
         $more ne '' ?? $more !! $reach;
     }
@@ -295,7 +276,7 @@ class Coaching {
     method take-out-a-folded-reason() {
         my ($claim, $reason) = split-reason($!candidate);
         return carry-on() without $reason;
-        self.tell("It sounds like the reason is in there too. Keeping the invariant as: $claim");
+        self.tell(the-reason-is-in-there($claim));
         $!candidate = $claim;
         $!suggested-because //= $reason;
         carry-on();
@@ -309,7 +290,7 @@ class Coaching {
             return $ended if $ended.defined;
             return carry-on() if $!settled;
         }
-        self.leave-it-to-the-owner('This still reads like detail rather than enduring intent. Nothing added: settle it with the project owner.');
+        self.leave-it-to-the-owner(STILL-READS-LIKE-DETAIL);
     }
 
     method challenge(Str $kind, $signal) {
@@ -340,72 +321,65 @@ class Coaching {
     }
 
     method ask-for-more() {
-        my $more = self.answer("Say a little more: what exactly must remain true, and for whom?\n> ");
+        my $more = self.answer(SAY-A-LITTLE-MORE ~ "\n> ");
         return skipped() if $more eq '';
         self.take($more);
     }
 
     method challenge-a-mechanism($signal) {
-        self.tell("It sounds like $signal is how it is done today.");
-        my $refined = self.answer("What must remain true if $signal is replaced? "
-            ~ "(enter if nothing: then it stays out of IZ4)\n> ");
+        self.tell(how-it-is-done-today($signal));
+        my $refined = self.answer(what-if-it-is-replaced($signal));
         return self.take($refined) if $refined ne '';
-        self.tell("Then leave it out of IZ4: record $signal in an ADR or the developer docs.");
-        not-for-iz4('ADR or developer documentation');
+        self.tell(leave-it-to-an-adr($signal));
+        not-for-iz4(IN-AN-ADR);
     }
 
     method challenge-an-implementation($signal) {
-        self.tell("That sounds like an implementation choice rather than an invariant.");
-        my $replaceable = yes-no(self.answer(
-            "If $signal were replaced tomorrow, could it still serve "
-            ~ "the same people and purpose? [y/n] "));
-        return self.leave-it-to-the-owner('That depends on intent only the project owner can settle. Nothing added.') without $replaceable;
+        self.tell(AN-IMPLEMENTATION-CHOICE);
+        my $replaceable = yes-no(self.answer(could-it-still-serve($signal)));
+        return self.leave-it-to-the-owner(ONLY-THE-OWNER-CAN-SAY) without $replaceable;
         $replaceable ?? self.ask-what-outlives-it() !! self.ask-what-must-survive();
     }
 
     method ask-what-outlives-it() {
-        self.tell("Then this probably doesn't belong in IZ4. Consider recording it in an ADR or developer documentation instead.");
-        my $refined = self.answer("Does it protect something that must stay true whatever replaces it? "
-            ~ "Say what, or press enter to leave it out.\n> ");
-        return not-for-iz4('ADR or developer documentation') if $refined eq '';
+        self.tell(PROBABLY-AN-ADR);
+        my $refined = self.answer(DOES-IT-PROTECT-SOMETHING);
+        return not-for-iz4(IN-AN-ADR) if $refined eq '';
         self.take($refined);
     }
 
     method ask-what-must-survive() {
-        my $refined = self.answer("Then something about it must survive. What must remain true, "
-            ~ "whatever the technology? (enter to keep it as written)\n> ");
+        my $refined = self.answer(SOMETHING-MUST-SURVIVE);
         $refined eq '' ?? self.keep-it-as-written() !! self.take($refined);
     }
 
     method challenge-a-requirement() {
         my $who = $!who;
-        self.tell("That reads like a requirement or setting for today's product, not enduring intent.");
-        my $matters = yes-no(self.answer("Would $who be let down if it changed? [y/n] "));
-        return self.leave-it-to-the-owner('That depends on intent only the project owner can settle. Nothing added.') without $matters;
+        self.tell(A-REQUIREMENT-FOR-TODAY);
+        my $matters = yes-no(self.answer(would-they-be-let-down($who)));
+        return self.leave-it-to-the-owner(ONLY-THE-OWNER-CAN-SAY) without $matters;
         unless $matters {
-            self.tell("Then it probably doesn't belong in IZ4: pin it with a test, or keep it in config or the README.");
-            return not-for-iz4('tests, config or the README');
+            self.tell(PIN-IT-WITH-A-TEST);
+            return not-for-iz4(IN-TESTS-OR-CONFIG);
         }
-        my $refined = self.answer("What exactly would let them down? Say it as what must remain true "
-            ~ "(enter to keep it as written).\n> ");
+        my $refined = self.answer(WHAT-WOULD-LET-THEM-DOWN);
         $refined eq '' ?? self.keep-it-as-written() !! self.take($refined);
     }
 
     method challenge-a-task() {
-        self.tell("That reads like work to do. IZ4 records what must stay true, not tasks: track it in your issues or plan.");
+        self.tell(WORK-TO-DO);
         self.tell(REWRITE-TEST);
-        my $refined = self.answer("Is there a lasting truth behind it? Say it, or press enter to leave it out.\n> ");
-        return not-for-iz4('issues or a plan') if $refined eq '';
+        my $refined = self.answer(A-LASTING-TRUTH);
+        return not-for-iz4(IN-ISSUES) if $refined eq '';
         self.take($refined);
     }
 
     method put-the-golden-test() {
         my $regret = yes-no(self.answer(GOLDEN-TEST ~ ' [y/n] '));
-        return self.leave-it-to-the-owner("That depends on product intent only the project owner can settle. "
-            ~ "Nothing added: ask them, then run 'iz4 add' again.") without $regret;
+        return self.leave-it-to-the-owner(ASK-THE-OWNER) without $regret;
         return carry-on() if $regret;
-        self.tell("Then it probably doesn't belong in IZ4.");
-        not-for-iz4('the README, tests or developer documentation');
+        self.tell(NOT-FOR-IZ4);
+        not-for-iz4(IN-THE-DOCS);
     }
 
     method ask-when-if-it-is-unsaid() {
@@ -418,14 +392,13 @@ class Coaching {
     #| The suggestion is shown exactly as it would be written.
     method ask-what-it-protects() {
         my $hint = ($!suggested-because // '').trim;
-        $!because = self.answer("PROTECTS: {PROTECTS-QUESTION}"
-            ~ ($hint ne '' ?? "\n(enter to use the suggestion: $hint)" !! '') ~ "\n> ");
+        $!because = self.answer(what-it-protects($hint));
         $!because = $hint if $!because eq '' && $hint ne '';
         return self.question-a-circular-reason($hint) if assess-because($!candidate, $!because) eq 'circular';
         return carry-on() if $!because ne '';
-        self.tell(NOTHING-PROTECTED ~ ' Say whose what, or press enter to leave it out.');
+        self.tell(NOTHING-PROTECTED ~ SAY-WHOSE-WHAT-OR-LEAVE);
         $!because = self.answer('> ');
-        return not-for-iz4('the README') if $!because eq '';
+        return not-for-iz4(IN-THE-README) if $!because eq '';
         carry-on();
     }
 
@@ -434,18 +407,16 @@ class Coaching {
     method question-a-circular-reason(Str $hint) {
         my $given = $!because;
         my $offer = $hint ne $given && assess-because($!candidate, $hint) eq 'ok' ?? $hint !! '';
-        self.tell("That restates ALWAYS. What must not be defeated: which person, and what of theirs?");
-        my $again = self.answer(($offer ne '' ?? "(enter to use the suggestion: $offer)" !! '(enter to keep it as written)') ~ "\n> ");
+        self.tell(THAT-RESTATES-ALWAYS);
+        my $again = self.answer(($offer ne '' ?? use-the-suggestion($offer) !! KEEP-IT-AS-WRITTEN) ~ "\n> ");
         $!because = $again ne '' ?? $again !! $offer ne '' ?? $offer !! $given;
         carry-on();
     }
 
     method confirm(--> Hash) {
-        my $label = $!name.defined ?? "PROMISE {$!name}" !! 'a promise';
-        self.tell("WHEN      {$!reach}");
-        self.tell("ALWAYS    {$!candidate}");
-        self.tell("PROTECTS  {$!because}");
-        my $confirmed = yes-no(self.answer("Add it as $label? [Y/n] "), :default);
+        my $label = $!name.defined ?? the-promise-named($!name) !! A-PROMISE;
+        self.tell($_) for the-card-to-confirm($!reach, $!candidate, $!because);
+        my $confirmed = yes-no(self.answer(add-it-as($label)), :default);
         return skipped() unless $confirmed;
         %( outcome => 'add', text => $!candidate, because => $!because, reach => $!reach );
     }
@@ -478,7 +449,7 @@ sub coach-invariant(
         reach             => $reach,
         suggested-because => $suggested-because,
         name              => $name,
-        who               => (in-sentence($for-who) || 'the people this is for'),
+        who               => (in-sentence($for-who) || THE-PEOPLE-IT-IS-FOR),
     );
     $coaching.begin
         // $coaching.take-out-a-folded-reason

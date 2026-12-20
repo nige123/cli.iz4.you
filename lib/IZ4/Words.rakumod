@@ -88,11 +88,11 @@ constant THE-REASON-IS-EMPTY      is export = 'nothing to set: the reason is emp
 constant THE-WHEN-IS-EMPTY        is export = 'nothing to set: the WHEN is empty';
 constant AN-INVARIANT-NEEDS-WORDS is export = 'an invariant needs words';
 
-constant A-PROMISE-NEEDS-A-WHEN is export
-    = 'a promise needs a WHEN: the situation it applies in (--when="a private profile can be seen by anyone but its owner")';
+constant A-PROMISE-NEEDS-A-WHEN is export =
+    'a promise needs a WHEN: the situation it applies in (--when="a private profile can be seen by anyone but its owner")';
 
-constant A-PROMISE-NEEDS-A-PROTECTS is export
-    = q{a promise needs a PROTECTS: whose what would be lost if it stopped holding (--protects="a job seeker's current job"). }
+constant A-PROMISE-NEEDS-A-PROTECTS is export =
+    q{a promise needs a PROTECTS: whose what would be lost if it stopped holding (--protects="a job seeker's current job"). }
     ~ 'If nothing a person would lose comes to mind, this is probably a constraint for the README, not a promise';
 
 sub not-a-name-an-invariant-can-have($id, $why --> Str) is export { "'$id' is not a name an invariant can have: $why" }

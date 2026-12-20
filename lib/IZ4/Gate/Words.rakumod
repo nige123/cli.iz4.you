@@ -35,8 +35,8 @@ sub not-staged(@named, $more, $all --> Str) is export {
 constant THE-IZ4-IS-GONE is export = 'the IZ4 is gone from the candidate tree';
 constant IT-HAS-NO-NAME  is export = 'it has no name yet';
 
-constant BACK-TO-AN-EARLIER-FORM is export
-    = 'the candidate goes back to an earlier form; the base states each promise as a card '
+constant BACK-TO-AN-EARLIER-FORM is export =
+    'the candidate goes back to an earlier form; the base states each promise as a card '
     ~ '(WHEN, ALWAYS, PROTECTS, CHANGES REQUIRE, CHECKED WITH), and a file only moves forward';
 
 constant THE-MOVE-TO-CARDS      is export = 'The IZ4 moves to promise cards: WHEN, ALWAYS, PROTECTS, CHANGES REQUIRE and CHECKED WITH';
@@ -84,8 +84,8 @@ sub a-dependency-is-missing($missing --> Str) is export {
     COULD-NOT-RUN-IT ~ "$missing - install the project's dependencies where the gate runs";
 }
 
-constant FAILED-BESIDE-THE-OTHERS is export
-    = "failed beside the other tests, passed alone: the tests collide when run together; 'git config iz4.jobs 1' runs them one at a time";
+constant FAILED-BESIDE-THE-OTHERS is export =
+    "failed beside the other tests, passed alone: the tests collide when run together; 'git config iz4.jobs 1' runs them one at a time";
 
 sub failing-while-exploring(@files --> Str) is export {
     "{+@files} protecting test{+@files == 1 ?? '' !! 's'} failing ({@files.join(', ')}): reported, not held, "
@@ -105,8 +105,8 @@ constant IS-FOR-WHAT-CHANGES      is export = 'IS FOR WHAT changes';
 constant IS-FOR-WHO-CHANGES       is export = 'IS FOR WHO changes';
 constant THE-IZ4-IS-REMOVED       is export = 'The IZ4 is removed: every commitment with it';
 constant NOTHING-BEFORE           is export = '(none)';
-constant NO-PROJECT-CAN-CHANGE-IT is export
-    = '  The foundation is the same in every IZ4; no project approval can change it (binding.iz4.you)';
+constant NO-PROJECT-CAN-CHANGE-IT is export =
+    '  The foundation is the same in every IZ4; no project approval can change it (binding.iz4.you)';
 
 sub before-line($was --> Str)                    is export { "  before: $was" }
 sub after-line($now --> Str)                     is export { "  after:  $now" }
@@ -128,8 +128,8 @@ constant NOT-AN-APPROVAL      is export = 'approval is not an iz4-approval/1 doc
 constant A-DIFFERENT-PROPOSAL is export = 'approval was for a different proposal: the commitment or protection changes differ';
 constant NO-APPROVAL-FOR-THIS is export = 'no approval for this candidate tree';
 
-constant SIGNED-BUT-NOT-CHECKED is export
-    = 'signed, but no allowed-signers file was given (--approvers or IZ4_APPROVERS), so the signature was not checked';
+constant SIGNED-BUT-NOT-CHECKED is export =
+    'signed, but no allowed-signers file was given (--approvers or IZ4_APPROVERS), so the signature was not checked';
 
 sub could-not-sign($why --> Str)            is export { "ssh-keygen could not sign: $why" }
 sub does-not-verify($who, $why --> Str)     is export { "signature does not verify for $who: $why" }
