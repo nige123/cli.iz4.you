@@ -54,3 +54,12 @@ sub write-the-assertion-in(Str $file --> Str) is export { "write the assertion i
 
 constant RUN-IT-SEE-IT-FAIL  is export = 'run it, see that it can fail, then delete its first line';
 constant IT-FAILS-ON-PURPOSE  is export = 'until then it fails, on purpose';
+
+# ------------------------------------------------------------ drafting with an agent
+
+constant NO-AGENT-TO-DRAFT-WITH is export
+    = "  No agent to draft with (321, or your own IZ4_AGENT_CMD): writing scaffolds for you to fill in.";
+constant A-SCAFFOLD-INSTEAD     is export = '  a scaffold will be written instead';
+
+sub no-draft($why --> Str)           is export { "  no draft: $why; a scaffold will be written instead" }
+sub the-agent-declined($why --> Str) is export { "  the agent declined: $why" }

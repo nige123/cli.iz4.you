@@ -12,6 +12,7 @@ use IZ4::Agents::Integrations;
 use IZ4::Agents::LegacyHook;
 use IZ4::CLI::Talk;
 use IZ4::Command::Agents::Wiring;
+use IZ4::Command::Agents::Words;
 
 sub agent-command(Bool :$json = False, Str :$file) is export {
     my %packet = agent-packet(resolve-target($file));
@@ -56,7 +57,7 @@ sub hook-command(Str $event, Str :$file) is export {
 sub agent-install-command(Bool :$claude = False, Bool :$skill = False, Bool :$hooks,
                           Bool :$strict = False, Str :$file) is export {
     my $root = resolve-target($file).parent;
-    head('agent install', 'tell agents here about the IZ4');
+    head('agent install', TELL-AGENTS-HERE);
     write-the-entry-points($root, :$claude, :$skill);
     fetch-a-driver-if-missing() if ($hooks // False) || $strict;
 
@@ -64,14 +65,12 @@ sub agent-install-command(Bool :$claude = False, Bool :$skill = False, Bool :$ho
     my $unwired    = a-harness-waits-unwired($driver, $root);
     my $by-default = !$hooks.defined && !$strict && $unwired;
     my $wire-hooks = $hooks // ($strict || $by-default);
-    say "hooks: installing the advisory set by default, since an agent harness is in use here (--/hooks to skip, --strict to add the gates)"
-        if $by-default;
+    say ADVISORY-BY-DEFAULT if $by-default;
 
     say-whose-job-hooks-are($root) if !$wire-hooks && !$hooks.defined && !$driver.defined;
     my $wired = $wire-hooks ?? wire-the-hooks($driver, $root, :$strict) !! True;
     say '';
-    say "These integrations only encourage adherence in tools that load them"
-      ~ ($wire-hooks && $driver.defined ?? '; a hook can prove the packet was delivered and a report written, never that an invariant was honoured.' !! '.');
+    say only-encourage(:hooks-wired($wire-hooks && $driver.defined));
     $wired ?? 0 !! 1;
 }
 
@@ -81,7 +80,7 @@ sub write-the-entry-points(IO::Path $root, Bool :$claude, Bool :$skill) {
 }
 
 sub say-where-it-landed(Str $what, Str $state) {
-    say pretty("  {$state eq 'unchanged' ?? UNCHANGED-MARK !! DONE-MARK} $what: $state");
+    say pretty(where-it-landed($state eq 'unchanged' ?? UNCHANGED-MARK !! DONE-MARK, $what, $state));
 }
 
 #| Asked for hooks outright, iz4 first makes sure its environment driver
@@ -90,9 +89,9 @@ sub fetch-a-driver-if-missing() {
     return if driver-binary().defined;
     my %fetched = ensure-driver();
     given %fetched<state> {
-        when 'installed' { say "321 {%fetched<version>} installed at {%fetched<path>}: the environment driver iz4 uses to wire a harness." }
-        when 'updated'   { say "321 updated from {%fetched<from>} to {%fetched<version>} at {%fetched<path>}." }
-        when 'failed' | 'too-old' | 'foreign' { note "321: {%fetched<note>}" }
+        when 'installed' { say driver-installed(%fetched<version>, %fetched<path>) }
+        when 'updated'   { say driver-updated(%fetched<from>, %fetched<version>, %fetched<path>) }
+        when 'failed' | 'too-old' | 'foreign' { note driver-note(%fetched<note>) }
     }
 }
 
@@ -108,10 +107,8 @@ sub a-harness-waits-unwired($driver, IO::Path $root --> Bool) {
 #| set up for an agent, one line says whose job that is.
 sub say-whose-job-hooks-are(IO::Path $root) {
     my @legacy = legacy-hooks(:$root);
-    return say "hooks: the Claude Code hooks an earlier iz4 wrote ({@legacy.join(', ')}) are untouched and still active; 321 {DRIVER-MIN-VERSION} or later can adopt them (321 iz4 install)"
-        if @legacy;
-    say "hooks: none installed. Driving an agent harness is 321's job: with 321 {DRIVER-MIN-VERSION} or later ({LAUNCHER-RELEASES}), run 321 iz4 install"
-        if expected-integrations(:$root).elems > 1;
+    return say earlier-hooks-untouched(@legacy) if @legacy;
+    say HOOKS-ARE-THE-DRIVERS-JOB if expected-integrations(:$root).elems > 1;
 }
 
 #| Ask the driver to wire every harness it knows.  False when it could not.
@@ -123,7 +120,7 @@ sub wire-the-hooks($driver, IO::Path $root, Bool :$strict --> Bool) {
         return !$strict;
     }
     my %wired = driver($driver, 'install', :$root, :advisory(!$strict));
-    say "hooks via 321 {launcher-version($driver)}, for every harness it knows:";
+    say hooks-via(launcher-version($driver));
     say "  $_" for driver-lines(%wired);
     not @(%wired<harnesses> // []).grep({ (.<action> // '') eq 'failed' });
 }
@@ -131,14 +128,5 @@ sub wire-the-hooks($driver, IO::Path $root, Bool :$strict --> Bool) {
 #| What is said when hooks are asked for and nothing here knows a harness.
 sub no-driver-lines(IO::Path :$root! --> List) {
     my $launcher = launcher-binary();
-    my @legacy   = legacy-hooks(:$root);
-    my @lines = "hooks: not installed.",
-            "  IZ4 defines the invariant checks but does not install agent-environment hooks directly.",
-            ($launcher.defined
-                ?? "  No environment driver is available: the 321 here is {launcher-version($launcher)}, and wiring a harness needs {DRIVER-MIN-VERSION} or later."
-                !! "  No environment driver is available."),
-            "  Install 321 {DRIVER-MIN-VERSION} or later ({LAUNCHER-RELEASES}), then run: 321 iz4 install",
-            "  Any other environment can call iz4 itself: iz4 context, iz4 check action, iz4 check change, iz4 verify (docs/drivers.md).";
-    @lines.push("  The Claude Code hooks an earlier iz4 wrote here ({@legacy.join(', ')}) are untouched and still active.") if @legacy;
-    @lines.List;
+    no-driver-here($launcher.defined ?? launcher-version($launcher) !! Str, legacy-hooks(:$root));
 }

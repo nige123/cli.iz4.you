@@ -10,14 +10,14 @@ use IZ4::Agents::Launcher;
 use IZ4::Agents::Integrations;
 use IZ4::Agents::LegacyHook;
 use IZ4::CLI::Talk;
+use IZ4::Command::Agents::Words;
 
 #| How the hooks an earlier iz4 wrote can be handed to a driver, given
 #| what is installed here.
 sub legacy-migration(--> Str) {
     my $launcher = launcher-binary();
-    return "321 {launcher-version(driver-binary())} can adopt this wiring: 321 iz4 install" if driver-binary().defined;
-    return "321 {DRIVER-MIN-VERSION} or later can adopt this wiring; the 321 here is {launcher-version($launcher)}. Nothing needs doing until then." if $launcher.defined;
-    "321 {DRIVER-MIN-VERSION} or later can adopt this wiring; no 321 is installed. Nothing needs doing until then.";
+    return can-adopt-now(launcher-version(driver-binary())) if driver-binary().defined;
+    can-adopt-later($launcher.defined ?? launcher-version($launcher) !! Str);
 }
 
 class Wiring is export {
@@ -81,10 +81,8 @@ class Wiring is export {
 
     method !say-the-iz4() {
         my %iz4 = %!status<iz4>;
-        return say '  IZ4: none found in this directory or its parents' unless %iz4<present>;
-        say "  IZ4: {display-name($!path)} - " ~ (%iz4<valid>
-            ?? 'valid'
-            !! "INVALID ({%iz4<errors>} errors - run 'iz4 check')");
+        return say NO-IZ4-FOUND unless %iz4<present>;
+        say the-iz4-is(display-name($!path), :valid(so %iz4<valid>), :errors(%iz4<errors>));
         say "  {%iz4<binding>}";
     }
 
@@ -101,21 +99,15 @@ class Wiring is export {
         my $version = %!status<launcher><version>;
         my $driver  = $!driver;
         return self!say-what-is-wired($version) if %!enforcement;
-        return say "321 is installed at $driver but '321 iz4 status' failed" if $driver.defined;
-        return say "321 $version is installed, but wiring a harness needs {DRIVER-MIN-VERSION} or later"
-                 ~ (@!legacy ?? '' !! ": iz4 finds no hooks of its own here, and wires none itself")
-            if $!launcher.defined;
+        return say status-failed($driver) if $driver.defined;
+        return say too-old-to-wire($version, :legacy(so @!legacy)) if $!launcher.defined;
 
         my $own-agent = %*ENV<IZ4_AGENT_CMD>;
-        say "  321, an agent launcher, is not installed: "
-          ~ ($own-agent ?? "agent prompts go to your IZ4_AGENT_CMD ($own-agent)"
-                        !! "suggest, review and test drafting need it, or your own IZ4_AGENT_CMD")
-          ~ (@!legacy ?? '' !! ", and iz4 finds no hooks of its own here (iz4 leaves agent environments to a driver: docs/drivers.md)");
+        say no-launcher($own-agent, :legacy(so @!legacy));
     }
 
     method !say-what-is-wired($version) {
-        say "321 $version, an agent launcher, is installed: agent runs, suggest, review and test drafting go through it,";
-        say "and it drives iz4 in every harness it knows and says how strongly it is enforced:";
+        .say for what-is-wired($version);
         say "  $_" for driver-lines(%!enforcement);
     }
 

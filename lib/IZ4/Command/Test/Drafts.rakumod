@@ -10,6 +10,7 @@ use IZ4::Agents::Launcher;
 use IZ4::Agents::Assist;
 use IZ4::CLI::Talk;
 use IZ4::CLI::Progress;
+use IZ4::Command::Test::Words;
 
 #| What 'iz4 test' says comes in chunks, with a blank line between two.
 class Chunks is export {
@@ -43,7 +44,7 @@ class Drafts is export {
 
     method !say-there-is-no-agent() {
         $!chunks.next;
-        say "  No agent to draft with (321, or your own IZ4_AGENT_CMD): writing scaffolds for you to fill in.";
+        say NO-AGENT-TO-DRAFT-WITH;
     }
 
     method !those-without-a-test(--> List) {
@@ -86,12 +87,12 @@ sub draft-from-the-agent(IZ4::Intent::Document $doc, $inv, IO::Path $root, Str :
     my $reply = try while-waiting("your agent ({agent-short()}) is drafting $file$place",
         { agent-draft($doc, $inv, $root, :lang($language), :path($file), :$layout) });
     without $reply {
-        say "  no draft: {$!.message.lines.head}; a scaffold will be written instead";
+        say no-draft($!.message.lines.head);
         return Str;
     }
     with $reply<cannot> {
-        say "  the agent declined: $_";
-        say "  a scaffold will be written instead";
+        say the-agent-declined($_);
+        say A-SCAFFOLD-INSTEAD;
         return Str;
     }
     $reply<text>;

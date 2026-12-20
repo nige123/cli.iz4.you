@@ -73,6 +73,7 @@ commands share, and `Command/` holds one module for each command.
 | `lib/IZ4/Command/Add.rakumod` | `iz4 add`: a promise put in, coached, in one line, or copied from elsewhere |
 | `lib/IZ4/Command/Add/Words.rakumod` | what `iz4 add` says, apart from the logic that chooses it |
 | `lib/IZ4/Command/Agents.rakumod` | `iz4 agent`: the packet, its entry points, and how strongly a harness is held |
+| `lib/IZ4/Command/Agents/Words.rakumod` | what `iz4 agent install` and `iz4 agent status` say, apart from the logic that chooses it |
 | `lib/IZ4/Command/Agents/Wiring.rakumod` | what is in place here to hold an agent to the IZ4 |
 | `lib/IZ4/Command/Approve.rakumod` | `iz4 approve`: a person's yes, one question at a time, each with what changed |
 | `lib/IZ4/Command/Approve/Words.rakumod` | what `iz4 approve` says and asks, apart from the logic that chooses it |
@@ -91,7 +92,9 @@ commands share, and `Command/` holds one module for each command.
 | `lib/IZ4/Command/Register.rakumod` | `iz4 register`, `report` and `badge` |
 | `lib/IZ4/Command/Register/Words.rakumod` | what `iz4 register`, `iz4 report` and `iz4 badge` say, apart from the logic that chooses it |
 | `lib/IZ4/Command/Review.rakumod` | `iz4 review`: a change read against the invariants, for a person to decide |
+| `lib/IZ4/Command/Review/Words.rakumod` | what `iz4 review` says, apart from the logic that chooses it |
 | `lib/IZ4/Command/Seen.rakumod` | `iz4 seen`: a person looks at the exploring changes nobody has seen |
+| `lib/IZ4/Command/Seen/Words.rakumod` | what `iz4 seen` says, apart from the logic that chooses it |
 | `lib/IZ4/Command/Settle.rakumod` | a failing protecting test: which is right, the software or the promise |
 | `lib/IZ4/Command/Settle/Words.rakumod` | what is said while a person settles a failing test: the software or the promise, apart from the logic that chooses it |
 | `lib/IZ4/Command/Status.rakumod` | `iz4 status`: the command itself |
@@ -103,6 +106,7 @@ commands share, and `Command/` holds one module for each command.
 | `lib/IZ4/Command/Test/Words.rakumod` | what `iz4 test` says, apart from the logic that chooses it |
 | `lib/IZ4/Command/Test/Drafts.rakumod` | a test drafted with an agent, shown, and written only on a yes |
 | `lib/IZ4/Command/Upgrade.rakumod` | `iz4 upgrade`: iz4, and the 321 it installed, brought up to date |
+| `lib/IZ4/Command/Upgrade/Words.rakumod` | what `iz4 upgrade` says, apart from the logic that chooses it |
 | `lib/IZ4/Gate.rakumod` | whether a change alters what the software promises, and whether a signed approval covers it |
 | `lib/IZ4/Gate/Evidence.rakumod` | the tests that name an invariant, and a scaffold for one that has none |
 | `lib/IZ4/Gate/Review.rakumod` | which invariants a change touches, by their own words |
