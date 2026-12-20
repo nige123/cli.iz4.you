@@ -2,9 +2,13 @@
 # heart.  Each sits at a corner: the small diamond is their head, the
 # inner line their arms held out, the outer line their legs held out.
 # Their hands meet their neighbours', and the mark is whole when their
-# feet touch at the middle of each side.  The heart is humans-first,
-# Invariant Zero; the four are do-no-harm, human-agency, honesty and
-# binding, at the top, the right, the bottom and the left.
+# feet touch at the middle of each side.  They are the foundation: the
+# person at the top is humans-first, Invariant Zero; do-no-harm sits at the
+# right, human-agency at the bottom, honesty at the left; and the heart
+# between them is binding, which holds them together.
+#
+# Here the people are numbered by their place, 1 to 4 from the top round
+# to the left, and the heart is 0.
 #
 # It is drawn in quadrant blocks: four pixels a cell, two across and two
 # down, each half a column wide and half a row high.  Its shape is worked

@@ -127,20 +127,20 @@ sub drawn(Home $home, Int :$rows = 24, Int :$cols = 80 --> Canvas) {
     my $g  = Greeting.new(:domain<shop.example.com>, :person<Sam>, :held(3), :others(1));
     my $cv = Canvas.new(:rows(24), :cols(80));
 
-    draw-welcome($cv, 100, $g);
-    like $cv.text, / '0  humans first' /, 'it begins with the heart: 0, humans first';
-    is $cv.style-at(12, 40), 'pale', 'light green, while the mark is not yet whole';
-    unlike $cv.text, / 'do no harm' /, 'nobody has come yet';
-
     draw-welcome($cv, WELCOME-FIRST + 10, $g);
-    like $cv.text, / '1  do no harm' /, 'then a person sits at the top: 1, do no harm';
+    like $cv.text, / '0  humans first' /, 'it begins with a person at the top: 0, humans first';
     is $cv.line(0).trim, '▄▄', 'the top of their head first';
-    unlike $cv.text, / 'human agency' /, 'one person at a time';
+    unlike $cv.text, / 'do no harm' /, 'one person at a time';
 
-    draw-welcome($cv, WELCOME-TOGETHER - 10, $g);
-    like $cv.text, / '2  human agency' /, '2 human agency sits at the right';
-    like $cv.text, / '3  honesty' /, '3 honesty at the bottom';
-    like $cv.text, / '4  binding' /, 'and 4 binding at the left';
+    draw-welcome($cv, WELCOME-HEART - 10, $g);
+    like $cv.text, / '1  do no harm' /, '1 do no harm sits at the right';
+    like $cv.text, / '2  human agency' /, '2 human agency at the bottom';
+    like $cv.text, / '3  honesty' /, '3 honesty at the left';
+    is $cv.char-at(12, 40), ' ', 'and the heart is not there yet';
+
+    draw-welcome($cv, WELCOME-HEART + 10, $g);
+    like $cv.text, / '4  binding' /, 'then the heart between them: 4, binding';
+    is $cv.style-at(12, 40), 'pale', 'light green, while the mark is not yet whole';
 
     draw-welcome($cv, WELCOME-TOGETHER + 100, $g);
     unlike $cv.text, / 'binding' /, 'as the four come in together their names give way';

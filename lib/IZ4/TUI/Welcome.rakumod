@@ -1,11 +1,12 @@
 # The welcome: iz4's mark comes together.  The mark is four people around
-# a green heart, each sitting at a corner with arms and legs held out.
-# The heart comes first, light green, as 0: humans first.  Then a person sits at the
-# top, head, arms and legs: 1, do no harm.  Human agency sits at the
-# right, honesty at the bottom, binding at the left, a beat apart.  The
+# a heart, each sitting at a corner with arms and legs held out.  A person
+# sits at the top first, head, arms and legs: 0, humans first.  Do no
+# harm sits at the right, human agency at the bottom, honesty at the left,
+# a beat apart; then the heart between them, light green: 4, binding.  The
 # four come in together until their feet touch, and the mark is whole:
-# the heart turns green and beats once.  iz4 says what it is for and what the last check showed of
-# the person's own promises, and the home screen takes over.
+# the heart turns green and beats once.  iz4 says what it is for and what
+# the last check showed of the person's own promises, held long enough to
+# read, and the home screen takes over.
 #
 # A frame is a pure function of the time since the welcome began, so a
 # slow terminal drops frames and never falls behind, and a test asks for
@@ -49,14 +50,21 @@ sub draw-welcome(Canvas $cv, Int $ms, Greeting $g) is export {
 
 # ------------------------------------------------------------ coming together
 
-#| The heart, then each person as they arrive, apart; then all four coming
+#| Each person as they arrive, apart, then the heart; then all four coming
 #| in together.  Each is named while they sit apart.
 sub draw-coming-together(Canvas $cv, Int $ms) {
     my ($top, $left) = mark-origin($cv);
     my $apart = how-far-apart($ms);
-    draw-mark($cv, $top, $left, MARK-SIZE, :show([0]), :style({ 'pale' }));       # light until the mark is whole
+    draw-heart($cv, $ms, $top, $left, $apart);
     draw-person($cv, $ms, $_, $top, $left, $apart) for 1..4;
-    say-under-the-mark($cv, $top, "0  {FOUNDATION-WORDS[0]}") if $apart == 1;
+}
+
+#| The heart, once it has come: light green until the mark is whole, and
+#| named under the mark while the four sit apart.
+sub draw-heart(Canvas $cv, Int $ms, Int $top, Int $left, $apart) {
+    return if $ms < WELCOME-HEART;
+    draw-mark($cv, $top, $left, MARK-SIZE, :show([0]), :style({ 'pale' }));
+    say-under-the-mark($cv, $top, 4) if $apart == 1;
 }
 
 #| One person, as much of them as has arrived, where they sit by now.
@@ -102,12 +110,14 @@ sub away-from-the-middle(Int $k, $apart --> List) {
 }
 
 #| A person named beside their head: their number in green, their name.
+#| They are numbered from 0, humans first, at the top.
 sub label(Canvas $cv, Int $k, Int $top, Int $left) {
-    my $words = FOUNDATION-WORDS[$k];
+    my $number = $k - 1;
+    my $words  = FOUNDATION-WORDS[$number];
     my ($r, $c) = middle-of(MARK-SIZE, $k);
     given $k {
-        when 4  { say-at($cv, $top + $r, $left + $c - 6 - text-width("4  $words"), 4, $words) }
-        default { say-at($cv, $top + $r, $left + $c + 6, $k, $words) }
+        when 4  { say-at($cv, $top + $r, $left + $c - 6 - text-width("$number  $words"), $number, $words) }
+        default { say-at($cv, $top + $r, $left + $c + 6, $number, $words) }
     }
 }
 
@@ -117,10 +127,11 @@ sub say-at(Canvas $cv, Int $r, Int $c, Int $number, Str $words) {
     $cv.put($r, $c + 3, $words);
 }
 
-#| 0 and its name, centred under the mark and the people below it.
-sub say-under-the-mark(Canvas $cv, Int $top, Str $said) {
-    my $at = ($cv.cols - text-width($said)) div 2;
-    say-at($cv, $top + mark-rows(MARK-SIZE) + APART-ROWS + 1, $at, 0, $said.substr(3));
+#| A number and its name, centred under the mark and the people below it.
+sub say-under-the-mark(Canvas $cv, Int $top, Int $number) {
+    my $words = FOUNDATION-WORDS[$number];
+    my $at = ($cv.cols - text-width("$number  $words")) div 2;
+    say-at($cv, $top + mark-rows(MARK-SIZE) + APART-ROWS + 1, $at, $number, $words);
 }
 
 # ------------------------------------------------------------ the beat
@@ -166,7 +177,8 @@ sub draw-promise-marks(Canvas $cv, Int $r, Greeting $g) {
 }
 
 #| Where the mark's top left goes while it comes together: in the middle,
-#| with room above and below for the people sitting apart, and for 0's name.
+#| with room above and below for the people sitting apart, and for the
+#| heart's name.
 sub mark-origin(Canvas $cv --> List) {
     my $rows = mark-rows(MARK-SIZE) + 2 * APART-ROWS + 2;
     ((($cv.rows - $rows) div 2) max 0) + APART-ROWS, ($cv.cols - MARK-SIZE) div 2;

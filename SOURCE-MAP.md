@@ -140,7 +140,7 @@ the full screen.
 | `lib/IZ4/TUI/Reading.rakumod` | a real project read into a Home, and one promise's test run and remembered honestly |
 | `lib/IZ4/TUI/Session.rakumod` | one full-screen session: the welcome, the keys, the work in the background, the frames |
 | `lib/IZ4/TUI/Term.rakumod` | the terminal: raw keys in through a child it can stop, a canvas of cells out |
-| `lib/IZ4/TUI/Welcome.rakumod` | the welcome: the heart, then four people who come together until their feet touch, then the brand, as a function of the time |
+| `lib/IZ4/TUI/Welcome.rakumod` | the welcome: four people, humans first at the top, then the heart; they come together until their feet touch, then the brand, as a function of the time |
 | `lib/IZ4/TUI/Words.rakumod` | what the full screen says, apart from the logic that chooses it |
 | `lib/IZ4/Words.rakumod` | what the core says: finding the IZ4, writing to it, naming and withdrawing promises, upgrading iz4, and the prompts an agent is given when it drafts |
 
