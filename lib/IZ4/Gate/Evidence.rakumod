@@ -24,6 +24,7 @@ unit module IZ4::Gate::Evidence;
 
 use IZ4::Settings;
 use IZ4::Intent::Document;
+use IZ4::Gate::Words;
 
 #| The phrase a scaffold carries until it is written; its presence marks
 #| a file as scaffolded rather than as evidence.
@@ -190,7 +191,7 @@ constant LANGUAGES is export = <raku perl go python ruby rust typescript javascr
 sub identity-slug(Str $id --> Str) is export { $id.subst(/ <-[a..z 0..9]> /, '_', :g) }
 
 sub scaffold(Str $lang, $inv --> List) is export {
-    die "no scaffold for language '$lang'; one of {LANGUAGES.join(', ')}" unless so $lang eq any(LANGUAGES);
+    die there-is-no-scaffold-for($lang, LANGUAGES) unless so $lang eq any(LANGUAGES);
     my $id   = $inv.id;
     my $slug = identity-slug($id);
     my $said = $inv.text.subst('"', "'", :g);          # its words, safe between double quotes
@@ -334,46 +335,16 @@ sub write-scaffolds(IZ4::Intent::Document $doc, IO::Path $root, Str :$lang = det
 #| It must refuse rather than fake: a test that cannot fail is worse than
 #| none.
 sub draft-prompt($doc, $inv, Str :$lang!, Str :$path!, Str :$example = '', Str :$layout = '' --> Str) is export {
-    my $because = $inv.because // '(the owner has not said what it protects yet)';
+    my $because = $inv.because // NOT-SAID-WHAT-IT-PROTECTS;
     my ($heading, $label) = $inv.kind, 'PROTECTS';
     my $promise = "$heading {$inv.id}\nWHEN {$inv.reach // ''}\nALWAYS {$inv.text}\nPROTECTS $because\n\n";
-    q:to/END/
-    Write one test file for the software in this repository, pinning the
-    promise below.  A promise is enduring intent from the project's IZ4
-    file: WHEN it applies, what must ALWAYS remain true there, and whose
-    what it PROTECTS; the test is evidence that the software keeps it.
-
-    Rules:
-    - The test must contain an assertion that would FAIL if ALWAYS
-      stopped being true within WHEN.  A test that passes whatever the
-      code does is worse than no test: never write one.  Prefer the
-      smallest real check over a broad fake one.  PROTECTS says what
-      counts as keeping ALWAYS; it adds no duty of its own to test.
-    - It must exercise this repository's actual code, in the style of the
-      example test given, using the same framework and helpers.  Do not
-      invent modules, functions, routes or fixtures that the layout does not
-      show; if you must assume one, name the assumption in a comment.
-    - Do not create, modify or delete any file: a person decides whether
-      this test is written, after reading it.
-    END
-    ~ qq:to/END/
-    - Begin the file with a comment line "$heading <its full name>",
-      exactly as the name is given below, then comments quoting its words
-      and "$label <what it protects>", in the comment style of the language.
-      The name is how the test is found: write it whole, never shortened.
-    - If the promise cannot be tested from what you can see - it depends on
-      product intent, an external system, or code that is not here - reply
-      with exactly one line: CANNOT: <one sentence saying why and what would
-      be needed>.
-    - Reply with the file content only: no fences, no commentary before or
-      after.
-
-    END
-    ~ "Language and framework: $lang\nFile to write: $path\n\n"
-    ~ "IS FOR WHAT? {$doc.for-what // ''}\nIS FOR WHO? {$doc.for-who // ''}\n\n"
+    ASK-FOR-A-TEST
+    ~ how-the-test-is-found($heading, $label)
+    ~ the-language-and-file($lang, $path)
+    ~ what-it-is-for($doc.for-what // '', $doc.for-who // '')
     ~ $promise
-    ~ ($example ?? "An existing test in this repository, to match in style:\n=== example begin ===\n$example\n=== example end ===\n\n" !! '')
-    ~ ($layout  ?? "File layout:\n$layout\n" !! '');
+    ~ ($example ?? an-example-test($example) !! '')
+    ~ ($layout  ?? the-file-layout($layout) !! '');
 }
 
 #| Read the agent's reply: a refusal ('CANNOT: ...'), or the file text
@@ -389,8 +360,8 @@ sub parse-draft(Str $reply --> Hash) is export {
         @lines.pop if @lines && @lines[*-1].starts-with('```');
     }
     my $text = @lines.join("\n").trim;
-    return %( cannot => 'the agent returned nothing usable' ) unless $text;
-    return %( cannot => 'the agent left the placeholder in; nothing was asserted' ) if $text.contains(PLACEHOLDER);
+    return %( cannot => NOTHING-USABLE ) unless $text;
+    return %( cannot => THE-PLACEHOLDER-IS-IN ) if $text.contains(PLACEHOLDER);
     %( text => $text ~ "\n" );
 }
 

@@ -15,9 +15,9 @@ unit module IZ4::Words;
 constant NO-IZ4-IN-OR-ABOVE is export = "No IZ4 found in this directory or its parents.\nRun 'iz4 init' to create one.";
 constant NO-SHA256-TOOL     is export = 'no sha256 tool found (need sha256sum, shasum or openssl)';
 
-sub no-such-file($file --> Str)              is export { "$file: no such file" }
+sub no-such-file($file --> Str)                is export { "$file: no such file" }
 sub what-the-parser-said($file, $said --> Str) is export { "$file: $said" }
-sub no-git-history($file --> Str)            is export { "No Git history available for $file\n" }
+sub no-git-history($file --> Str)              is export { "No Git history available for $file\n" }
 
 # ------------------------------------------------------------ starting an IZ4
 
@@ -25,19 +25,19 @@ constant FOR-WHAT-IS-EMPTY   is export = 'what is this for? the answer cannot be
 constant FOR-WHO-IS-EMPTY    is export = 'who is this for? the answer cannot be empty';
 constant THE-ANSWER-IS-EMPTY is export = 'nothing to set: the answer is empty';
 
-sub already-exists-here($name --> Str)          is export { "$name already exists here; not overwriting" }
+sub already-exists-here($name --> Str)              is export { "$name already exists here; not overwriting" }
 sub not-this-projects-domain($domain, $why --> Str) is export { "'$domain' cannot be this project's domain: $why" }
-sub already-set($which --> Str)                 is export { "$which is already set; use --replace to replace it" }
+sub already-set($which --> Str)                     is export { "$which is already set; use --replace to replace it" }
 
 # ------------------------------------------------------------ reading it
 
 constant NO-PROMISES-YET     is export = "(no promises of its own yet: 'iz4 add' helps you find one)\n";
 constant HAS-NONE-OF-ITS-OWN is export = 'it has none of its own yet';
 
-sub no-for-what-in($file --> Str)  is export { "no IS FOR WHAT in $file" }
-sub no-for-who-in($file --> Str)   is export { "no IS FOR WHO in $file" }
-sub unknown-part($part --> Str)    is export { "unknown part '$part'; use for-what, for-who or invariants" }
-sub its-own-are(@ids --> Str)      is export { "its own are {@ids.join(', ')}" }
+sub no-for-what-in($file --> Str) is export { "no IS FOR WHAT in $file" }
+sub no-for-who-in($file --> Str)  is export { "no IS FOR WHO in $file" }
+sub unknown-part($part --> Str)   is export { "unknown part '$part'; use for-what, for-who or invariants" }
+sub its-own-are(@ids --> Str)     is export { "its own are {@ids.join(', ')}" }
 
 sub named-not-numbered($ref --> Str) is export {
     "'$ref' is a number, and invariants are named, not numbered; 'iz4 show invariants' lists the names";
@@ -115,7 +115,7 @@ sub the-foundation-is-not-yours-to-change($id --> Str) is export {
     "$id is part of the foundation; its words are the same in every IZ4 and not yours to change";
 }
 
-sub already-protects($id --> Str)       is export { "PROMISE $id already has a PROTECTS; use --replace to replace it" }
+sub already-protects($id --> Str)           is export { "PROMISE $id already has a PROTECTS; use --replace to replace it" }
 sub no-promise-named-in($id, $file --> Str) is export { "no promise named $id in $file" }
 sub no-line-to-rewrite($id, $label --> Str) is export { "$id has no $label line to rewrite" }
 
@@ -133,11 +133,11 @@ sub no-published-iz4-for($system, $hardware --> Str) is export {
     "no published iz4 for $system on $hardware; install from source with the install script";
 }
 
-sub no-latest-release-at($where --> Str)              is export { "could not find the latest release at $where" }
-sub could-not-download($asset, $tag, $from --> Str)   is export { "could not download $asset $tag from $from" }
-sub checksum-mismatch($asset, $tag --> Str)           is export { "checksum mismatch for $asset $tag; nothing was replaced" }
-sub could-not-replace($self --> Str)                  is export { "could not replace $self; is it writable?" }
-sub does-not-run-here($asset --> Str)                 is export { "the downloaded $asset does not run here; nothing was replaced" }
+sub no-latest-release-at($where --> Str)            is export { "could not find the latest release at $where" }
+sub could-not-download($asset, $tag, $from --> Str) is export { "could not download $asset $tag from $from" }
+sub checksum-mismatch($asset, $tag --> Str)         is export { "checksum mismatch for $asset $tag; nothing was replaced" }
+sub could-not-replace($self --> Str)                is export { "could not replace $self; is it writable?" }
+sub does-not-run-here($asset --> Str)               is export { "the downloaded $asset does not run here; nothing was replaced" }
 
 sub says-it-is-another($asset, $said, $want --> Str) is export {
     "the downloaded $asset says it is '$said', not $want; nothing was replaced";
@@ -295,3 +295,29 @@ constant ASK-FOR-SUGGESTIONS is export = q:to/END/;
 
 constant NONE-YET                   is export = '(none yet)';
 constant EVIDENCE-FROM-THE-CODEBASE is export = "\n\nEvidence from the codebase:\n";
+
+# ------------------------------------------------------------ the agent packet
+
+sub no-packet-from-an-invalid-iz4(@problems --> Str) is export {
+    "cannot build an agent packet from an invalid IZ4:\n" ~ @problems.join("\n") ~ "\nfix it first (iz4 check)";
+}
+
+constant THE-PACKET-PROVES-NOTHING is export = 'this packet proves neither that an agent read it nor that the software conforms to anything in it';
+
+# ------------------------------------------------------------ the register
+
+constant NOT-CONNECTED is export = "not connected to a register; run 'iz4 register' for the steps";
+
+sub no-address-from-the-reports-url($what, $url --> Str) is export {
+    "cannot derive the $what address from the stored reports URL ($url); reconnect with 'iz4 register --url=...'";
+}
+
+constant NO-REPOSITORY-FOR-GITHUB  is export = 'not in a Git repository; --github sets up the repository the IZ4 lives in';
+constant THE-WORKFLOW-DIFFERS      is export = '.github/workflows/iz4.yml already exists and differs; remove it, or pass --force to replace it';
+constant EVIDENCE-NEEDS-A-REVISION is export = 'not in a Git repository; evidence must bind to an exact revision';
+constant CURL-IS-NEEDED            is export = 'curl is required to talk to the register and was not found';
+
+# ------------------------------------------------------------ Git
+
+constant GIT-CANNOT-RUN is export = 'git is not installed or cannot be run';
+sub no-history-for($name --> Str) is export { "No Git history available for $name" }

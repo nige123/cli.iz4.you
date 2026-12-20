@@ -18,6 +18,7 @@ use IZ4::Settings;
 use IZ4;
 use IZ4::Intent::Document;
 use IZ4::Git;
+use IZ4::Gate::Words;
 
 #| The five honesty levels, from the agent protocol.
 constant @ASSESSMENTS is export =
@@ -139,19 +140,17 @@ sub touched-invariants(IZ4::Intent::Document $doc, Str $diff --> List) is export
 sub offline-report(IZ4::Intent::Document $doc, Str $diff, Str :$what --> List) is export {
     my @touched = touched-invariants($doc, $diff);
     my $files = $diff.lines.grep(*.starts-with('+++ ')).elems;
-    return ("Nothing to review: no change in $what.",) unless $diff.trim;
+    return (nothing-to-review($what),) unless $diff.trim;
     my $own = $doc.invariants.elems;
-    my $against = $own == 1 ?? "the project's one promise" !! "the project's $own promises";
-    my @out = "Reviewed $what: $files file" ~ ($files == 1 ?? '' !! 's') ~ " changed, against the foundation and $against.";
+    my @out = reviewed($what, $files, the-projects-promises($own));
     @out.append: what-it-touches($doc, @touched) if @touched;
-    @out.push: "No promise's own words appear in the change. That means little: read the change against 'iz4 invariants' if it is consequential."
-        unless @touched;
-    @out.push: "Offline: nothing here says the change keeps or breaks an invariant; only a person or a review can.";
+    @out.push: NO-PROMISE-WORDS-APPEAR unless @touched;
+    @out.push: OFFLINE-SAYS-NOTHING;
     @out;
 }
 
 sub what-it-touches(IZ4::Intent::Document $doc, @touched --> List) {
-    my @lines = "This change touches, by its own words, {@touched.map({ label($doc, .<id>) }).join(', ')}. Look at each before you push:";
+    my @lines = this-change-touches(@touched.map({ label($doc, .<id>) }));
     for @touched -> %t {
         @lines.push: "  {label($doc, %t<id>)}: {short(%t<text>)}";
         @lines.push: "    PROTECTS {short(%t<because>)}" if %t<because>;
@@ -253,7 +252,7 @@ sub candidate-on(@fields) {
 sub assessment-lines(%review, IZ4::Intent::Document $doc --> List) is export {
     my @out;
     unless %review<assessments> {
-        @out.push: 'The agent named no invariant the change could affect.';
+        @out.push: THE-AGENT-NAMED-NONE;
         return @out;
     }
     @out.push: "The agent's assessment (an opinion with evidence, not a proof):";
@@ -285,21 +284,20 @@ sub hook-text(--> Str) is export {
 sub install-hook(IO::Path $iz4, Bool :$force = False, Str :$hook = 'pre-push', Str :$text = hook-text(),
                  Str :$mark = HOOK-MARK, Str :$manual = 'iz4 review --for-push' --> Str) is export {
     my ($rc, $out, $err) = git($iz4, 'rev-parse', '--git-path', "hooks/$hook");
-    X::IZ4.new(message => 'not in a Git repository; a hook needs one').throw if $rc != 0;
+    X::IZ4.new(message => HOOK-NEEDS-A-REPOSITORY).throw if $rc != 0;
     # With core.hooksPath set, Git runs hooks from that directory, which is
     # often shared by every repository on the machine: iz4 never writes
     # there, since a hook for this repository would then run everywhere.
     my ($hrc, $hpath, $) = git($iz4, 'config', '--get', 'core.hooksPath');
     if $hrc == 0 && $hpath.trim ne '' {
-        X::IZ4.new(message => "core.hooksPath is set to {$hpath.trim}, so Git runs hooks from there, not from .git/hooks; "
-            ~ "iz4 does not write into a shared hooks directory.\nnext: add this line to {$hpath.trim}/$hook yourself: $manual").throw;
+        X::IZ4.new(message => hooks-run-from-elsewhere($hpath.trim, $hook, $manual)).throw;
     }
     my $file = $out.trim.IO;
     $file = $iz4.parent.add($file) unless $file.is-absolute;
     if $file.e {
         my $current = $file.slurp;
         return 'unchanged' if $current eq $text;
-        X::IZ4.new(message => "{$file} exists and is not the iz4 hook; pass --force to replace it, or call $manual from it").throw
+        X::IZ4.new(message => not-the-iz4-hook($file, $manual)).throw
             unless $current.contains($mark) || $force;
         $file.spurt($text);
         $file.chmod(0o755);

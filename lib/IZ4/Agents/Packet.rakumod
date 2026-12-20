@@ -2,6 +2,7 @@ unit module IZ4::Agents::Packet;
 
 use IZ4;
 use IZ4::Intent::Document;
+use IZ4::Words;
 
 #| The agent packet: ONE canonical adherence protocol bundled here and
 #| printed by `iz4 agent` as a self-contained packet, the same for every
@@ -118,9 +119,7 @@ sub agent-packet(IO::Path $iz4 --> Hash) is export {
     agent-error("{$iz4}: no such file") unless $iz4.f;
     my $doc = IZ4::Intent::Document.load($iz4);
     if $doc.errors {
-        agent-error("cannot build an agent packet from an invalid IZ4:\n"
-            ~ $doc.errors.map({ "{$iz4}:{.line}: {.Str}" }).join("\n")
-            ~ "\nfix it first (iz4 check)");
+        agent-error(no-packet-from-an-invalid-iz4($doc.errors.map({ "{$iz4}:{.line}: {.Str}" })));
     }
     %(
         schema        => PACKET-SCHEMA,
@@ -136,8 +135,7 @@ sub agent-packet(IO::Path $iz4 --> Hash) is export {
         effective     => effective-text($doc, :name($iz4.basename)),
         protocol      => AGENT-PROTOCOL,
         specification => $doc.source,
-        note          => 'this packet proves neither that an agent read it '
-                       ~ 'nor that the software conforms to anything in it',
+        note          => THE-PACKET-PROVES-NOTHING,
     );
 }
 

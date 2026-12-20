@@ -12,6 +12,7 @@ unit module IZ4::Agents::Integrations;
 use IZ4;
 use IZ4::Intent::Document;
 use IZ4::Agents::Packet;
+use IZ4::Agents::Words;
 
 constant STATUS-SCHEMA   is export = 'iz4-agent-status/4';
 constant SECTION-VERSION is export = 8;
@@ -79,7 +80,7 @@ my sub marker-lines(@lines) {
 my sub refuse-unsafe(IO::Path $target, IO::Path $root) {
     return unless $target.l;
     my $real = $target.resolve.Str;
-    agent-error("{$target.basename} is a symlink resolving outside the repository ($real); refusing to write")
+    agent-error(a-symlink-outside($target.basename, $real))
         unless $real.starts-with($root.resolve.Str ~ '/');
 }
 
@@ -102,8 +103,7 @@ sub install-agent-section(IO::Path $target, IO::Path :$root! --> Str) is export 
         $target.spurt($text ~ $sep ~ $block ~ "\n");
         return 'installed';
     }
-    agent-error("{$target.basename}: malformed {MARK-TAG} markers "
-            ~ "({+@s} start, {+@e} end); fix the file by hand - nothing was changed")
+    agent-error(malformed-markers($target.basename, MARK-TAG, +@s, +@e))
         unless @s == 1 && @e == 1 && @s[0] < @e[0];
     my @current = @lines[@s[0] .. @e[0]];
     return 'unchanged' if @current.join("\n") eq $block;
@@ -241,8 +241,7 @@ sub agent-status(IO::Path $iz4, IO::Path :$root! --> Hash) is export {
             'CLAUDE.md'  => section-status($root.add('CLAUDE.md')),
             (SKILL-PATH) => skill-status(:$root),
         ),
-        note         => 'this reports file state only - never that an agent read '
-              ~ 'the IZ4, followed it, or that the software conforms',
+        note         => FILE-STATE-ONLY,
     );
 }
 
@@ -258,9 +257,9 @@ sub expected-integrations(IO::Path :$root! --> List) is export {
 #| The command that installs or refreshes one integration.
 sub install-hint(Str $name --> Str) is export {
     given $name {
-        when 'CLAUDE.md' { "run 'iz4 agent install claude'" }
-        when SKILL-PATH  { "run 'iz4 agent install skill'" }
-        default          { "run 'iz4 agent install'" }
+        when 'CLAUDE.md' { INSTALL-CLAUDE }
+        when SKILL-PATH  { INSTALL-SKILL }
+        default          { INSTALL }
     }
 }
 
@@ -269,7 +268,7 @@ sub install-hint(Str $name --> Str) is export {
 sub integration-next(Str $name, Str $status --> Str) is export {
     my $cmd = install-hint($name).subst(/^ 'run ' \' (.*) \' $/, { ~$0 });
     $status eq 'malformed'
-        ?? "fix the managed-section markers in $name by hand, or remove them, then $cmd"
+        ?? fix-the-markers-then($name, $cmd)
         !! $cmd;
 }
 
@@ -280,13 +279,13 @@ sub integration-next(Str $name, Str $status --> Str) is export {
 #| already current, and enforcement comes from hooks, not from this text.
 sub stale-reason(IO::Path $target --> Str) is export {
     return '' unless $target.e;
-    my $cannot-tell = 'written by an earlier iz4 or edited by hand since';
+    my $cannot-tell = CANNOT-TELL-WHY;
     my $start   = $target.slurp.lines.first({ .contains(MARK-TAG) && .contains('START') }) // return $cannot-tell;
     my $marked  = $start.match(/ 'v' (\d+) ' START' /) // return $cannot-tell;
     my $version = +$marked[0];
     $version < SECTION-VERSION
-        ?? "section v$version from an earlier iz4, v{SECTION-VERSION} is current"
-        !! 'edited by hand since it was written';
+        ?? from-an-earlier-iz4($version, SECTION-VERSION)
+        !! EDITED-BY-HAND;
 }
 
 #| One human line per integration, worded so it claims nothing more;
@@ -294,11 +293,10 @@ sub stale-reason(IO::Path $target --> Str) is export {
 #| why, and that the refresh changes wording, not what is enforced.
 sub integration-line(Str $name, Str $status, Str :$reason = '' --> Str) is export {
     given $status {
-        when 'current'   { "$name: integration installed (current)" }
-        when 'stale'     { "$name: integration installed but stale" ~ ($reason ?? " ($reason)" !! '')
-                           ~ " - {install-hint($name)} to refresh the wording; enforcement comes from hooks, not from this text" }
-        when 'malformed' { "$name: managed section malformed - fix the markers by hand, or remove them and {install-hint($name)}" }
-        when 'absent'    { "$name: says nothing of the IZ4 yet - {install-hint($name)}" }
-        default          { "$name: no file - {install-hint($name)}" }
+        when 'current'   { integration-current($name) }
+        when 'stale'     { integration-stale($name, $reason, install-hint($name)) }
+        when 'malformed' { integration-malformed($name, install-hint($name)) }
+        when 'absent'    { integration-absent($name, install-hint($name)) }
+        default          { integration-no-file($name, install-hint($name)) }
     }
 }

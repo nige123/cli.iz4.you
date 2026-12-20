@@ -7,6 +7,7 @@ use IZ4::Register;
 use IZ4::Git;
 use IZ4::CLI::Help;
 use IZ4::CLI::Talk;
+use IZ4::Words;
 use IZ4::Command::Register::Words;
 
 # ------------------------------------------------------------ iz4 register

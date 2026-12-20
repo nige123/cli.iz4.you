@@ -21,8 +21,8 @@ my $lib  = $root.add('lib');
 # ---- every module is in exactly one layer --------------------------------
 my @CORE        = <IZ4 IZ4::Intent::CardGrammar IZ4::Intent::Document IZ4::Intent::Words IZ4::Git IZ4::Gate::Evidence IZ4::Gate::Review IZ4::Gate::Words IZ4::Gate
                    IZ4::Agents::Machine IZ4::Agents::Machine::Words IZ4::Agents::Packet IZ4::Register IZ4::Intent::Coach IZ4::Intent::Coach::Words IZ4::Intent::Pack IZ4::Settings IZ4::Words>;
-my @CONVENIENCE = <IZ4::Agents::Launcher IZ4::Agents::Assist IZ4::Agents::Integrations IZ4::CLI::Help IZ4::CLI::Help::Words IZ4::CLI::Screen>;
-my @LEGACY      = <IZ4::Agents::LegacyHook>;
+my @CONVENIENCE = <IZ4::Agents::Launcher IZ4::Agents::Assist IZ4::Agents::Integrations IZ4::Agents::Words IZ4::CLI::Help IZ4::CLI::Help::Words IZ4::CLI::Screen>;
+my @LEGACY      = <IZ4::Agents::LegacyHook IZ4::Agents::LegacyHook::Words>;
 # the command line itself: the table of commands, what the commands share, and one module for each
 # command or family of them.  Together they bring every layer together, as bin/iz4 did
 my @COMMANDS    = <IZ4::CLI IZ4::CLI::Air IZ4::CLI::Attempt IZ4::CLI::Marks IZ4::CLI::Naming IZ4::CLI::Progress

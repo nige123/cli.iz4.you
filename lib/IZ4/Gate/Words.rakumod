@@ -174,3 +174,88 @@ sub the-shared-hook-only-holds($shared --> Str) is export {
 
 sub could-not-opt-in($shared, $why --> Str)     is export { "could not opt this repository in to the shared hook at $shared: $why" }
 sub on-through-the-shared-hook($shared --> Str) is export { "on, through the shared hook at $shared (git config iz4.gate enforce)" }
+
+# ------------------------------------------------------------ a review
+
+sub nothing-to-review($what --> Str)    is export { "Nothing to review: no change in $what." }
+sub the-projects-promises($own --> Str) is export { $own == 1 ?? "the project's one promise" !! "the project's $own promises" }
+
+sub reviewed($what, $files, $against --> Str) is export {
+    "Reviewed $what: $files file" ~ ($files == 1 ?? '' !! 's') ~ " changed, against the foundation and $against.";
+}
+
+constant NO-PROMISE-WORDS-APPEAR is export =
+    "No promise's own words appear in the change. That means little: read the change against 'iz4 invariants' if it is consequential.";
+constant OFFLINE-SAYS-NOTHING is export = 'Offline: nothing here says the change keeps or breaks an invariant; only a person or a review can.';
+
+sub this-change-touches(@labels --> Str) is export {
+    "This change touches, by its own words, {@labels.join(', ')}. Look at each before you push:";
+}
+
+constant THE-AGENT-NAMED-NONE    is export = 'The agent named no invariant the change could affect.';
+constant HOOK-NEEDS-A-REPOSITORY is export = 'not in a Git repository; a hook needs one';
+
+sub hooks-run-from-elsewhere($path, $hook, $manual --> Str) is export {
+    "core.hooksPath is set to $path, so Git runs hooks from there, not from .git/hooks; "
+    ~ "iz4 does not write into a shared hooks directory.\nnext: add this line to $path/$hook yourself: $manual";
+}
+
+sub not-the-iz4-hook($file, $manual --> Str) is export {
+    "$file exists and is not the iz4 hook; pass --force to replace it, or call $manual from it";
+}
+
+# ------------------------------------------------------------ drafting a test
+
+sub there-is-no-scaffold-for($lang, @languages --> Str) is export { "no scaffold for language '$lang'; one of {@languages.join(', ')}" }
+constant NOT-SAID-WHAT-IT-PROTECTS is export = '(the owner has not said what it protects yet)';
+
+#| The opening of what an agent is asked when it drafts a test: what a
+#| promise is, and the rules a test must keep.
+constant ASK-FOR-A-TEST is export = q:to/END/;
+    Write one test file for the software in this repository, pinning the
+    promise below.  A promise is enduring intent from the project's IZ4
+    file: WHEN it applies, what must ALWAYS remain true there, and whose
+    what it PROTECTS; the test is evidence that the software keeps it.
+
+    Rules:
+    - The test must contain an assertion that would FAIL if ALWAYS
+      stopped being true within WHEN.  A test that passes whatever the
+      code does is worse than no test: never write one.  Prefer the
+      smallest real check over a broad fake one.  PROTECTS says what
+      counts as keeping ALWAYS; it adds no duty of its own to test.
+    - It must exercise this repository's actual code, in the style of the
+      example test given, using the same framework and helpers.  Do not
+      invent modules, functions, routes or fixtures that the layout does not
+      show; if you must assume one, name the assumption in a comment.
+    - Do not create, modify or delete any file: a person decides whether
+      this test is written, after reading it.
+    END
+
+#| The rest of the rules: how the test names its promise, and how to refuse.
+sub how-the-test-is-found($heading, $label --> Str) is export {
+    qq:to/END/;
+    - Begin the file with a comment line "$heading <its full name>",
+      exactly as the name is given below, then comments quoting its words
+      and "$label <what it protects>", in the comment style of the language.
+      The name is how the test is found: write it whole, never shortened.
+    - If the promise cannot be tested from what you can see - it depends on
+      product intent, an external system, or code that is not here - reply
+      with exactly one line: CANNOT: <one sentence saying why and what would
+      be needed>.
+    - Reply with the file content only: no fences, no commentary before or
+      after.
+
+    END
+}
+
+sub the-language-and-file($lang, $path --> Str) is export { "Language and framework: $lang\nFile to write: $path\n\n" }
+sub what-it-is-for($for-what, $for-who --> Str) is export { "IS FOR WHAT? $for-what\nIS FOR WHO? $for-who\n\n" }
+
+sub an-example-test($example --> Str) is export {
+    "An existing test in this repository, to match in style:\n=== example begin ===\n$example\n=== example end ===\n\n";
+}
+
+sub the-file-layout($layout --> Str) is export { "File layout:\n$layout\n" }
+
+constant NOTHING-USABLE        is export = 'the agent returned nothing usable';
+constant THE-PLACEHOLDER-IS-IN is export = 'the agent left the placeholder in; nothing was asserted';

@@ -4,6 +4,7 @@ use IZ4::Settings;
 use IZ4;
 use IZ4::Intent::Document;
 use IZ4::Git;
+use IZ4::Words;
 
 #| Client for the IZ4 register (iz4.you): the two commands
 #| behind it (iz4 register, iz4 report) are the CLI's only network
@@ -77,10 +78,9 @@ sub token-for(Str $url --> Str) is export {
 #| nothing the card cannot back.
 sub badge-info(IO::Path $iz4 --> Hash) is export {
     my $url = register-url($iz4)
-        // register-error("not connected to a register; run 'iz4 register' for the steps");
+        // register-error(NOT-CONNECTED);
     $url ~~ m{^ (\w+ '://' <-[/]>+) '/api/' .* '/projects/' (<-[/]>+) '/reports' $}
-        or register-error("cannot derive the card address from the stored reports URL ($url); "
-            ~ "reconnect with 'iz4 register --url=...'");
+        or register-error(no-address-from-the-reports-url('card', $url));
     my $card = "$0/p/$1";
     %(
         card     => $card,
@@ -127,7 +127,7 @@ sub github-workflow(--> Str) is export {
 
 sub repo-root(IO::Path $iz4 --> IO::Path) {
     my ($rc, $out, $) = git($iz4, 'rev-parse', '--show-toplevel');
-    register-error('not in a Git repository; --github sets up the repository the IZ4 lives in')
+    register-error(NO-REPOSITORY-FOR-GITHUB)
         unless $rc == 0 && $out.trim;
     $out.trim.IO;
 }
@@ -140,7 +140,7 @@ sub install-github-workflow(IO::Path $iz4, Bool :$force = False --> Str) is expo
     my $txt = github-workflow();
     if $wf.f {
         return 'unchanged' if $wf.slurp eq $txt;
-        register-error('.github/workflows/iz4.yml already exists and differs; remove it, or pass --force to replace it')
+        register-error(THE-WORKFLOW-DIFFERS)
             unless $force;
     }
     $wf.parent.mkdir;
@@ -176,7 +176,7 @@ sub register-error(Str $message) { X::IZ4.new(:$message).throw }
 sub collect-report(IO::Path $iz4, Str :$release, Str :$run-id --> Hash) is export {
     my ($rc, $out, $) = git($iz4, 'rev-parse', 'HEAD');
     my $revision = $out.trim;
-    register-error('not in a Git repository; evidence must bind to an exact revision')
+    register-error(EVIDENCE-NEEDS-A-REVISION)
         unless $rc == 0 && $revision ~~ /^ <[0..9 a..f]> ** 40 $/;
 
     my %declaration = present => $iz4.f;
@@ -235,8 +235,7 @@ sub json-str(Str $s --> Str) {
 #| The registrations endpoint beside a project's reports URL.
 sub registrations-url(Str $reports-url --> Str) is export {
     $reports-url ~~ m{^ (.*) '/reports' $}
-        or register-error("cannot derive the registrations address from the stored reports URL ($reports-url); "
-            ~ "reconnect with 'iz4 register --url=...'");
+        or register-error(no-address-from-the-reports-url('registrations', $reports-url));
     "$0/registrations";
 }
 
@@ -279,7 +278,7 @@ sub submit-report(Str $url, Str $token, Str $body --> List) is export {
         '-H', 'Content-Type: application/json',
         '-H', '@' ~ $hdr.Str,
         '--data-binary', '@-', $url, :in, :out, :err;
-    return (0, 'curl is required to talk to the register and was not found') without $p;
+    return (0, CURL-IS-NEEDED) without $p;
     $p.in.print($body);
     my $ = try $p.in.close;        # same: never let a failed curl throw past the advisory path
     my $out = $p.out.slurp(:close);

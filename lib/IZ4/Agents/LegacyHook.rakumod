@@ -23,6 +23,7 @@ use IZ4::Intent::Document;
 use IZ4::Agents::Packet;
 use IZ4::Git;
 use IZ4::Register;
+use IZ4::Agents::LegacyHook::Words;
 
 #| Exit codes the harness contract uses: 0 allow, 2 refuse with the
 #| reason on standard error.
@@ -67,14 +68,10 @@ sub read-input(Str $text --> Hash) is export {
 sub on-session-start(IO::Path $iz4, %input --> List) is export {
     my $packet = try packet-text(agent-packet($iz4));
     without $packet {
-        return (ALLOW, '', "iz4: {$!.message.lines.head}\n");
+        return (ALLOW, '', the-hook-failed($!.message.lines.head));
     }
     mark(%input, 'packet');
-    (ALLOW,
-     "The IZ4 packet for this repository, loaded by the session-start hook. "
-     ~ "Read it before planning or changing anything; it is delivered again after a compaction.\n\n"
-     ~ $packet,
-     '');
+    (ALLOW, the-packet-at-session-start($packet), '');
 }
 
 #| Before an edit or write: refuse once if the packet was never delivered
@@ -86,12 +83,10 @@ sub on-pre-edit(IO::Path $iz4, %input --> List) is export {
     return (ALLOW, '', '') if $file && $file.IO.basename ~~ /:i ^ [readme|changelog|changes|license|licence|notes?] [\.\w+]? $ | \.md $ | \.txt $ /;
     my $packet = try packet-text(agent-packet($iz4));
     without $packet {
-        return (ALLOW, '', "iz4: {$!.message.lines.head}\n");
+        return (ALLOW, '', the-hook-failed($!.message.lines.head));
     }
     mark(%input, 'packet');
-    (REFUSE, '',
-     "iz4: this repository keeps an IZ4, and the packet had not been delivered to this session. "
-     ~ "Here it is; read it, then make the change.\n\n$packet");
+    (REFUSE, '', the-packet-was-not-delivered($packet));
 }
 
 #| Before a turn ends: nothing is asked.  An agent speaks about an
@@ -155,10 +150,7 @@ sub runs-the-hook(Str $command, Str $event --> Bool) {
 #| more: it delivers the packet and looks for a report, and puts neither
 #| an action nor the change to a check.
 sub legacy-hooks-lines(@events, Str :$migration! --> List) is export {
-    my @does = 'the packet is delivered at session start';
-    @does.push('one edit made before it is refused') if @events.grep('pre-edit');
-        ("Claude Code hooks: active ({@events.join(', ')})",
-     "  Managed by: legacy IZ4 wiring ({LEGACY-SETTINGS}, written by an earlier iz4; left exactly as it is)",
-     "  Enforcement: AWARE ({@does.join('; ')}; no action and no change is checked)",
-     "  Migration: $migration").List;
+    my @does = DELIVERED-AT-SESSION-START;
+    @does.push(ONE-EDIT-IS-REFUSED) if @events.grep('pre-edit');
+    the-legacy-hooks(@events, LEGACY-SETTINGS, @does, $migration);
 }

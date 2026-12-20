@@ -49,8 +49,8 @@ sub the-reason-is-in-there($claim --> Str)       is export { "It sounds like the
 
 constant STILL-READS-LIKE-DETAIL is export =
     'This still reads like detail rather than enduring intent. Nothing added: settle it with the project owner.';
-constant ONLY-THE-OWNER-CAN-SAY  is export = 'That depends on intent only the project owner can settle. Nothing added.';
-constant ASK-THE-OWNER           is export =
+constant ONLY-THE-OWNER-CAN-SAY is export = 'That depends on intent only the project owner can settle. Nothing added.';
+constant ASK-THE-OWNER          is export =
     "That depends on product intent only the project owner can settle. Nothing added: ask them, then run 'iz4 add' again.";
 
 sub how-it-is-done-today($signal --> Str) is export { "It sounds like $signal is how it is done today." }
@@ -80,13 +80,13 @@ constant A-REQUIREMENT-FOR-TODAY is export = "That reads like a requirement or s
 
 sub would-they-be-let-down($who --> Str) is export { "Would $who be let down if it changed? [y/n] " }
 
-constant PIN-IT-WITH-A-TEST is export = "Then it probably doesn't belong in IZ4: pin it with a test, or keep it in config or the README.";
+constant PIN-IT-WITH-A-TEST       is export = "Then it probably doesn't belong in IZ4: pin it with a test, or keep it in config or the README.";
 constant WHAT-WOULD-LET-THEM-DOWN is export =
     "What exactly would let them down? Say it as what must remain true (enter to keep it as written).\n> ";
 
-constant WORK-TO-DO is export = 'That reads like work to do. IZ4 records what must stay true, not tasks: track it in your issues or plan.';
+constant WORK-TO-DO      is export = 'That reads like work to do. IZ4 records what must stay true, not tasks: track it in your issues or plan.';
 constant A-LASTING-TRUTH is export = "Is there a lasting truth behind it? Say it, or press enter to leave it out.\n> ";
-constant NOT-FOR-IZ4      is export = "Then it probably doesn't belong in IZ4.";
+constant NOT-FOR-IZ4     is export = "Then it probably doesn't belong in IZ4.";
 
 constant SAY-WHOSE-WHAT-OR-LEAVE is export = ' Say whose what, or press enter to leave it out.';
 constant KEEP-IT-AS-WRITTEN      is export = '(enter to keep it as written)';
@@ -101,14 +101,14 @@ sub the-card-to-confirm($reach, $always, $protects --> List) is export {
     ("WHEN      $reach", "ALWAYS    $always", "PROTECTS  $protects");
 }
 
-sub add-it-as($label --> Str)    is export { "Add it as $label? [Y/n] " }
+sub add-it-as($label --> Str)        is export { "Add it as $label? [Y/n] " }
 sub the-promise-named($name --> Str) is export { "PROMISE $name" }
-constant A-PROMISE              is export = 'a promise';
-constant THE-PEOPLE-IT-IS-FOR   is export = 'the people this is for';
+constant A-PROMISE            is export = 'a promise';
+constant THE-PEOPLE-IT-IS-FOR is export = 'the people this is for';
 
 #| Where something that is not a promise belongs instead.
-constant IN-AN-ADR              is export = 'ADR or developer documentation';
-constant IN-TESTS-OR-CONFIG     is export = 'tests, config or the README';
-constant IN-ISSUES              is export = 'issues or a plan';
-constant IN-THE-DOCS            is export = 'the README, tests or developer documentation';
-constant IN-THE-README          is export = 'the README';
+constant IN-AN-ADR          is export = 'ADR or developer documentation';
+constant IN-TESTS-OR-CONFIG is export = 'tests, config or the README';
+constant IN-ISSUES          is export = 'issues or a plan';
+constant IN-THE-DOCS        is export = 'the README, tests or developer documentation';
+constant IN-THE-README      is export = 'the README';

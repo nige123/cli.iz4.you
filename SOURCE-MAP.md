@@ -55,8 +55,10 @@ commands share, and `Command/` holds one module for each command.
 | `lib/IZ4.rakumod` | the foundation's words, a file's digest, names ever used, the edits that add to or change a file, and iz4's own version and update |
 | `lib/IZ4/Agents/Assist.rakumod` | asking an agent for an opinion: suggestions, a review, a test draft |
 | `lib/IZ4/Agents/Integrations.rakumod` | the files that point an agent tool at `iz4 agent` |
+| `lib/IZ4/Agents/Words.rakumod` | what the agent conveniences say: reaching an agent through 321, installing 321, and the instruction files iz4 keeps a section in |
 | `lib/IZ4/Agents/Launcher.rakumod` | 321 under iz4: finding it, installing it, handing it work |
 | `lib/IZ4/Agents/LegacyHook.rakumod` | the hook command and wiring an earlier iz4 wrote, still answered |
+| `lib/IZ4/Agents/LegacyHook/Words.rakumod` | what the wiring an earlier iz4 wrote says: the packet it delivers, the edit it refuses once, how it is described |
 | `lib/IZ4/Agents/Machine.rakumod` | the answers a driver is given, as documents: discover, context, check action, check change, verify, draft |
 | `lib/IZ4/Agents/Machine/Words.rakumod` | what a driver is answered: what an agent is told before it works, and the reasons and limits of the check and draft documents |
 | `lib/IZ4/Agents/Packet.rakumod` | the packet an agent is told before it works |

@@ -120,7 +120,6 @@ constant THE-BADGE-IS-LIVE         is export = (
 
 # ------------------------------------------------------------ a report
 
-constant NOT-CONNECTED is export = "not connected to a register; run 'iz4 register' for the steps";
 constant NO-TOKEN      is export = "no reporting token; run 'iz4 register' for the steps";
 constant EVIDENCE-ONLY is export = 'Evidence only: digests, counts and check outcomes. The text of the IZ4 is never sent.';
 constant SENDS-IT      is export = 'sends it, once registered';

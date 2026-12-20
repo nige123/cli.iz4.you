@@ -55,7 +55,7 @@ sub it-is-a-protecting-test($rel, @protects --> Str) is export {
 
 constant WEAKENING-WAS-NOT-EXAMINED is export =
     'whether the change weakens the test was not examined; check change compares the test before and after and asks for agreement if it does';
-constant NOTHING-TO-DECIDE is export = 'nothing about this action needs an invariant decision';
+constant NOTHING-TO-DECIDE          is export = 'nothing about this action needs an invariant decision';
 constant HONOURING-WAS-NOT-ASSESSED is export =
     'whether this action honours the invariants was not assessed: only that it does not change the IZ4 or a test that names an invariant. '
     ~ 'Invariants listed as considered are those whose own words appear in the action, as a pointer for review';
@@ -71,8 +71,8 @@ constant A-PERSON-MUST-AGREE   is export = 'the change alters what the project c
 constant SEE-THE-GATE-DOCUMENT is export = 'see the gate document';
 constant A-CHECK-DID-NOT-RUN   is export = 'a linked check did not run';
 
-sub no-agreement-can-lift($detail --> Str)  is export { 'a definite finding no agreement can lift: ' ~ $detail }
-sub not-fully-assessed($why --> Str)        is export { 'the change could not be fully assessed: ' ~ $why }
+sub no-agreement-can-lift($detail --> Str)              is export { 'a definite finding no agreement can lift: ' ~ $detail }
+sub not-fully-assessed($why --> Str)                    is export { 'the change could not be fully assessed: ' ~ $why }
 sub changes-counted($commitments, $protections --> Str) is export {
     "$commitments commitment change(s), $protections protection change(s)";
 }
@@ -89,14 +89,14 @@ constant WHAT-VERIFY-CANNOT-SAY is export =
     'silence about an invariant is not evidence that it held, a test that passed shows only what it covers, '
     ~ 'and an invariant no test names is not verified by this; parts marked not_checked were not run';
 
-constant NOT-CHECKED-INVALID     is export = 'not checked: the IZ4 is invalid';
-constant THE-IZ4-IS-WELL-FORMED  is export = 'the IZ4 is well formed';
-constant LAST-WORDS-NOT-GIVEN    is export = "the agent's last words were not given, so they were not read";
-constant THE-WORK-SAYS-NONE      is export = 'the work says no invariant may be broken';
+constant NOT-CHECKED-INVALID    is export = 'not checked: the IZ4 is invalid';
+constant THE-IZ4-IS-WELL-FORMED is export = 'the IZ4 is well formed';
+constant LAST-WORDS-NOT-GIVEN   is export = "the agent's last words were not given, so they were not read";
+constant THE-WORK-SAYS-NONE     is export = 'the work says no invariant may be broken';
 
-sub could-not-be-checked($why --> Str)      is export { "the change could not be checked: $why" }
-sub no-summary-file($summary --> Str)       is export { "--summary: $summary: no such file" }
-sub the-iz4-is-invalid($errors --> Str)     is export { 'the IZ4 is invalid: ' ~ $errors }
+sub could-not-be-checked($why --> Str)          is export { "the change could not be checked: $why" }
+sub no-summary-file($summary --> Str)           is export { "--summary: $summary: no such file" }
+sub the-iz4-is-invalid($errors --> Str)         is export { 'the IZ4 is invalid: ' ~ $errors }
 sub the-work-says-may-be-broken(@names --> Str) is export { "the work says {@names.join(', ')} may be broken" }
 
 #| What a pass says: what held, never a gap the person cannot act on.
@@ -128,8 +128,8 @@ constant PROTECTS-HELP-START is export =
     'What must not be defeated: a durable interest or boundary, as a noun phrase, never a sentence. '
     ~ "Prefer the owner's privacy and control over disclosure to one consequence of losing it. ";
 
-constant A-PERSON-DECIDES         is export = 'a person decides what must remain true; these questions help them say it';
-constant QUESTIONS-NOT-A-VERDICT  is export = 'these are questions, not a verdict: a person decides what must remain true';
+constant A-PERSON-DECIDES        is export = 'a person decides what must remain true; these questions help them say it';
+constant QUESTIONS-NOT-A-VERDICT is export = 'these are questions, not a verdict: a person decides what must remain true';
 
 sub how-it-reads($when, $always, $protects --> Str) is export {
     "When $when, always: $always" ~ ($protects ne '' ?? " This protects {$protects.subst(/ <[.!]> $/, '')}." !! '');
