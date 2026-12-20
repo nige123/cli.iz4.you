@@ -1,6 +1,7 @@
 unit module IZ4;
 
 use IZ4::Settings;
+use IZ4::Words;
 use IZ4::Intent::Document;
 use IZ4::Git;
 use IZ4::Gate::Evidence;
@@ -29,7 +30,7 @@ sub sha256-file(IO::Path $f --> Str) is export {
         };
         return $hex.lc if $hex.defined && $hex ~~ /^ <[0..9 A..F a..f]> ** 64 $/;
     }
-    user-error('no sha256 tool found (need sha256sum, shasum or openssl)');
+    user-error(NO-SHA256-TOOL);
 }
 
 #| sha256 of a string's UTF-8 bytes.
@@ -123,11 +124,10 @@ sub looks-like-file(Str $arg --> Bool) is export {
 sub resolve-target(Str $file?, IO::Path :$cwd = $*CWD --> IO::Path) is export {
     with $file {
         my $path = $file.IO.is-absolute ?? $file.IO !! $cwd.add($file);
-        user-error("$file: no such file") unless $path.f;
+        user-error(no-such-file($file)) unless $path.f;
         return $path;
     }
-    find-root($cwd) // user-error(
-        "No IZ4 found in this directory or its parents.\nRun 'iz4 init' to create one.");
+    find-root($cwd) // user-error(NO-IZ4-IN-OR-ABOVE);
 }
 
 #| How a path is shown in messages: relative to the working directory.
@@ -299,11 +299,11 @@ constant EXAMPLES is export = q:to/END/;
 #| commit time, like any other; this only writes the words.
 sub set-governance(IO::Path $path, Str $id, Str $stage where 'exploring' | 'established' --> Str) is export {
     my $doc = check-doc($path);
-    my $inv = $doc.invariant($id) // user-error("no promise named $id in {$path.basename}");
+    my $inv = $doc.invariant($id) // user-error(no-promise-named-in($id, $path.basename));
     my $change = $stage eq 'exploring' ?? CHANGE-FREE !! CHANGE-SIGNED;
     return 'unchanged' if ($inv.change // '') eq $change;
     my @lines = $path.lines;
-    my $ch = $doc.blocks.first({ .kind eq 'CHANGES REQUIRE' && .line > $inv.line && .line <= $inv.last-line }) // user-error("$id has no CHANGES REQUIRE line to rewrite");
+    my $ch = $doc.blocks.first({ .kind eq 'CHANGES REQUIRE' && .line > $inv.line && .line <= $inv.last-line }) // user-error(no-line-to-rewrite($id, 'CHANGES REQUIRE'));
     my $ck = $doc.blocks.first({ .kind eq 'CHECKED WITH' && .line > $inv.line && .line <= $inv.last-line });
     # the later span first, so line numbers above it stay true
     my @edits;
@@ -319,7 +319,7 @@ sub set-governance(IO::Path $path, Str $id, Str $stage where 'exploring' | 'esta
     my $got = cards-of($path);
     unless $got.ok && $got.invariant($id).defined && $got.invariant($id).change eq $change {
         $path.spurt($was);
-        user-error("$id would not read back with its governance as meant, so nothing was written; this is a bug in iz4, please report it");
+        user-error(governance-would-not-read-back($id));
     }
     $stage;
 }
@@ -351,10 +351,10 @@ sub purpose-lines(Str $label, Str $text --> List) is export {
 #| never asks for: it always has one, because the header names it.
 sub init(IO::Path :$dir = $*CWD, Str :$for-what!, Str :$for-who!, Str :$namespace! --> IO::Path) is export {
     my $path = $dir.add(ROOT-NAME);
-    user-error("{ROOT-NAME} already exists here; not overwriting") if $path.e;
-    user-error('what is this for? the answer cannot be empty') if $for-what.trim eq '';
-    user-error('who is this for? the answer cannot be empty')  if $for-who.trim eq '';
-    with namespace-problem($namespace) -> $why { user-error("'$namespace' cannot be this project's domain: $why") if $why }
+    user-error(already-exists-here(ROOT-NAME)) if $path.e;
+    user-error(FOR-WHAT-IS-EMPTY) if $for-what.trim eq '';
+    user-error(FOR-WHO-IS-EMPTY)  if $for-who.trim eq '';
+    with namespace-problem($namespace) -> $why { user-error(not-this-projects-domain($namespace, $why)) if $why }
     $path.spurt(template(:$for-what, :$for-who, :$namespace));
     $path;
 }
@@ -369,16 +369,16 @@ sub show-text(IO::Path $path, Str $part? is copy --> Str) is export {
     $part = $part.lc;
     given $part {
         when 'for-what' | 'what' | 'is-for-what' {
-            return ($doc.for-what // user-error("no IS FOR WHAT in {$path.basename}")) ~ "\n";
+            return ($doc.for-what // user-error(no-for-what-in($path.basename))) ~ "\n";
         }
         when 'for-who' | 'who' | 'is-for-who' {
-            return ($doc.for-who // user-error("no IS FOR WHO in {$path.basename}")) ~ "\n";
+            return ($doc.for-who // user-error(no-for-who-in($path.basename))) ~ "\n";
         }
         when 'invariants' | 'invariant' {
             return project-invariants-text($doc);
         }
     }
-    user-error("unknown part '$part'; use for-what, for-who or invariants");
+    user-error(unknown-part($part));
 }
 
 #| One promise as a reader sees it: its card.
@@ -387,7 +387,7 @@ sub invariant-block(Str $label, :$reach, :@always, :@protects, Str :$change --> 
 }
 
 sub project-invariants-text(IZ4::Intent::Document $doc --> Str) {
-    return "(no promises of its own yet: 'iz4 add' helps you find one)\n" unless $doc.invariants;
+    return NO-PROMISES-YET unless $doc.invariants;
     $doc.invariants.map({
         invariant-block(.id, :reach(.reach), :always(.always-items), :protects(.protects-items), :change(.change))
     }).join("\n");
@@ -430,24 +430,23 @@ sub resolve-identity(IZ4::Intent::Document $doc, Str $ref, :@also --> Str) is ex
 
 sub own-names(IZ4::Intent::Document $doc --> Str) {
     my @ids = $doc.invariants.map(*.id).grep(*.defined);
-    @ids ?? "its own are {@ids.join(', ')}" !! 'it has none of its own yet';
+    @ids ?? its-own-are(@ids) !! HAS-NONE-OF-ITS-OWN;
 }
 
 #| One invariant by name.  The foundation's names always answer.
 sub invariant-text(IO::Path $path, Str $ref --> Str) is export {
     my $doc = cards-of($path);
-    user-error("'$ref' is a number, and invariants are named, not numbered; 'iz4 show invariants' lists the names")
-        if $ref.trim ~~ /:i^ ['invariant' \s+]? \d+ ':'? $/ && $ref.trim !~~ /:i^ ['invariant' \s+]? <[0..4]> ':'? $/;
+    user-error(named-not-numbered($ref)) if $ref.trim ~~ /:i^ ['invariant' \s+]? \d+ ':'? $/ && $ref.trim !~~ /:i^ ['invariant' \s+]? <[0..4]> ':'? $/;
     my $id = resolve-identity($doc, $ref)
-        // user-error("no invariant '$ref' in {$path.basename}; {own-names($doc)}, and the foundation is {foundation-ids().join(', ')}");
+        // user-error(no-invariant-by-that-name($ref, $path.basename, own-names($doc), foundation-ids()));
     with FOUNDATION-CARD.first({ .<id> eq $id }) -> %f {
         return invariant-block($id, :reach(%f<when>), :always(%f<always>.list), :protects(%f<protects>.list), :change(CHANGE-FOUNDATION));
     }
     with $doc.invariant($id) { return invariant-block($id, :reach(.reach), :always(.always-items), :protects(.protects-items), :change(.change)) }
     with withdrawn-in($path, $id) -> $when {
-        return "PROMISE $id was withdrawn in commit $when; its name is retired and never reused. 'iz4 diff {$when.words[0]}~1 {$when.words[0]}' shows what it said.\n";
+        return withdrawn-in-commit($id, $when);
     }
-    "PROMISE $id was withdrawn; its name is retired and never reused. 'iz4 log' shows when, where there is Git history.\n";
+    withdrawn-some-time($id);
 }
 
 # ------------------------------------------------------------- withdraw
@@ -463,13 +462,12 @@ sub invariant-text(IO::Path $path, Str $ref --> Str) is export {
 sub withdraw-invariant(IO::Path $path, Str $ref --> IZ4::Intent::Document::Invariant) is export {
     my $doc = cards-of($path);
     my $id = resolve-identity($doc, $ref) // $ref;
-    user-error("$id is part of the foundation: it binds every project and cannot be withdrawn by one (binding.iz4.you)")
-        if is-foundation-id($id);
+    user-error(the-foundation-cannot-be-withdrawn($id)) if is-foundation-id($id);
     my $inv = $doc.invariant($id);
     without $inv {
-        with withdrawn-in($path, $id) -> $when { user-error("PROMISE $id was already withdrawn in commit $when") }
-        user-error("PROMISE $id was already withdrawn") if $doc.retired.first(* eq $id).defined;
-        user-error("no invariant '$ref' in {$path.basename}; 'iz4 show invariants' lists its own");
+        with withdrawn-in($path, $id) -> $when { user-error(already-withdrawn-in($id, $when)) }
+        user-error(already-withdrawn($id)) if $doc.retired.first(* eq $id).defined;
+        user-error(nothing-of-its-own-named($ref, $path.basename));
     }
     my @lines = $doc.lines;
     my $from  = $inv.line - 1;
@@ -564,32 +562,26 @@ sub check-doc(IO::Path $path --> IZ4::Intent::Document) is export {
 #| untouched, because nothing here can read them.
 sub cards-of(IO::Path $path --> IZ4::Intent::Document) is export {
     my $doc = IZ4::Intent::Document.load($path);
-    user-error("{$path.basename}: {$doc.errors[0].message}") if $doc.form eq 'earlier';
+    user-error(what-the-parser-said($path.basename, $doc.errors[0].message)) if $doc.form eq 'earlier';
     $doc;
 }
 
 # ---------------------------------------------------------------- add
 
-#| Why a kind the old format accepted no longer has a place in IZ4.
-constant %ELSEWHERE-FOR is export =
-    behaviour  => "IZ4 does not record behaviours: describe them in the README or pin them with tests. If one must survive any rewrite, add it as an invariant.",
-    constraint => "IZ4 does not record constraints: implementation limits belong in the README or an ADR. If one protects something that must remain true, add that as an invariant.",
-    decision   => "IZ4 does not record decisions: they belong in ADRs and commit messages.",
-    direction  => "IZ4 does not record plans: they belong in your issues or roadmap.",
-    reference  => "IZ4 does not record references: link standards from the README.",
-    requirement => "IZ4 does not record requirements: they belong in issues, a spec tool or tests. If one must survive any rewrite, add it as an invariant.",
-    task       => "IZ4 does not record tasks: track them in your issues.";
+#| Why a kind the old format accepted no longer has a place in IZ4: the
+#| words are in IZ4::Words.
+constant %ELSEWHERE-FOR is export = %KEPT-ELSEWHERE;
 
 #| Set IS FOR WHAT or IS FOR WHO.  An existing answer needs :replace.
 sub set-is-for(IO::Path $path, Str $which where 'IS FOR WHAT' | 'IS FOR WHO', Str $text,
                Bool :$replace = False --> Str) is export {
     my $value = $text.trim;
-    user-error("nothing to set: the answer is empty") if $value eq '';
+    user-error(THE-ANSWER-IS-EMPTY) if $value eq '';
     my $doc   = cards-of($path);
     my @lines = $doc.lines;
     my @new = purpose-lines("$which?", $value);
     with $doc.blocks.first(*.kind eq $which) -> $b {
-        user-error("$which is already set; use --replace to replace it") if $b.text ne '' && !$replace;
+        user-error(already-set($which)) if $b.text ne '' && !$replace;
         @lines.splice($b.line - 1, $b.last-line - $b.line + 1, @new);
     }
     else {
@@ -658,16 +650,12 @@ sub full-identity(Str $name, Str $namespace? --> Str) is export {
 #| Refuse a name no new invariant in $path may take.
 sub check-new-name(IO::Path $path, IZ4::Intent::Document $doc, Str $id) is export {
     with identity-problem($id) -> $why {
-        user-error("'$id' is not a name an invariant can have: $why") if $why;
+        user-error(not-a-name-an-invariant-can-have($id, $why)) if $why;
     }
-    user-error("$id is part of the foundation: every IZ4 carries it word for word, and it cannot be redefined")
-        if is-foundation-id($id);
-    user-error("'$id': names directly under {FOUNDATION-NAMESPACE} are the foundation's, which is the same in every IZ4; name yours under your project's own domain")
-        if reserved-identity($id);
-    user-error("PROMISE $id is already in {$path.basename}; a name belongs to one promise")
-        if $doc.invariant($id).defined;
-    user-error("PROMISE $id was used before in {$path.basename} (see 'iz4 log'); a name is never reused for a different invariant, so choose a new one")
-        if names-ever-used($path).first(* eq $id).defined;
+    user-error(the-foundation-cannot-be-redefined($id)) if is-foundation-id($id);
+    user-error(a-name-only-the-foundation-uses($id, FOUNDATION-NAMESPACE)) if reserved-identity($id);
+    user-error(already-in-the-file($id, $path.basename)) if $doc.invariant($id).defined;
+    user-error(used-before-in($id, $path.basename)) if names-ever-used($path).first(* eq $id).defined;
 }
 
 #| Add one of the project's own promises under the name $name: $text is
@@ -682,13 +670,13 @@ sub add-invariant(IO::Path $path, Str $text, Str :$name!, Str :$because, Str :$r
     my @a = @always.map(*.trim).grep(* ne '');
     my @p = @protects.map(*.trim).grep(* ne '');
     my $value = @a ?? @a.join('; ') !! $text.trim;
-    user-error("nothing to add: the invariant is empty") if $value eq '';
+    user-error(NOTHING-TO-ADD) if $value eq '';
     my $doc = cards-of($path);
     check-new-name($path, $doc, $name);
     my $reason = @p ?? @p.join('; ') !! ($because // '').trim;
     my $r = ($reach // '').trim;
-    user-error("a promise needs a WHEN: the situation it applies in (--when=\"a private profile can be seen by anyone but its owner\")") if $r eq '';
-    user-error("a promise needs a PROTECTS: whose what would be lost if it stopped holding (--protects=\"a job seeker's current job\"). If nothing a person would lose comes to mind, this is probably a constraint for the README, not a promise") if $reason eq '';
+    user-error(A-PROMISE-NEEDS-A-WHEN)     if $r eq '';
+    user-error(A-PROMISE-NEEDS-A-PROTECTS) if $reason eq '';
     my @lines = $doc.lines;
     my @block = card-lines('PROMISE', $name, $r, (@a || ($value,)), (@p || ($reason,)), ($established ?? CHANGE-SIGNED !! CHANGE-FREE));
     # the project's own come before the foundation, which is read last
@@ -719,7 +707,7 @@ sub written-as-meant(IO::Path $path, Str $id, Str :$text!, Str :$because = '', S
         && (!$reach.defined || normalised($got.reach // '') eq normalised($reach));
     return if $ok;
     $path.spurt($was);
-    user-error("$id would not read back word for word, so nothing was written; this is a bug in iz4, please report the words");
+    user-error(would-not-read-back($id));
 }
 
 # --------------------------------------------------------------- protects
@@ -727,19 +715,18 @@ sub written-as-meant(IO::Path $path, Str $id, Str :$text!, Str :$because = '', S
 #| Set the PROTECTS of one of the project's own promises.  An existing one needs :replace.  Returns its name.
 sub set-because(IO::Path $path, Str $ref, Str $text, Bool :$replace = False --> Str) is export {
     my $reason = $text.trim;
-    user-error('nothing to set: the reason is empty') if $reason eq '';
+    user-error(THE-REASON-IS-EMPTY) if $reason eq '';
     my $doc = cards-of($path);
     my $inv = invariant-or-die($doc, $path, $ref);
-    user-error("PROMISE {$inv.id} already has a PROTECTS; use --replace to replace it")
-        if ($inv.because // '').trim && !$replace;
+    user-error(already-protects($inv.id)) if ($inv.because // '').trim && !$replace;
     rewrite-invariant($path, $doc, $inv, $inv.text, $reason);
     $inv.id;
 }
 
 sub invariant-or-die(IZ4::Intent::Document $doc, IO::Path $path, Str $ref) {
     my $id = resolve-identity($doc, $ref) // $ref;
-    user-error("$id is part of the foundation; its words are the same in every IZ4 and not yours to change") if is-foundation-id($id);
-    $doc.invariant($id) // user-error("no invariant '$ref' in {$path.basename}; {own-names($doc)}");
+    user-error(the-foundation-is-not-yours-to-change($id)) if is-foundation-id($id);
+    $doc.invariant($id) // user-error(no-invariant-of-its-own($ref, $path.basename, own-names($doc)));
 }
 
 #| Give one promise new words: its ALWAYS and PROTECTS.  Everything
@@ -749,7 +736,7 @@ sub rewrite-invariant(IO::Path $path, IZ4::Intent::Document $doc, $inv, Str $cla
     # only ALWAYS and PROTECTS are replaced; the heading, WHEN and the governance stay as written
     my %part;
     for $doc.blocks.grep({ .line > $inv.line && .line <= $inv.last-line && .kind eq any(<ALWAYS PROTECTS>) }) { %part{.kind} //= $_ }
-    user-error("{$inv.id} has no ALWAYS line to rewrite") unless %part<ALWAYS>.defined;
+    user-error(no-line-to-rewrite($inv.id, 'ALWAYS')) unless %part<ALWAYS>.defined;
     my @edits;
     @edits.push: (%part<ALWAYS>.line, %part<ALWAYS>.last-line, card-field-lines('ALWAYS', ($claim,)));
     if $reason.trim ne '' {
@@ -780,7 +767,7 @@ sub wrap(Str $text, Int $width) is export {
 #| Set the WHEN of one of the project's own promises.  Returns its name.
 sub set-reach(IO::Path $path, Str $ref, Str $text --> Str) is export {
     my $reach = $text.trim;
-    user-error('nothing to set: the WHEN is empty') if $reach eq '';
+    user-error(THE-WHEN-IS-EMPTY) if $reach eq '';
     my $doc = cards-of($path);
     my $inv = invariant-or-die($doc, $path, $ref);
     my @lines = $doc.lines;
@@ -802,40 +789,12 @@ sub draft-words(Str $text --> Int) is export { $text.words.elems }
 sub too-long(Str $text, Int $limit = DRAFT-WORDS --> Bool) is export { draft-words($text) > $limit }
 
 #| What every drafting prompt says about length.
-sub brevity-rule(--> Str) is export {
-    qq:to/END/;
-    Be brief.  An IZ4 is not a specification: it is read before every
-    change, and a long line is skimmed.  Each invariant is one plain
-    sentence of at most {DRAFT-WORDS} words, and each reason at most {DRAFT-BECAUSE-WORDS}.  State the
-    one promise and stop: no lists, exceptions, examples or mechanisms.
-    If it needs an 'and', it is probably two invariants; give the stronger.
-    Too long: 'Customer payment details, including card numbers, expiry
-    dates and billing addresses, are never written to logs, caches,
-    analytics events or error reports in any environment.'
-    Right: 'Payment details never leave the payment system.'
-    END
-}
+sub brevity-rule(--> Str) is export { the-brevity-rule(DRAFT-WORDS, DRAFT-BECAUSE-WORDS) }
 
 #| The prompt that asks for drafts to be said again, shorter.  Each item
 #| is a pair of the words and the most they may run to.
 sub shorten-prompt(@items --> Str) is export {
-    my $list = @items.kv.map(-> $i, $item { "{$i + 1} (at most {$item[1]} words): {$item[0]}" }).join("\n");
-    qq:to/END/ ~ $list ~ "\n";
-    These lines were drafted for a system's IZ4 file, which holds the few
-    things that must stay true of it.  They are too long.  An IZ4 is not
-    a specification: a long line is skimmed, and a skimmed invariant is
-    a lost one.
-
-    Say each again in one plain sentence within its limit.  Keep the one
-    promise that matters most and drop lists, exceptions, examples and
-    mechanisms.  Where a line holds two promises, keep the stronger.
-    Never add anything that was not there.
-
-    Reply with one line for each and nothing else, in exactly this form:
-    1: <the shorter words>
-
-    The lines:
-    END
+    ASK-TO-SHORTEN ~ @items.kv.map(-> $i, $item { a-line-to-shorten($i + 1, $item[1], $item[0]) }).join("\n") ~ "\n";
 }
 
 #| The shorter words out of a reply, by their number.  A line that is
@@ -855,25 +814,7 @@ sub parse-shorter(Str $reply, @items --> Hash) is export {
 
 #| The prompt for a first draft of what a system is for and who it is
 #| for, read off the repository.  The reply is two lines.
-sub purpose-prompt(Str :$evidence = '' --> Str) is export {
-    q:to/END/ ~ $evidence ~ "\n";
-    You are helping a developer write the first two lines of the IZ4 file
-    for the system in this repository.  IZ4 means Is For.
-
-    Read the evidence below and answer two questions in plain words, one
-    sentence each, as the people who own this would say it.  Say what it
-    is for, not how it is built: no frameworks, languages or file names.
-    If you cannot tell, say what you can and keep it short.  Each answer
-    is at most 20 words: a person reads these two lines before every
-    change, so they must take a breath to read, not a minute.
-
-    Reply with exactly two lines and nothing else:
-    FOR WHAT: <what this system is for>
-    FOR WHO: <who it is for>
-
-    Evidence from the codebase:
-    END
-}
+sub purpose-prompt(Str :$evidence = '' --> Str) is export { ASK-FOR-THE-PURPOSE ~ $evidence ~ "\n" }
 
 #| The two answers out of a reply, or an empty hash when either is missing.
 sub parse-purpose(Str $reply --> Hash) is export {
@@ -885,32 +826,7 @@ sub parse-purpose(Str $reply --> Hash) is export {
 #| The prompt for new words for an invariant that the software no longer
 #| keeps: what is true of the software now, said as an invariant.
 sub reword-prompt(Str :$id!, Str :$text!, Str :$because = '', Str :$failure = '', Str :$evidence = '' --> Str) is export {
-    qq:to/END/ ~ $evidence ~ "\n";
-    A system's IZ4 file holds the few things that must stay true of it.
-    One of them no longer matches the software, and its owner has decided
-    the software is right and the words are out of date.
-
-    PROMISE $id
-      ALWAYS    $text
-      PROTECTS  {$because || '(nothing said)'}
-
-    What its test reported:
-    {$failure || '(nothing)'}
-
-    Write the promise again so that it says what is true of the software
-    now, keeping as much of the original as still holds.  One
-    plain sentence of at most {DRAFT-WORDS} words, and no longer than the original
-    unless it must be.  No implementation detail, lists or exceptions: an
-    IZ4 is not a specification.  If you cannot tell what is true now, say
-    so instead.
-
-    Reply with exactly one line and nothing else:
-    INVARIANT: <the new words>
-    or
-    CANNOT: <why not>
-
-    Evidence from the codebase:
-    END
+    ask-to-reword($id, $text, $because, $failure, DRAFT-WORDS) ~ $evidence ~ "\n";
 }
 
 #| The new words out of a reply, or Str.
@@ -924,59 +840,14 @@ sub parse-reword(Str $reply --> Str) is export {
 sub revise-invariant(IO::Path $path, Str $ref, Str $text --> Str) is export {
     my $doc = check-doc($path);
     my $inv = invariant-or-die($doc, $path, $ref);
-    user-error('an invariant needs words') if $text.trim eq '';
+    user-error(AN-INVARIANT-NEEDS-WORDS) if $text.trim eq '';
     rewrite-invariant($path, $doc, $inv, $text.trim, $inv.because // '');
     $inv.id;
 }
 
 #| The prompt for repository analysis.  Its job is to keep IZ4 small.
 sub suggest-prompt(Str :$current = '', Str :$evidence = '' --> Str) is export {
-    q:to/END/.subst('BREVITY-RULE', brevity-rule().chomp) ~ ($current.trim || '(none yet)') ~ "\n\nEvidence from the codebase:\n" ~ $evidence ~ "\n";
-    You are helping a developer find the few enduring invariants of the
-    system in this repository, for its IZ4 file.
-
-    IZ4 means Is For.  An IZ4 answers three questions: what is this system
-    for, who is it for, and what must remain true for it to keep serving
-    them.  It is deliberately incomplete.
-
-    Do not try to make IZ4 complete.  Try to make it small.
-
-    Every IZ4 carries the foundation word for word: Invariant Zero, humans
-    first, then do no harm, human agency, honesty and the binding.
-    Do not restate it; propose only this project's own invariants.
-
-    The golden test: if the whole system were rewritten tomorrow,
-    would we regret not telling the people and agents rebuilding it this?
-    If yes: does it describe enduring intent rather than today's
-    implementation?  If yes: how does it matter to what the system is
-    for, who it is for, or the inherited foundation?  Only a meaningful
-    answer to all three makes a strong candidate.
-
-    - An observed behaviour is not automatically an invariant.
-    - Tests passing today do not prove something belongs in IZ4.
-    - Repeated implementation patterns do not prove something belongs in IZ4.
-    - Framework, language, database and library choices do not normally
-      belong in IZ4.
-    - Requirements, settings, plans, tasks and acceptance criteria do not
-      belong in IZ4.
-    - When the distinction depends on product intent the repository cannot
-      show, classify it POSSIBLE and write the question to ask the owner.
-      Never invent intent.
-    - Propose at most 3 STRONG and at most 4 POSSIBLE.  Fewer, stronger
-      invariants are better than apparent completeness.  None is an
-      acceptable answer.
-    - For IMPLEMENTATION and NOT IZ4 give at most 3 of the most tempting
-      examples, so the developer sees why they were left out.
-
-    BREVITY-RULE
-    Reply with one item per line and nothing else, in exactly this form:
-    STRONG | what must remain true, in one short sentence | BECAUSE: why it must survive, shorter still | evidence
-    POSSIBLE | the candidate | the question only the owner can answer
-    IMPLEMENTATION | what you observed | where it belongs instead
-    NOT IZ4 | what you observed | where it belongs instead
-
-    The current IZ4:
-    END
+    ASK-FOR-SUGGESTIONS.subst('BREVITY-RULE', brevity-rule().chomp) ~ ($current.trim || NONE-YET) ~ EVIDENCE-FROM-THE-CODEBASE ~ $evidence ~ "\n";
 }
 
 #| Read the agent's classified reply.  Unknown lines are ignored; strong
@@ -1116,8 +987,8 @@ sub fetch(Str $url, IO::Path $to --> Bool) {
 #| Update a standalone iz4 in place from the published files.
 sub binary-update(Bool :$check = False --> Hash) is export {
     my sub failed(Str $note --> Hash) { %( state => 'failed', :$note ) }
-    my $asset = own-asset() // return failed("no published iz4 for {$*KERNEL.name} on {$*KERNEL.hardware}; install from source with the install script");
-    my $tag   = latest-tag() // return failed("could not find the latest release at {RELEASES}");
+    my $asset = own-asset() // return failed(no-published-iz4-for($*KERNEL.name, $*KERNEL.hardware));
+    my $tag   = latest-tag() // return failed(no-latest-release-at(RELEASES));
     my $from  = "v{VERSION}";
     return %( state => 'current', :$from, n => 0 ) if $tag eq $from;
     return %( state => 'behind', :$from, n => 1, commits => ("release $tag",) ) if $check;
@@ -1126,17 +997,17 @@ sub binary-update(Bool :$check = False --> Hash) is export {
     $tmp.mkdir;
     my $new = $tmp.add($asset);
     fetch("{release-base($tag)}/$asset", $new) && fetch("{release-base($tag)}/$asset.sha256", $tmp.add("$asset.sha256"))
-        or return failed("could not download $asset $tag from {release-base($tag)}");
+        or return failed(could-not-download($asset, $tag, release-base($tag)));
     my $expected = $tmp.add("$asset.sha256").slurp.lc.match(/ <[0..9a..f]> ** 64 /);
     my $sha256   = sha256-file($new);
-    return failed("checksum mismatch for $asset $tag; nothing was replaced") unless $expected && ~$expected eq $sha256;
+    return failed(checksum-mismatch($asset, $tag)) unless $expected && ~$expected eq $sha256;
     $new.chmod(0o755);
     my $why-not = why-it-cannot-take-over($new, $asset, $tag);
     return failed($why-not) if $why-not;
 
     my $self = $*PROGRAM.resolve;
     my $kept = keep-the-one-being-replaced($self);
-    $new.rename($self) or return failed("could not replace {$self}; is it writable?");
+    $new.rename($self) or return failed(could-not-replace($self));
     %( state   => 'updated',
        :$from,
        to      => $tag,
@@ -1153,10 +1024,10 @@ sub why-it-cannot-take-over(IO::Path $new, Str $asset, Str $tag --> Str) {
     my $probe = run $new.Str, 'version', :out, :err;
     my $said  = $probe.out.slurp(:close).trim;
     $probe.err.slurp(:close);
-    return "the downloaded $asset does not run here; nothing was replaced" if $probe.exitcode != 0;
+    return does-not-run-here($asset) if $probe.exitcode != 0;
     my $want = 'iz4 ' ~ $tag.subst(/^ 'v'/, '');
     return '' if $said eq $want || $said.starts-with("$want ");
-    "the downloaded $asset says it is '{$said.lines.head // ''}', not $want; nothing was replaced";
+    says-it-is-another($asset, $said.lines.head // '', $want);
 }
 
 #| The one being replaced is kept beside it, so going back is one copy.
@@ -1195,22 +1066,22 @@ sub self-update(Bool :$check = False --> Hash) is export {
     # update is and touch nothing.
     return %( state => 'managed',
               from  => VERSION,
-              note  => "this iz4 was installed as a Raku distribution; upgrade it with: {package-update-command()}" )
+              note  => installed-as-a-distribution(package-update-command()) )
         if !own-checkout().defined && !program-is-binary();
     my $root = own-checkout() // return binary-update(:$check);
     my $marker = $root.add('bin').add('iz4');
     my sub g(*@a) { git($marker, |@a) }
 
     my ($rc, $dirty, $) = g('status', '--porcelain', '--untracked-files=no');
-    return %( state => 'dirty', note => "$root has local changes; this looks like a developer checkout, so upgrade it yourself" )
+    return %( state => 'dirty', note => a-developer-checkout($root) )
         if $rc == 0 && $dirty.trim;
 
     my ($rf, $, $ferr) = g('fetch', '--quiet');
-    return %( state => 'failed', note => "could not reach the update source: {$ferr.trim.lines.head // 'git fetch failed'}" ) if $rf != 0;
+    return %( state => 'failed', note => could-not-reach-the-source($ferr.trim.lines.head // 'git fetch failed') ) if $rf != 0;
 
     my ($, $from, $) = g('rev-parse', '--short', 'HEAD');
     my ($rb, $behind, $) = g('rev-list', '--count', 'HEAD..@{u}');
-    return %( state => 'failed', note => 'this checkout tracks no upstream branch; re-run the installer' ) if $rb != 0;
+    return %( state => 'failed', note => NO-UPSTREAM ) if $rb != 0;
     my $n = +$behind.trim;
     my ($, $log, $) = g('log', '--format=%s', 'HEAD..@{u}');
     my @commits = $log.lines;
@@ -1218,19 +1089,19 @@ sub self-update(Bool :$check = False --> Hash) is export {
     return %( state => 'behind', from => $from.trim, :$n, :@commits ) if $check;
 
     my ($rp, $, $perr) = g('pull', '--ff-only', '--quiet');
-    return %( state => 'failed', note => "update failed: {$perr.trim.lines.head // 'git pull failed'}; re-run the installer" ) if $rp != 0;
+    return %( state => 'failed', note => the-update-failed($perr.trim.lines.head // 'git pull failed') ) if $rp != 0;
     my ($, $to, $) = g('rev-parse', '--short', 'HEAD');
     # prove the updated copy still runs before claiming success
     my $probe = run $*EXECUTABLE, '-I', $root.add('lib').Str, $marker.Str, 'version', :out, :err;
     $probe.out.slurp(:close); $probe.err.slurp(:close);
-    return %( state => 'failed', note => "updated to {$to.trim} but iz4 no longer runs; re-run the installer" ) if $probe.exitcode != 0;
+    return %( state => 'failed', note => no-longer-runs($to.trim) ) if $probe.exitcode != 0;
     %( state => 'updated', from => $from.trim, to => $to.trim, :$n, :@commits );
 }
 
 # ---------------------------------------------------------------- log / diff
 
 sub log-text(IO::Path $path --> Str) is export {
-    git-log($path) // "No Git history available for {$path.basename}\n";
+    git-log($path) // no-git-history($path.basename);
 }
 
 #| Returns (exit-code, stdout, stderr) from Git.

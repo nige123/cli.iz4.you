@@ -77,7 +77,8 @@
         "IZ4::Command::Upgrade": "lib/IZ4/Command/Upgrade.rakumod",
         "IZ4::Command::Upgrade::Words": "lib/IZ4/Command/Upgrade/Words.rakumod",
         "IZ4::CLI::Screen": "lib/IZ4/CLI/Screen.rakumod",
-        "IZ4::Settings": "lib/IZ4/Settings.rakumod"
+        "IZ4::Settings": "lib/IZ4/Settings.rakumod",
+        "IZ4::Words": "lib/IZ4/Words.rakumod"
     },
     "depends": [],
     "test-depends": [],

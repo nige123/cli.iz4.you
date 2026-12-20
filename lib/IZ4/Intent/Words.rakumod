@@ -46,18 +46,18 @@ sub a-stray-line($line --> Pair) is export {
 
 # ------------------------------------------------------------ the two questions
 
-constant ADD-FOR-WHAT is export = 'iz4 add for-what "what it is for"';
-constant ADD-FOR-WHO  is export = 'iz4 add for-who "who it is for"';
+constant ADDS-THE-FOR-WHAT is export = 'iz4 add for-what "what it is for"';
+constant ADDS-THE-FOR-WHO  is export = 'iz4 add for-who "who it is for"';
 
-constant MISSING-FOR-WHAT is export = 'missing IS FOR WHAT?: what is this system for?' => ADD-FOR-WHAT;
-constant MISSING-FOR-WHO  is export = 'missing IS FOR WHO?: who is this system for?' => ADD-FOR-WHO;
+constant MISSING-FOR-WHAT is export = 'missing IS FOR WHAT?: what is this system for?' => ADDS-THE-FOR-WHAT;
+constant MISSING-FOR-WHO  is export = 'missing IS FOR WHO?: who is this system for?' => ADDS-THE-FOR-WHO;
 
 sub duplicate-question($kind, $line, $first --> Pair) is export {
     "duplicate $kind (first at line $first)" => "merge the $kind? on line $line into the one on line $first, then delete it";
 }
 
 sub empty-question($kind --> Pair) is export {
-    "$kind is empty" => ($kind eq 'IS FOR WHAT' ?? ADD-FOR-WHAT !! ADD-FOR-WHO);
+    "$kind is empty" => ($kind eq 'IS FOR WHAT' ?? ADDS-THE-FOR-WHAT !! ADDS-THE-FOR-WHO);
 }
 
 sub question-without-its-mark($kind, $line --> Pair) is export {

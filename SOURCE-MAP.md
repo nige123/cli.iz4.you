@@ -120,6 +120,7 @@ commands share, and `Command/` holds one module for each command.
 | `lib/IZ4/Intent/Pack.rakumod` | the starter packs' words |
 | `lib/IZ4/Register.rakumod` | what is sent to the register, and how |
 | `lib/IZ4/Settings.rakumod` | every number iz4 paces or limits itself by, and the marks and colours it draws |
+| `lib/IZ4/Words.rakumod` | what the core says: finding the IZ4, writing to it, naming and withdrawing promises, upgrading iz4, and the prompts an agent is given when it drafts |
 
 ## Seams and traps
 
