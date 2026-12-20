@@ -35,8 +35,8 @@ sub less-motion(--> Bool) is export {
 }
 
 #| Ready the welcome before its clock starts: the mark worked out, at
-#| both its sizes.
-sub ready-the-welcome() is export { ready-the-mark($_) for MARK-SIZE, BRAND-MARK-SIZE }
+#| every size it may be drawn.
+sub ready-the-welcome() is export { ready-the-mark($_) for MARK-SIZES }
 
 #| How long the welcome runs, in milliseconds, before home takes over.
 sub welcome-length(--> Int) is export { less-motion() ?? WELCOME-STILL !! WELCOME-LAND }
@@ -52,12 +52,17 @@ sub draw-welcome(Canvas $cv, Int $ms, Greeting $g) is export {
 
 # ------------------------------------------------------------ naming
 
+#| The rows under the mark while the foundation is named: a blank row,
+#| then the name.
+my constant NAME-ROWS = 2;
+
 #| The mark, grey, with each invariant named so far lit green, and the
 #| one being named now said under it.
 sub draw-naming(Canvas $cv, Int $now) {
-    my ($top, $left) = mark-origin($cv);
-    draw-mark($cv, $top, $left, MARK-SIZE, :style(-> $part { lit-or-not(invariant-of($part), $now) }));
-    say-under-the-mark($cv, $top, $now) if $now >= 0;
+    my $n = mark-size-for($cv, NAME-ROWS);
+    my ($top, $left) = mark-place($cv, $n, NAME-ROWS);
+    draw-mark($cv, $top, $left, $n, :style(-> $part { lit-or-not(invariant-of($part), $now) }));
+    say-under-the-mark($cv, $top + mark-rows($n) + 1, $now) if $now >= 0;
 }
 
 #| Which invariant is being named at a moment, 0 to 4; -1 before the first.
@@ -74,11 +79,10 @@ sub lit-or-not(Int $invariant, Int $now --> Str) {
     'dim';
 }
 
-#| An invariant's number in green and its name, centred under the mark.
-sub say-under-the-mark(Canvas $cv, Int $top, Int $number) {
+#| An invariant's number in green and its name, centred on a row.
+sub say-under-the-mark(Canvas $cv, Int $r, Int $number) {
     my $words = FOUNDATION-WORDS[$number];
     my $c = ($cv.cols - text-width("$number  $words")) div 2;
-    my $r = $top + mark-rows(MARK-SIZE) + 1;
     $cv.put($r, $c, ~$number, 'green+bold');
     $cv.put($r, $c + 3, $words);
 }
@@ -88,8 +92,9 @@ sub say-under-the-mark(Canvas $cv, Int $top, Int $number) {
 #| The whole mark green, all five named: lit brighter for one beat.
 sub draw-all-green(Canvas $cv, Int $ms) {
     my $style = $ms < WELCOME-GREEN + 300 ?? 'bright+bold' !! 'green+bold';
-    my ($top, $left) = mark-origin($cv);
-    draw-mark($cv, $top, $left, MARK-SIZE, :style({ $style }));
+    my $n = mark-size-for($cv, NAME-ROWS);
+    my ($top, $left) = mark-place($cv, $n, NAME-ROWS);
+    draw-mark($cv, $top, $left, $n, :style({ $style }));
 }
 
 # ------------------------------------------------------------ the brand
@@ -100,10 +105,10 @@ my constant BRAND-WORDS = 6;
 #| The mark under the brand: iz4, what it is for, the person, and their
 #| promises as the last check left them.
 sub draw-brand(Canvas $cv, Greeting $g) {
-    my $top  = (($cv.rows - mark-rows(BRAND-MARK-SIZE) - BRAND-WORDS) div 2) max 0;    # the mark and its words, centred together
-    my $left = ($cv.cols - BRAND-MARK-SIZE) div 2;
-    draw-mark($cv, $top, $left, BRAND-MARK-SIZE);
-    my $r = $top + mark-rows(BRAND-MARK-SIZE) + 1;
+    my $n = mark-size-for($cv, BRAND-WORDS);
+    my ($top, $left) = mark-place($cv, $n, BRAND-WORDS);
+    draw-mark($cv, $top, $left, $n);
+    my $r = $top + mark-rows($n) + 1;
     $cv.centre($r,     'iz4', 'bold');
     $cv.centre($r + 1, STRAPLINE);
     $cv.centre($r + 3, welcome-to($g.domain, $g.person), 'dim');
@@ -123,9 +128,25 @@ sub draw-promise-marks(Canvas $cv, Int $r, Greeting $g) {
     $cv.put($r, $c + 3, $said, 'dim');
 }
 
-#| Where the mark's top left goes while the foundation is named: in the
-#| middle, with a row under it for each invariant's name.
-sub mark-origin(Canvas $cv --> List) {
-    my $rows = mark-rows(MARK-SIZE) + 2;
-    (($cv.rows - $rows) div 2) max 0, ($cv.cols - MARK-SIZE) div 2;
+# ------------------------------------------------------------ size and place
+
+#| How wide to draw the mark on this canvas, with some rows of words
+#| under it: the largest size with air around it, else the largest that
+#| fits at all.
+sub mark-size-for(Canvas $cv, Int $words --> Int) {
+    MARK-SIZES.first({ fits($cv, $_, $words, MARK-AIR) })
+        // MARK-SIZES.first({ fits($cv, $_, $words, 0) })
+        // MARK-SIZES.tail;
+}
+
+#| Whether the mark fits n columns wide with its words under it, and
+#| some rows of air above and below, twice as many columns either side.
+sub fits(Canvas $cv, Int $n, Int $words, Int $air --> Bool) {
+    mark-rows($n) + $words + 2 * $air <= $cv.rows && $n + 4 * $air <= $cv.cols;
+}
+
+#| Where the mark's top left goes: the mark and its words, centred
+#| together.
+sub mark-place(Canvas $cv, Int $n, Int $words --> List) {
+    (($cv.rows - mark-rows($n) - $words) div 2) max 0, ($cv.cols - $n) div 2;
 }

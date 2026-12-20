@@ -137,7 +137,7 @@ sub drawn(Home $home, Int :$rows = 24, Int :$cols = 80 --> Canvas) {
     draw-welcome($cv, WELCOME-SHOWN + 10, $g);
     my $grey = $cv.text;
     my $alone = Canvas.new(:rows(24), :cols(80));
-    draw-mark($alone, 0, 18, MARK-SIZE);
+    draw-mark($alone, 0, 18, 44);
     is $grey, $alone.text, 'then the whole mark, and nothing else';
     is $cv.text.comb.grep(* ne ' ' | "\n").unique.join, '◆', 'drawn one diamond a cell';
     is $cv.style-at(12, 40), 'dim', 'grey, before anything is named';
@@ -174,6 +174,14 @@ sub drawn(Home $home, Int :$rows = 24, Int :$cols = 80 --> Canvas) {
 
     draw-welcome($cv, WELCOME-BRAND + 100, Greeting.new(:domain<new.example.com>));
     like $cv.text, / 'Your first promise is one question away.' /, 'a project with no promises is told its first is one question away';
+
+    my $big = Canvas.new(:rows(40), :cols(120));
+    draw-welcome($big, WELCOME-SHOWN + 10, $g);
+    my @rows = $big.text.lines;
+    is +@rows.grep(*.contains('◆')), 28, 'in a larger window the mark is larger: 56 columns, 28 rows';
+    ok @rows[^3].join.trim eq '', 'with space above it';
+    draw-welcome($big, WELCOME-BRAND + 100, $g);
+    is +$big.text.lines.grep(*.contains('◆')), 29, 'and under the brand it is as large, its promises under it';
 
     %*ENV<IZ4_MOTION> = '0';
     draw-welcome($cv, 0, $g);

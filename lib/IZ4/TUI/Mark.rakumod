@@ -23,11 +23,10 @@ use IZ4::TUI::Term;
 # middle to the tip of a head, as measured on its drawing.
 my constant HEAD-MIDDLE = 0.825;    # how far a head's middle sits from the mark's
 my constant HEAD-OUTER  = 0.175;    # a head's reach
-my constant HEAD-INNER  = 0.08;     # the reach of the space inside a head
 my constant LEGS        = 0.822;    # where the legs run
 my constant ARMS        = 0.688;    # where the arms run
-my constant LINE        = 0.093;    # how thick an arm or a leg is
-my constant FEET        = 0.03;     # half the gap where two people's feet meet
+my constant LINE-CELLS  = 2;        # how thick an arm, a leg or a head's line is, in cells: the same at any size, so lines stay clean
+my constant FEET-CELLS  = 2;        # the gap where two people's feet meet, in cells either side of the middle of a side
 my constant HEART-REACH = 0.4;      # the heart's reach
 
 #| What each cell of the mark is drawn with: the brand's own diamond.
@@ -72,14 +71,18 @@ sub person-at($reach, $x, $y) {
     for heads($reach).kv -> $k, ($cx, $cy) {
         my $d = (abs($x - $cx) + abs($y - $cy)) / $reach;
         next if $d > HEAD-OUTER;
-        return $d >= HEAD-INNER ?? "head-{$k + 1}" !! Nil;     # a hollow diamond
+        return on-a-line($d * $reach, HEAD-OUTER * $reach - LINE-CELLS / 2) ?? "head-{$k + 1}" !! Nil;     # a hollow diamond
     }
-    my $l1 = (abs($x) + abs($y)) / $reach;
-    return "arms-{whose($x, $y)}" if abs($l1 - ARMS) <= LINE / 2;
-    return Nil unless abs($l1 - LEGS) <= LINE / 2;
-    return Nil if abs(abs($x) - abs($y)) / $reach < FEET;      # where two people's feet meet
+    my $from-the-middle = abs($x) + abs($y);
+    return "arms-{whose($x, $y)}" if on-a-line($from-the-middle, ARMS * $reach);
+    return Nil unless on-a-line($from-the-middle, LEGS * $reach);
+    return Nil if abs(abs($x) - abs($y)) < FEET-CELLS;           # where two people's feet meet
     "legs-{whose($x, $y)}";
 }
+
+#| Whether a point's distance from a middle lies on a line drawn at a
+#| distance: within half a line's width of it.
+sub on-a-line($distance, $at --> Bool) { abs($distance - $at) < LINE-CELLS / 2 }
 
 #| Whose arm or leg a point is, 1 to 4: nearer the top or bottom, it is
 #| that person's; nearer a side, the left or right person's.
