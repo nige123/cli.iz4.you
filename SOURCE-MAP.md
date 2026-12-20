@@ -36,6 +36,9 @@ Keyed by what someone wants to change, in the words they would use.
 | how a command asks, tells or refuses | `lib/IZ4/CLI/Talk.rakumod` | `t/29-human-first.rakutest`, `t/04-cli.rakutest` | |
 | the line shown while something slow runs | `lib/IZ4/CLI/Progress.rakumod` | `t/28-status.rakutest` | |
 | a time limit, a width, how much is shown before "and N more", a mark or a colour | `lib/IZ4/Settings.rakumod` | `t/28-status.rakutest`, `t/29-human-first.rakutest` | |
+| the full screen (`iz4 tui`): what it shows, its choices, its keys | `lib/IZ4/TUI/Draw.rakumod` for the home screen, `lib/IZ4/TUI/Choices.rakumod` for 0 to 4, `lib/IZ4/TUI/Session.rakumod` for keys and what each choice does; its sentences in `lib/IZ4/TUI/Words.rakumod` | `t/31-tui.rakutest` | |
+| the welcome, or the mark it builds | `lib/IZ4/TUI/Welcome.rakumod`, `lib/IZ4/TUI/Mark.rakumod`; its timings in `lib/IZ4/Settings.rakumod` | `t/31-tui.rakutest` | |
+| the demo's story | `lib/IZ4/TUI/Demo.rakumod` | `t/31-tui.rakutest` | |
 | the blank row round a screen | `lib/IZ4/CLI/Air.rakumod` | `t/29-human-first.rakutest` | |
 | a command's words or options, or to add a command | `lib/IZ4/CLI.rakumod`, and a module under `lib/IZ4/Command/` | `t/04-cli.rakutest`, `t/22-help.rakutest` | `lib/IZ4/CLI/Help.rakumod`, `META6.json`, `t/16-layering.rakutest`, this map |
 | how iz4 is installed or upgraded | `install`, `install.ps1`, `lib/IZ4/Command/Upgrade.rakumod` | `t/07-install.rakutest` | `.github/workflows/binaries.yml` |
@@ -47,7 +50,8 @@ Keyed by what someone wants to change, in the words they would use.
 One line each: the one idea it holds. The directories are the parts of
 iz4: `Intent/` reads and shapes an IZ4, `Gate/` judges a change against it,
 `Agents/` is what iz4 tells and wires for coding agents, `CLI/` is what the
-commands share, and `Command/` holds one module for each command.
+commands share, `Command/` holds one module for each command, and `TUI/` is
+the full screen.
 
 | Module | Holds |
 |---|---|
@@ -110,6 +114,7 @@ commands share, and `Command/` holds one module for each command.
 | `lib/IZ4/Command/Test.rakumod` | `iz4 test`: a test for each invariant that has none |
 | `lib/IZ4/Command/Test/Words.rakumod` | what `iz4 test` says, apart from the logic that chooses it |
 | `lib/IZ4/Command/Test/Drafts.rakumod` | a test drafted with an agent, shown, and written only on a yes |
+| `lib/IZ4/Command/TUI.rakumod` | `iz4 tui`: the full screen, its demo, and its welcome again |
 | `lib/IZ4/Command/Upgrade.rakumod` | `iz4 upgrade`: iz4, and the 321 it installed, brought up to date |
 | `lib/IZ4/Command/Upgrade/Words.rakumod` | what `iz4 upgrade` says, apart from the logic that chooses it |
 | `lib/IZ4/Gate.rakumod` | whether a change alters what the software promises, and whether a signed approval covers it |
@@ -125,6 +130,18 @@ commands share, and `Command/` holds one module for each command.
 | `lib/IZ4/Intent/Pack.rakumod` | the starter packs' words |
 | `lib/IZ4/Register.rakumod` | what is sent to the register, and how |
 | `lib/IZ4/Settings.rakumod` | every number iz4 paces or limits itself by, and the marks and colours it draws |
+| `lib/IZ4/TUI/Choices.rakumod` | the choices 0 to 4 for what is under the lens, each with its word and what it does |
+| `lib/IZ4/TUI/Demo.rakumod` | the demo: a made-up bakery's story, told in five scenes of the home screen |
+| `lib/IZ4/TUI/Draw.rakumod` | the home screen drawn from a Home: title, foundation, promises, card, feedback, choices, keys |
+| `lib/IZ4/TUI/HandOver.rakumod` | handing the terminal to the editor, a pager or an iz4 command, and taking it back |
+| `lib/IZ4/TUI/Home.rakumod` | the home screen's state as plain data: the promises, the lens, the choice, the feedback |
+| `lib/IZ4/TUI/Mark.rakumod` | the iz4 mark in half blocks: its five diamonds and frame, at any size |
+| `lib/IZ4/TUI/Palette.rakumod` | the full screen's colours, said as this terminal can show them |
+| `lib/IZ4/TUI/Reading.rakumod` | a real project read into a Home, and one promise's test run and remembered honestly |
+| `lib/IZ4/TUI/Session.rakumod` | one full-screen session: the welcome, the keys, the work in the background, the frames |
+| `lib/IZ4/TUI/Term.rakumod` | the terminal: raw keys in through a child it can stop, a canvas of cells out |
+| `lib/IZ4/TUI/Welcome.rakumod` | the welcome: 0 to 4 build the mark, then the brand, as a function of the time |
+| `lib/IZ4/TUI/Words.rakumod` | what the full screen says, apart from the logic that chooses it |
 | `lib/IZ4/Words.rakumod` | what the core says: finding the IZ4, writing to it, naming and withdrawing promises, upgrading iz4, and the prompts an agent is given when it drafts |
 
 ## Seams and traps

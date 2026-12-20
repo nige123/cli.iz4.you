@@ -1,0 +1,220 @@
+use lib $?FILE.IO.parent.add('lib').Str;
+use Test;
+use IZ4Test;
+use IZ4::TUI::Term;
+use IZ4::TUI::Home;
+use IZ4::TUI::Draw;
+use IZ4::TUI::Choices;
+use IZ4::TUI::Welcome;
+use IZ4::TUI::Demo;
+use IZ4::TUI::Reading;
+use IZ4::CLI::Repository;
+
+# iz4 tui: the full screen.  Every frame is a function of a Home (or of
+# the time, for the welcome), so these tests draw states and read the
+# rows.  The screen protects a person's focus: one lens, one line of
+# feedback, at most five choices with 0 the main one, and it never shows
+# a promise held that its last run did not show held.
+
+%*ENV<IZ4_MOTION> = '';
+%*ENV<LC_ALL> = 'C.UTF-8';
+
+sub shop(--> Home) {
+    my @promises =
+        ShownPromise.new(:name<charged-once>, :id<charged-once.shop.example.com>, :when('an order is paid'),
+                         :always('A customer is charged once, never twice.'), :protects("a customer's money"),
+                         :mark<held>, :test<t/charged-once.t>),
+        ShownPromise.new(:name<refund-paid>, :id<refund-paid.shop.example.com>, :when('a refund is approved'),
+                         :always('The money is back within 5 working days.'), :protects("a customer's money"),
+                         :mark<broken>, :test<t/refund.t>, :detail('expected a refund | got none')),
+        ShownPromise.new(:name<stock-honest>, :id<stock-honest.shop.example.com>, :when('stock is shown'),
+                         :always('Stock shown is stock held.'), :mark<promised>, :exploring);
+    Home.new(:domain<shop.example.com>, :@promises);
+}
+
+sub drawn(Home $home, Int :$rows = 24, Int :$cols = 80 --> Canvas) {
+    my $cv = Canvas.new(:$rows, :$cols);
+    draw-home($cv, $home, 0);
+    $cv;
+}
+
+# ---- the home screen ----------------------------------------------------------
+{
+    my $cv = drawn(shop());
+    my @rows = $cv.text.lines;
+    is +@rows, 24, 'the home screen fills an 80 by 24 window';
+    ok @rows.all.chars <= 80, 'and no row runs past 80 columns';
+    like @rows[0], / ^ '◈ iz4  shop.example.com · established' .* '1 promise broken' $ /, 'the title says the project, and what waits on the person';
+    like @rows[2], / 'foundation' \s+ '◆ held word for word' \s+ '5 of 5' /, 'the foundation, word for word';
+    like $cv.text, / '❮◆❯ charged-once' /, 'the lens is on one promise';
+    is +$cv.text.comb('❮'), 1, 'and only one';
+    like $cv.text, / 'WHEN      an order is paid' \n ' ALWAYS    A customer is charged once, never twice.' /, 'its card, in its own words';
+    like $cv.text, / '◆ charged-once held when its test last ran.' /, 'one line says where it stands';
+    like $cv.text, / '┏━ charged-once ━' /, 'the choices are about the promise under the lens';
+    like $cv.text, / '❯ 0.  Run its test again' /, '0 is the main thing to do, and chosen';
+    is +$cv.text.lines.grep(/ ^ '┃' \s+ '❯'? \s* <[0..4]> '.' /), 5, 'five choices at most';
+    like @rows[*-1], / '[↑↓] a promise   [0-4] choose   [enter] do' /, 'the keys, at the foot';
+}
+
+{
+    my $home = shop();
+    $home.lens-on-trouble;
+    my $cv = drawn($home);
+    like $cv.text, / '❮✕❯ refund-paid' /, 'what needs the person comes to them: the lens goes to the broken promise';
+    like $cv.text, / '✕ refund-paid is broken: its test failed. Next: make it pass, then press 0.' /, 'it says what is wrong and the one next step';
+    like $cv.text, / '0.  Run it again' .* '1.  Open the test' .* '/test' /, 'and its choices are about mending it';
+}
+
+{
+    my $home = shop();
+    $home.lens = 2;
+    my $cv = drawn($home);
+    like $cv.text, / '❮◇❯ stock-honest' .* 'no test yet' /, 'a promise with no test says so';
+    unlike $cv.text, / 'PROTECTS' /, 'and a card says nothing it was not given';
+    like $cv.text, / '◇ stock-honest has no test yet, so nothing shows it held.' /, 'and is never called held';
+    like $cv.text, / '0.  Give it a test' /, 'its main choice is to give it a test';
+    like $cv.text, / 'stock-honest.shop.example.com' \s+ 'exploring' /, 'its card says it is exploring';
+}
+
+{
+    my $home = shop();
+    $_.mark = 'held' for $home.promises;
+    my $cv = drawn($home);
+    like $cv.text, / '◆ All 3 held when their tests last ran, and the foundation word for word.' /, 'when every promise held, it is said plainly, and as of when';
+    like $cv.text.lines[0], / 'nothing waits on you' $ /, 'and nothing waits';
+}
+
+{
+    my $home = Home.new(:domain<new.example.com>);
+    my $cv = drawn($home);
+    like $cv.text.lines[0], / 'no promises of its own yet' $ /, 'a project with no promises says so';
+    like $cv.text, / '❯ 0.  Find a promise' /, 'and its first choice is to find one';
+    is +choices-for($home), 3, 'with fewer than five choices, the rest are left out, not filled';
+}
+
+{
+    my $cv = drawn(shop(), :rows(40), :cols(120));
+    is +$cv.text.lines, 40, 'a larger window is filled';
+    like $cv.text.lines[0], / '1 promise broken' $ /, 'and the title still ends at its edge';
+}
+
+{
+    my $home = shop();
+    $home.mode = 'keys';
+    like drawn($home).text, / '┏━ keys ━' .* '0 to 4     choose; 0 is always the main thing to do' /, '? shows the keys in full';
+    $home.mode = 'word';
+    $home.word = 'tes';
+    like drawn($home).text, / '/tes▌' /, '/ takes a word';
+    is choice-for-word($home, '/test').action, 'open-its-test', 'and a word does what its choice does';
+    nok choice-for-word($home, 'nonsense').defined, 'a word that is not one of them does nothing';
+    is choice-for-word($home, 'quit').action, 'leave', 'quit leaves';
+}
+
+{
+    my $home = shop();
+    $home.running = 't/charged-once.t';
+    like drawn($home).text, / 't/charged-once.t' \s+ '◉' /, 'a running test is marked in its row';
+    like drawn($home).text, / '◉ running t/charged-once.t' /, 'and said under the card';
+    $home.running = '';
+    $home.say('✓ charged-once held: t/charged-once.t passed just now.', 0);
+    like drawn($home).text, / '✓ charged-once held: t/charged-once.t passed just now.' /, 'what happened is said in the one line of feedback';
+}
+
+# ---- the welcome --------------------------------------------------------------
+{
+    my $g  = Greeting.new(:domain<shop.example.com>, :person<Sam>, :held(3), :others(1));
+    my $cv = Canvas.new(:rows(24), :cols(80));
+
+    draw-welcome($cv, 300, $g);
+    like $cv.text, / '0  humans first' /, '0 brings humans first, the heart of the mark';
+    unlike $cv.text, / 'do no harm' /, 'and nothing else yet';
+
+    draw-welcome($cv, 1300, $g);
+    like $cv.text, / '1  do no harm' /, '1 brings do no harm';
+    like $cv.text, / '2  human agency' /, '2 brings human agency';
+    unlike $cv.text, / 'honesty' /, 'one at a time';
+
+    draw-welcome($cv, 2900, $g);
+    like $cv.text, / '3  honesty' /, '3 brings honesty';
+    like $cv.text, / '4  binding' /, 'and 4 binding: all five are in place';
+
+    draw-welcome($cv, 4500, $g);
+    like $cv.text, / 'iz4' \n .* 'what your software is for, who it is for, and what must stay true.' /, 'then the brand, and what iz4 is for';
+    like $cv.text, / 'shop.example.com · welcome, Sam' /, 'it welcomes the person by name';
+    like $cv.text, / '◆ ◆ ◆ ◇   3 held when last checked · 1 not shown held yet' /, 'and shows their promises only as the last check left them';
+
+    draw-welcome($cv, 4500, Greeting.new(:domain<new.example.com>, :held(0), :others(2)));
+    like $cv.text, / '◇ ◇   2 not shown held yet' /, 'nothing checked is never shown held';
+    unlike $cv.text, / '◆' /, 'not one closed diamond';
+
+    draw-welcome($cv, 4500, Greeting.new(:domain<new.example.com>));
+    like $cv.text, / 'Your first promise is one question away.' /, 'a project with no promises is told its first is one question away';
+
+    %*ENV<IZ4_MOTION> = '0';
+    draw-welcome($cv, 0, $g);
+    like $cv.text, / 'what your software is for' /, 'with motion turned down, the brand is shown still from the first frame';
+    %*ENV<IZ4_MOTION> = '';
+}
+
+# ---- the demo -----------------------------------------------------------------
+{
+    is demo-scenes(), 5, 'the demo tells its story in five scenes';
+    my $first = drawn(demo-scene(0));
+    like $first.text.lines[0], / 'iz4 demo  bakery.example.com' .* 'a demo: nothing here is yours' /, 'it says it is a demo, and nothing in it is the person\'s';
+    like $first.text, / 'This is iz4 at work on a made-up bakery. Watch, or press enter.' /, 'and invites them to watch';
+    like drawn(demo-scene(2)).text, / '❮✕❯ charged-once' .* 'iz4 kept the commit back, and asked a person' /, 'a change breaks a promise, and the commit waits for a person';
+    like drawn(demo-scene(4)).text, / '❮◆❯ charged-once' .* 'the commit went in' /, 'and it ends with the promise held';
+    like demo-iz4-text(), / 'PROMISE charged-once.bakery.example.com' /, 'the bakery\'s IZ4 can be read';
+}
+
+# ---- keys -----------------------------------------------------------------------
+{
+    my @keys = decode-keys(Buf.new("\e[A\e[B\r0/é".encode.list))[0].map(*.Str);
+    is @keys.join(' '), '<up> <down> <enter> 0 / é', 'arrows, Enter, digits, a slash and a letter are read as keys';
+    my ($found, $rest) = decode-keys(Buf.new("\e[".encode.list));
+    is +$found, 0, 'half a sequence waits for the rest';
+    is $rest.elems, 2, 'and is kept';
+}
+
+# ---- a real project -----------------------------------------------------------
+if have-git() {
+    my $config = temp-dir.add('gitconfig');
+    $config.spurt('');
+    %*ENV<GIT_CONFIG_GLOBAL> = $config.Str;
+    %*ENV<IZ4_INTERACTIVE> = '0';
+    %*ENV<IZ4_NO_321>      = '1';
+    %*ENV<IZ4_CHECK_CMD>   = 'sh {file}';
+
+    my $r = temp-dir;
+    run 'git', '-C', $r.Str, 'init', '-q';
+    run 'git', '-C', $r.Str, 'config', 'user.name', 'Sam Baker';
+    run 'git', '-C', $r.Str, 'config', 'user.email', 'sam@example.com';
+    minimal-iz4(:dir($r), :domain<shop.example.com>, :extra("\n" ~
+        card('charged-once.shop.example.com', 'A customer is charged once.', "a customer's money", :when('an order is paid')) ~ "\n" ~
+        card('refund-paid.shop.example.com', 'The money is back within 5 days.', "a customer's money", :when('a refund is approved'))));
+    $r.add('t').mkdir;
+    $r.add('t/charged-once.t').spurt("# charged-once.shop.example.com\nexit 0\n");
+    $r.add('t/refund.t').spurt("# refund-paid.shop.example.com\necho 'no refund was sent'\nexit 1\n");
+
+    my $home = home-from($r.add('IZ4'));
+    is $home.person, 'Sam', 'the person is welcomed by their first name, as Git knows them';
+    is $home.promises.map(*.mark).join(' '), 'promised promised', 'before any run, nothing is shown held';
+    is $home.promises[0].test, 't/charged-once.t', 'each promise knows the test that names it';
+
+    my @ran = run-tests-of($r.add('IZ4'), 'charged-once.shop.example.com');
+    is @ran.map(*.<file>).join(' '), 't/charged-once.t', 'running one promise\'s test runs only that test';
+    $home = home-from($r.add('IZ4'));
+    is $home.promises.map(*.mark).join(' '), 'held promised', 'that promise is held, and the other is still not shown held';
+
+    run-tests-of($r.add('IZ4'), 'refund-paid.shop.example.com');
+    $home = home-from($r.add('IZ4'));
+    is $home.promises.map(*.mark).join(' '), 'held broken', 'the first result is kept while the tree is the same';
+    is $home.promises[1].detail, 'no refund was sent', 'and a failed test\'s words are kept to read, run as the person set: IZ4_CHECK_CMD';
+
+    $r.add('t/charged-once.t').spurt("# charged-once.shop.example.com\nexit 0\n\n");
+    run-tests-of($r.add('IZ4'), 'refund-paid.shop.example.com');
+    $home = home-from($r.add('IZ4'));
+    is $home.promises.map(*.mark).join(' '), 'promised broken', 'once a test changes, an old result is not carried over as held';
+}
+
+done-testing;

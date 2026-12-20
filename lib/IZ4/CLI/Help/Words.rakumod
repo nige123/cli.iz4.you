@@ -119,6 +119,10 @@ sub help-topics(--> List) is export {
       ['iz4 report', 'iz4 report preview'], 'preview shows what would be sent and sends nothing.', 'iz4 report preview'),
     t('badge', 'The register', 'the card link and badge for your README', ['iz4 badge'], '', 'iz4 badge'),
 
+    t('tui', 'The tool', 'the full screen: your promises, one at a time',
+      ['iz4 tui', 'iz4 tui demo', 'iz4 tui welcome'],
+      'Your promises with a lens on one, and 0 to 4 for what to do about it; 0 is the main thing, the one Enter does. Arrows move the lens, / takes a word, ? shows the keys, Esc leaves. demo plays a made-up bakery; welcome shows the welcome again. Linux and macOS, on a terminal of 80 by 24 or more.',
+      'iz4 tui'),
     t('version', 'The tool', 'which iz4 this is', ['iz4 version', 'iz4 version --brief'], '--brief prints the version alone, for a script.', 'iz4 version'),
     t('completion', 'The tool', 'tab completion for your shell',
       ['iz4 completion bash', 'iz4 completion zsh', 'iz4 completion fish'],

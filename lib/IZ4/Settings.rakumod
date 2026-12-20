@@ -172,3 +172,48 @@ constant INK-AMBER is export = "\e[33m";
 constant INK-BOLD is export = "\e[1m";
 constant INK-DIM  is export = "\e[2m";
 constant INK-OFF  is export = "\e[0m";
+
+# ------------------------------------------------------------ the full screen (iz4 tui)
+
+#| The full screen's colours, as six hex digits: what each says, never
+#| decoration.  Green is iz4's: the mark, the lens, the choices, what held.
+#| Amber waits on a person; red failed.  Hairline draws the rules.  A
+#| terminal of 256 colours is given the nearest; one of sixteen, its own.
+constant TUI-SHADES is export = %(
+    green    => ('1f9156', '29',  '32'),
+    bright   => ('3ccf86', '42',  '32'),
+    amber    => ('e0a040', '179', '33'),
+    red      => ('',       '',    '31'),
+    hairline => ('2a3a33', '237', '2'),
+);
+
+#| The smallest window the full screen is drawn in.  Smaller, it says so
+#| and waits for the window to grow.
+constant TUI-MIN-ROWS is export = 24;
+constant TUI-MIN-COLS is export = 80;
+
+#| Seconds between frames while something moves (the welcome, a test
+#| running), and how long a line of feedback stays before it fades.
+constant TUI-FRAME      is export = 0.05;
+constant TUI-FLASH-SECS is export = 8;
+
+#| The welcome, in milliseconds from its start.  Calm: each part has time
+#| to be seen.  0 to 4 each bring one foundation invariant to its place in
+#| the mark, a beat apart; then the frame draws, the mark beats once, the
+#| brand is said, and the mark goes to its corner of the home screen.
+constant WELCOME-BEAT    is export = 550;    # between one invariant and the next
+constant WELCOME-FRAME   is export = 2800;   # the frame draws between the five
+constant WELCOME-WHOLE   is export = 3300;   # the whole mark, and its one beat
+constant WELCOME-BRAND   is export = 4400;   # iz4, the strapline, the person's promises
+constant WELCOME-LAND    is export = 5600;   # the mark goes to its corner
+constant WELCOME-END     is export = 6000;
+constant WELCOME-STILL   is export = 2500;   # with motion turned down: the brand alone, this long
+
+#| How wide the mark is drawn, in columns (each column one pixel, each
+#| row two): large while it is built, smaller under the brand.
+constant MARK-LARGE is export = 40;
+constant MARK-SMALL is export = 32;
+
+#| In the demo, seconds a scene is shown before the story moves on by
+#| itself (0 moves it on at once; paused, it waits).
+constant DEMO-SCENE-SECS is export = 6;

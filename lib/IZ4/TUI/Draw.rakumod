@@ -1,0 +1,237 @@
+# The home screen, drawn.  From the top: the title, the foundation, the
+# promises with the lens on one, that promise's card, one line of
+# feedback, the choices 0 to 4, and the keys.  Fixed rows, so nothing
+# jumps; a taller window gives the list more rows.  A frame is a pure
+# function of the Home and the time, so a test draws any state it likes.
+unit module IZ4::TUI::Draw;
+
+use IZ4::Settings;
+use IZ4::TUI::Term;
+use IZ4::TUI::Home;
+use IZ4::TUI::Choices;
+use IZ4::TUI::Words;
+
+#| The mark before a promise, and its style, by what its last run showed.
+my constant MARK-LOOK = %(
+    held     => ('◆', 'green'),
+    broken   => ('✕', 'red+bold'),
+    unknown  => ('?', 'amber'),
+    promised => ('◇', 'dim'),
+);
+
+#| The result at the end of a promise's row.
+my constant RESULT-LOOK = %(
+    held     => ('✓', 'green'),
+    broken   => ('✗', 'red+bold'),
+    unknown  => ('?', 'amber'),
+    promised => ('·', 'dim'),
+);
+
+constant BOX-ROWS = 7;        # the choices: a title edge, five rows, a foot
+
+#| Draw the home screen onto a canvas, as it is at a moment (seconds).
+sub draw-home(Canvas $cv, Home $home, $now = now.Num) is export {
+    $cv.clear;
+    my $bottom = $cv.rows - 1;
+    draw-title($cv, $home);
+    rule($cv, 1);
+    draw-foundation($cv, $home, 2);
+    rule($cv, 3);
+
+    my $box-top   = $bottom - BOX-ROWS;
+    my $feedback  = $box-top - 1;
+    my @card      = $home.demo ?? feed-lines($home, $cv.cols) !! card-lines($home, $cv.cols);
+    my $card-top  = $feedback - 1 - @card.elems;
+    draw-list($cv, $home, 4, $card-top - 2);
+    rule($cv, $card-top - 1);
+    draw-card($cv, @card, $card-top);
+    draw-feedback($cv, $home, $feedback, $now);
+    draw-choices($cv, $home, $box-top);
+    draw-keys($cv, $home, $bottom);
+    draw-keys-explained($cv) if $home.mode eq 'keys';
+}
+
+sub rule(Canvas $cv, Int $r) { $cv.put($r, 0, '─' x $cv.cols, 'rule') }
+
+# ------------------------------------------------------------ the top
+
+sub draw-title(Canvas $cv, Home $home) {
+    my $c = $cv.put(0, 0, '◈', 'green+bold');
+    $c = $cv.put(0, $c, $home.demo ?? ' iz4 demo  ' !! ' iz4  ', 'bold');
+    $cv.put(0, $c, $home.domain ~ ' · ' ~ $home.stage);
+    my ($right, $style) = what-waits($home);
+    $cv.put(0, $cv.cols - text-width($right), $right, $style);
+}
+
+#| The title's right side: what waits on the person, if anything.
+sub what-waits(Home $home --> List) {
+    return (DEMO-NOTICE, 'dim')                     if $home.demo;
+    return (n-broken($home.count('broken')), 'red') if $home.count('broken');
+    my $unchecked = $home.count('promised') + $home.count('unknown');
+    return (n-unchecked($unchecked), 'amber') if $unchecked;
+    return (NONE-OF-ITS-OWN-YET, 'dim') unless $home.promises;
+    (NOTHING-WAITS-NOW, 'dim');
+}
+
+sub draw-foundation(Canvas $cv, Home $home, Int $r) {
+    $cv.put($r, 1, 'foundation', 'dim');
+    if $home.foundation-intact {
+        $cv.put($r, 14, '◆ ', 'green');
+        $cv.put($r, 16, FOUNDATION-WORD-FOR-WORD);
+        $cv.put($r, $cv.cols - 7, '5 of 5', 'dim');
+        return;
+    }
+    $cv.put($r, 14, '✕ ', 'red+bold');
+    $cv.put($r, 16, fit(FOUNDATION-ALTERED, $cv.cols - 17));
+}
+
+# ------------------------------------------------------------ the promises
+
+#| The promises, one a row, between two rows of the screen.  The list
+#| scrolls so the lens is always in sight.
+sub draw-list(Canvas $cv, Home $home, Int $top, Int $last) {
+    my $height = ($last - $top + 1) max 1;
+    my $first  = (($home.lens - $height + 1) max 0);
+    for ^$height -> $k {
+        my $p = $home.promises[$first + $k] // last;
+        draw-promise-row($cv, $home, $p, $first + $k == $home.lens, $top + $k);
+    }
+}
+
+sub draw-promise-row(Canvas $cv, Home $home, ShownPromise $p, Bool $lensed, Int $r) {
+    my $name-w = 18;
+    my $test-w = 18;
+    my $when-w = $cv.cols - 5 - $name-w - 1 - $test-w - 4;
+    my ($glyph, $style) = |MARK-LOOK{$p.mark};
+    if $lensed {
+        $cv.put($r, 1, '❮', 'green+bold');
+        $cv.put($r, 2, $glyph, $style);
+        $cv.put($r, 3, '❯', 'green+bold');
+    }
+    else {
+        $cv.put($r, 2, $glyph, $style);
+    }
+    $cv.put($r, 5, pad($p.name, $name-w), $lensed ?? 'bold' !! '');
+    $cv.put($r, 5 + $name-w + 1, pad(when-words($p.when), $when-w), 'dim');
+    $cv.put($r, $cv.cols - $test-w - 4, pad($p.test || NO-TEST-YET, $test-w), 'dim');
+    draw-result($cv, $home, $p, $r);
+}
+
+sub draw-result(Canvas $cv, Home $home, ShownPromise $p, Int $r) {
+    return $cv.put($r, $cv.cols - 3, '◉', 'amber') if $home.running && $p.has-test && $home.running eq $p.test | '*';
+    my ($glyph, $style) = |RESULT-LOOK{$p.mark};
+    $cv.put($r, $cv.cols - 3, $glyph, $style);
+}
+
+# ------------------------------------------------------------ the card
+
+#| The promise under the lens, in its own words: rows of [label, text].
+sub card-lines(Home $home, Int $cols --> List) {
+    my $p = $home.lensed // return ();
+    my $w = $cols - 12;
+    my @rows = ['', $p.id, $p.exploring ?? 'exploring' !! 'established'],;     # the name, and its stage
+    @rows.push(['WHEN', $p.when]) if $p.when;
+    for lines-of-width($p.always, $w).head(2).kv -> $k, $line { @rows.push([$k ?? ' ' !! 'ALWAYS', $line]) }
+    for ($p.protects ?? lines-of-width($p.protects, $w).head(2) !! ()).kv -> $k, $line { @rows.push([$k ?? ' ' !! 'PROTECTS', $line]) }
+    @rows.List;
+}
+
+#| The demo's story so far, in place of a card.
+sub feed-lines(Home $home, Int $cols --> List) {
+    $home.feed.tail(5).map({ ['', fit($_, $cols - 2)] }).List;
+}
+
+sub draw-card(Canvas $cv, @card, Int $top) {
+    draw-card-row($cv, $top + .key, |.value) for @card.pairs;
+}
+
+#| One row of the card: its name and stage, or a label and its words.  A
+#| label, or ' ' to carry on, sets the words at column 11.
+sub draw-card-row(Canvas $cv, Int $r, $label, $text, $stage?) {
+    with $stage {
+        $cv.put($r, 1, $text, 'bold');
+        return $cv.put($r, $cv.cols - 1 - text-width($stage), $stage, 'dim');
+    }
+    $cv.put($r, 1, $label, 'dim');
+    $cv.put($r, $label ne '' ?? 11 !! 1, $text);
+}
+
+# ------------------------------------------------------------ feedback
+
+#| One line: what just happened, else where the lensed promise stands.
+sub draw-feedback(Canvas $cv, Home $home, Int $r, $now) {
+    if $home.mode eq 'word' {
+        my $c = $cv.put($r, 1, '/', 'green+bold');
+        $cv.put($r, $c, $home.word ~ '▌', 'bold');
+        return;
+    }
+    return $cv.put($r, 1, '◉ ' ~ running-its-test($home.running) ~ spinner($now), 'amber') if $home.running;
+    my $line = feedback-line($home, $now);
+    $cv.put($r, 1, fit($line, $cv.cols - 2), feedback-style($line));
+}
+
+sub feedback-line(Home $home, $now --> Str) {
+    return $home.flash if $home.flash && $now - $home.flash-at < TUI-FLASH-SECS;
+    return $home.invite if $home.invite;
+    my $p = $home.lensed // return FIRST-PROMISE-AWAY;
+    return all-held(+$home.promises) if $home.all-held;
+    standing-of($p.name, $p.mark, $p.test);
+}
+
+sub feedback-style(Str $line --> Str) {
+    given $line.substr(0, 1) {
+        when '✓' | '◆' | '◈' { 'green' }
+        when '✕'             { 'red' }
+        when '?' | '◇'       { 'amber' }
+        default              { '' }
+    }
+}
+
+sub spinner($now --> Str) { ' ' ~ <. .. ...>[($now * 3).Int % 3] }
+
+# ------------------------------------------------------------ the choices
+
+sub draw-choices(Canvas $cv, Home $home, Int $top) {
+    my $title = ' ' ~ choices-title($home) ~ ' ';
+    my $inner = $cv.cols - 2;
+    $cv.put($top, 0, '┏━' ~ $title ~ '━' x ($inner - 1 - text-width($title)) ~ '┓', 'green');
+    for 1..5 -> $k { $cv.put($top + $k, 0, '┃', 'green'); $cv.put($top + $k, $cv.cols - 1, '┃', 'green') }
+    $cv.put($top + 6, 0, '┗' ~ '━' x $inner ~ '┛', 'green');
+    for choices-for($home) -> $choice { draw-choice($cv, $home, $choice, $top + 1 + $choice.number) }
+}
+
+sub draw-choice(Canvas $cv, Home $home, Choice $choice, Int $r) {
+    my $chosen = $choice.number == $home.choice;
+    $cv.put($r, 2, '❯', 'green+bold') if $chosen;
+    $cv.put($r, 4, $choice.number ~ '.', $chosen ?? 'bold' !! 'dim');
+    $cv.put($r, 8, $choice.label, $chosen ?? 'bold' !! '');
+    $cv.put($r, 34, '/' ~ $choice.word, 'dim') if $choice.word;
+}
+
+# ------------------------------------------------------------ the keys
+
+sub draw-keys(Canvas $cv, Home $home, Int $r) {
+    my $keys = do given $home.mode {
+        when 'word' { KEYS-WORD }
+        when 'keys' { KEYS-HELP }
+        default     { $home.demo ?? KEYS-CHOOSE !! KEYS-HOME }
+    };
+    $cv.centre($r, $keys, 'dim');
+}
+
+#| The keys in full, over the screen, which fades behind them.
+sub draw-keys-explained(Canvas $cv) {
+    $cv.fade($_) for ^($cv.rows - 1);
+    my $w   = 60;
+    my $top = ($cv.rows - KEYS-EXPLAINED.elems - 4) div 2;
+    my $left = ($cv.cols - $w) div 2;
+    $cv.put($top, $left, '┏━ keys ' ~ '━' x ($w - 9) ~ '┓', 'green');
+    $cv.put($top + 1, $left, '┃' ~ ' ' x ($w - 2) ~ '┃', 'green');
+    for KEYS-EXPLAINED.kv -> $k, $line {
+        $cv.put($top + 2 + $k, $left, '┃' ~ pad('  ' ~ $line, $w - 2) ~ '┃', 'green');
+        $cv.put($top + 2 + $k, $left + 1, pad('  ' ~ $line, $w - 2));
+    }
+    my $foot = $top + 2 + KEYS-EXPLAINED.elems;
+    $cv.put($foot, $left, '┃' ~ ' ' x ($w - 2) ~ '┃', 'green');
+    $cv.put($foot + 1, $left, '┗' ~ '━' x ($w - 2) ~ '┛', 'green');
+}

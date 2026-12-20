@@ -598,7 +598,8 @@ sub have-timeout(--> Bool) {
 #| movement: once with kind 'begin' and the number of files, then for
 #| each file 'start' and 'done' (with the check's outcome and seconds).
 #| It is for the eye only: the results come back the same with or without it.
-sub run-checks(IZ4::Intent::Document $cand, IO::Path $cand-dir, Int :$timeout = CHECK-TIMEOUT, Str :$cmd, Int :$jobs = check-jobs(), :&progress --> List) is export {
+sub run-checks(IZ4::Intent::Document $cand, IO::Path $cand-dir, Int :$timeout = CHECK-TIMEOUT, Str :$cmd, Int :$jobs = check-jobs(), :&progress,
+               :@only --> List) is export {
     return () without $cand;
     my $at-once = $jobs max 1;
     my $lock    = Lock.new;
@@ -617,10 +618,13 @@ sub run-checks(IZ4::Intent::Document $cand, IO::Path $cand-dir, Int :$timeout = 
         %check;
     }
 
+    # Every test that names an invariant, or with @only, just the tests that
+    # name one of those: a person asked about one promise.
+    my @files = %names.keys.sort.grep({ !@only || %names{$_}.first(* eq any(@only)) });
+    tell(kind => 'begin', files => @files.elems, jobs => $at-once) if @files;
+
     # The tests run a few at a time; the results come back in file order
     # whatever finished first.
-    my @files = %names.keys.sort;
-    tell(kind => 'begin', files => @files.elems, jobs => $at-once) if @files;
     my @results;
     for @files.batch($at-once) -> @batch {
         @results.append: await @batch.map(-> $file { start { check-one($file) } });

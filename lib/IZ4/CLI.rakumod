@@ -25,6 +25,7 @@ use IZ4::Command::Machine;
 use IZ4::Command::Seen;
 use IZ4::Command::Gate;
 use IZ4::Command::Approve;
+use IZ4::Command::TUI;
 
 #| Called once by bin/iz4 before a command runs.
 sub cli-start() is export { open-with-air() }
@@ -169,6 +170,9 @@ multi MAIN('suggest', 'sovereignty', Bool :$json = False, Bool :$brief = False, 
 multi MAIN('log', Str $file?, Bool :brief($brief-flag) = False) { attempt { log-command($file, :brief($brief-flag)) } }
 multi MAIN('diff', *@args) { attempt { diff-command(|@args) } }
 multi MAIN('version', Bool :brief($brief-flag) = False) { version-command(:brief($brief-flag)) }
+multi MAIN('tui', Str :$file)              { attempt { tui-command(:$file) } }
+multi MAIN('tui', 'demo')                  { attempt { tui-command(:demo) } }
+multi MAIN('tui', 'welcome', Str :$file)   { attempt { tui-command(:$file, :welcome) } }
 multi MAIN('completion', Str $shell) { attempt { completion-command($shell) } }
 multi MAIN('upgrade', Bool :$check = False) { attempt { upgrade-command(:$check) } }
 multi MAIN('agent', Bool :$json = False, Str :$file) { attempt { agent-command(:$json, :$file) } }
