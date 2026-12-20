@@ -13,6 +13,7 @@ use IZ4::TUI::Home;
 use IZ4::TUI::Draw;
 use IZ4::TUI::Choices;
 use IZ4::TUI::Welcome;
+use IZ4::TUI::Welcome::Once;
 use IZ4::TUI::Reading;
 use IZ4::TUI::Demo;
 use IZ4::TUI::HandOver;
@@ -398,18 +399,3 @@ sub what-it-said(ShownPromise $p --> Str) {
 }
 
 sub the-test(ShownPromise $p --> Str) { $p.test || 'its test' }
-
-# ------------------------------------------------------------ once on a machine
-
-#| Where iz4 remembers that this machine has seen the welcome.
-sub welcomed-file(--> IO::Path) {
-    my $state = %*ENV<XDG_STATE_HOME> ?? %*ENV<XDG_STATE_HOME>.IO !! $*HOME.add('.local').add('state');
-    $state.add('iz4').add('welcomed');
-}
-
-sub welcomed-before(--> Bool) { welcomed-file().e }
-
-sub mark-welcomed() {
-    my $file = welcomed-file();
-    try { $file.parent.mkdir; $file.spurt(DateTime.now.utc.Str ~ "\n") };
-}

@@ -31,7 +31,7 @@ my @COMMANDS    = <IZ4::CLI IZ4::CLI::Air IZ4::CLI::Attempt IZ4::CLI::Marks IZ4:
                    IZ4::Command::Gate::Screens IZ4::Command::Gate::Words IZ4::Command::Init IZ4::Command::Init::Words IZ4::Command::Machine IZ4::Command::Promise IZ4::Command::Promise::Words
                    IZ4::Command::Read IZ4::Command::Read::Words IZ4::Command::Register IZ4::Command::Register::Words IZ4::Command::Review IZ4::Command::Review::Words IZ4::Command::Seen IZ4::Command::Seen::Words IZ4::Command::Settle IZ4::Command::Settle::Words
                    IZ4::Command::Status IZ4::Command::Status::Standing IZ4::Command::Status::Words
-                   IZ4::TUI::Term IZ4::TUI::Palette IZ4::TUI::Mark IZ4::TUI::Words IZ4::TUI::Home IZ4::TUI::Choices IZ4::TUI::Draw IZ4::TUI::Welcome IZ4::TUI::Reading IZ4::TUI::Demo IZ4::TUI::HandOver IZ4::TUI::Session IZ4::Command::TUI
+                   IZ4::TUI::Term IZ4::TUI::Palette IZ4::TUI::Mark IZ4::TUI::Words IZ4::TUI::Home IZ4::TUI::Choices IZ4::TUI::Draw IZ4::TUI::Welcome IZ4::TUI::Welcome::Once IZ4::TUI::Reading IZ4::TUI::Demo IZ4::TUI::HandOver IZ4::TUI::Session IZ4::Command::TUI
                    IZ4::TUI::Change::Words IZ4::TUI::Change::Walk IZ4::TUI::Change::Draw IZ4::TUI::Asking::Words IZ4::TUI::Asking::Conversation IZ4::TUI::Asking::Draw
                    IZ4::Command::Suggest IZ4::Command::Suggest::Words IZ4::Command::Test IZ4::Command::Test::Words IZ4::Command::Test::Drafts IZ4::Command::Upgrade IZ4::Command::Upgrade::Words>;
 

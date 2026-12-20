@@ -58,6 +58,7 @@
         "IZ4::TUI::Choices": "lib/IZ4/TUI/Choices.rakumod",
         "IZ4::TUI::Draw": "lib/IZ4/TUI/Draw.rakumod",
         "IZ4::TUI::Welcome": "lib/IZ4/TUI/Welcome.rakumod",
+        "IZ4::TUI::Welcome::Once": "lib/IZ4/TUI/Welcome/Once.rakumod",
         "IZ4::TUI::Reading": "lib/IZ4/TUI/Reading.rakumod",
         "IZ4::TUI::Demo": "lib/IZ4/TUI/Demo.rakumod",
         "IZ4::TUI::HandOver": "lib/IZ4/TUI/HandOver.rakumod",

@@ -6,6 +6,7 @@ use IZ4::TUI::Home;
 use IZ4::TUI::Draw;
 use IZ4::TUI::Choices;
 use IZ4::TUI::Welcome;
+use IZ4::TUI::Welcome::Once;
 use IZ4::TUI::Mark;
 use IZ4::TUI::Demo;
 use IZ4::TUI::Reading;
@@ -187,6 +188,15 @@ sub drawn(Home $home, Int :$rows = 24, Int :$cols = 80 --> Canvas) {
     draw-welcome($cv, 0, $g);
     like $cv.text, / 'what your software is for' /, 'with motion turned down, the brand is shown still from the first frame';
     %*ENV<IZ4_MOTION> = '';
+}
+
+# ---- the welcome, once on a machine ---------------------------------------------
+{
+    temp %*ENV<XDG_STATE_HOME> = temp-dir.Str;
+    nok welcomed-before(), 'a machine that has not seen the welcome has not';
+    mark-welcomed();
+    ok welcomed-before(), 'once it has, iz4 remembers, in the state directory';
+    ok %*ENV<XDG_STATE_HOME>.IO.add('iz4/welcomed').e, 'in a small file of its own';
 }
 
 # ---- the demo -----------------------------------------------------------------

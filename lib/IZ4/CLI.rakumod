@@ -81,8 +81,9 @@ sub usage-as-json(Str $message, Str $next) {
 }
 
 #| 'iz4' alone, and 'iz4 help': the first screen.  'iz4 help add': one
-#| command.  'iz4 help more': the rest.  Always short.
-multi MAIN() { print pretty(help-index()); exit 0 }
+#| command.  'iz4 help more': the rest.  Always short.  The first time
+#| 'iz4' alone is run at a terminal, the welcome plays before it.
+multi MAIN() { welcome-the-first-time-here(); print pretty(help-index()); exit 0 }
 multi MAIN('help', *@words) {
     my ($text, $known) = help-for(@words);
     if $known { print pretty($text); exit 0 }
