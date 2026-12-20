@@ -58,6 +58,7 @@ use IZ4::Git;
 use IZ4::Gate::Evidence;
 use IZ4::Register;        # json-encode, json-field
 use IZ4::Gate::Review;     # touched-invariants
+use IZ4::Gate::Words;
 
 constant GATE-SCHEMA     is export = 'iz4-gate/2';
 constant PROPOSAL-SCHEMA is export = 'iz4-proposal/2';
@@ -100,7 +101,7 @@ sub tree-of(IO::Path $root, Str $revision --> Str) {
 
 sub the-index-against-head(IO::Path $root --> Hash) {
     my ($rc, $out, $err) = g($root, 'write-tree');
-    gate-error("the index cannot be written as a tree ({$err.trim.lines.head // 'unmerged entries?'})") if $rc != 0;
+    gate-error(the-index-cannot-be-a-tree($err.trim.lines.head // UNMERGED-ENTRIES)) if $rc != 0;
     my %s = candidate => $out.trim, candidate_ref => 'index', selection => 'staged';
     my $head = tree-of($root, 'HEAD');                  # none while HEAD is unborn
     %s<base>       = $head if $head.defined;
@@ -110,7 +111,7 @@ sub the-index-against-head(IO::Path $root --> Hash) {
 }
 
 sub two-revisions(IO::Path $root, Str $candidate, Str $base --> Hash) {
-    my $tree = tree-of($root, $candidate) // gate-error("candidate '$candidate' is not a revision in this repository");
+    my $tree = tree-of($root, $candidate) // gate-error(not-a-revision-here('candidate', $candidate));
     my %s = the-base-of($root, $candidate, $base);
     %s<candidate>     = $tree;
     %s<candidate_ref> = $candidate;
@@ -125,7 +126,7 @@ sub two-revisions(IO::Path $root, Str $candidate, Str $base --> Hash) {
 sub the-base-of(IO::Path $root, Str $candidate, Str $base --> Hash) {
     return %( base_ref => 'none' ) if $base.defined && $base eq 'none';
     if $base.defined {
-        my $tree = tree-of($root, $base) // gate-error("base '$base' is not a revision in this repository");
+        my $tree = tree-of($root, $base) // gate-error(not-a-revision-here('base', $base));
         return %( base => $tree, base_ref => $base );
     }
     my $parent = tree-of($root, $candidate ~ '^1');
@@ -175,8 +176,7 @@ sub whole-change(IO::Path $root, Str $base, Str $candidate, @files --> Str) is e
 sub unstaged-words(@paths --> Str) is export {
     my @p = @paths.head(UNSTAGED-PATHS-SHOWN);
     my $more = @paths - @p;
-    my $names = $more ?? @p.join(', ') ~ " and $more more" !! @p == 1 ?? @p[0] !! @p[0 ..^ *-1].join(', ') ~ " and {@p.tail}";
-    $names ~ (@paths == 1 ?? ' has' !! ' have') ~ ' changes that are not staged';
+    not-staged(@p, $more, +@paths);
 }
 
 #| A candidate may be a bare tree (a driver's worktree id), which has no
@@ -203,7 +203,7 @@ sub export-tree(IO::Path $root, Str $tree, Bool :$tests-only = False --> IO::Pat
     my &git-there = git-through-an-index($root, $index);
     my ($rc, $, $err) = git-there('read-tree', $tree);
     try $index.unlink if $rc != 0;
-    gate-error("cannot read tree $tree: {$err.trim.lines.head // ''}") if $rc != 0;
+    gate-error(cannot-read-tree($tree, $err.trim.lines.head // '')) if $rc != 0;
 
     my $problem = $tests-only ?? check-out-the-tests(&git-there, $tree, $dir) !! check-out-everything(&git-there, $tree, $dir);
     try $index.unlink;
@@ -219,7 +219,7 @@ sub git-through-an-index(IO::Path $root, IO::Path $index --> Callable) {
     my %env = %*ENV, GIT_INDEX_FILE => $index.Str;
     sub (*@args) {
         my $p = try run 'git', '-C', $root.Str, |@args, :out, :err, :%env;
-        return (127, '', 'git is not installed or cannot be run') without $p;
+        return (127, '', NO-GIT) without $p;
         my $o = $p.out.slurp(:close);
         my $e = $p.err.slurp(:close);
         ($p.exitcode, $o, $e);
@@ -231,17 +231,17 @@ sub git-through-an-index(IO::Path $root, IO::Path $index --> Callable) {
 #| went wrong, or nothing.
 sub check-out-the-tests(&git-there, Str $tree, IO::Path $dir --> Str) {
     my ($rc, $out, $err) = git-there('ls-tree', '-r', '--name-only', $tree);
-    return "cannot list tree $tree: {$err.trim.lines.head // ''}" if $rc != 0;
+    return cannot-list-tree($tree, $err.trim.lines.head // '') if $rc != 0;
     for $out.lines.grep({ is-test-path($_) }).rotor(200, :partial) -> @some {
         ($rc, $, $err) = git-there('checkout-index', '-f', '--prefix=' ~ $dir.Str ~ '/', '--', |@some);
-        return "cannot check out test files of $tree: {$err.trim.lines.head // ''}" if $rc != 0;
+        return cannot-check-out-tests-of($tree, $err.trim.lines.head // '') if $rc != 0;
     }
     '';
 }
 
 sub check-out-everything(&git-there, Str $tree, IO::Path $dir --> Str) {
     my ($rc, $, $err) = git-there('checkout-index', '-a', '-f', '--prefix=' ~ $dir.Str ~ '/');
-    $rc == 0 ?? '' !! "cannot check out tree $tree: {$err.trim.lines.head // ''}";
+    $rc == 0 ?? '' !! cannot-check-out($tree, $err.trim.lines.head // '');
 }
 
 #| Remove an exported tree.  A symbolic link is only ever unlinked, never
@@ -308,7 +308,7 @@ sub correspondence(IZ4::Intent::Document $base, IZ4::Intent::Document $cand --> 
 sub commitment-changes(IZ4::Intent::Document $was, IZ4::Intent::Document $cand, Str :$base-source = '' --> List) is export {
     my @changes;
     without $cand {
-        @changes.push: %( kind => 'removed-file', detail => 'the IZ4 is gone from the candidate tree' ) if $was.defined;
+        @changes.push: %( kind => 'removed-file', detail => THE-IZ4-IS-GONE ) if $was.defined;
         return @changes;
     }
     # A file only moves forward.  Going back from cards is never agreed to.
@@ -317,7 +317,7 @@ sub commitment-changes(IZ4::Intent::Document $was, IZ4::Intent::Document $cand, 
     # compare it with.
     if $was.defined && $was.form eq 'card' && $cand.form eq 'earlier' {
         @changes.push: %( kind   => 'format-regressed',
-                          detail => 'the candidate goes back to an earlier form; the base states each promise as a card (WHEN, ALWAYS, PROTECTS, CHANGES REQUIRE, CHECKED WITH), and a file only moves forward' );
+                          detail => BACK-TO-AN-EARLIER-FORM );
         return @changes;
     }
     my $migrating = $was.defined && $was.form eq 'earlier' && $cand.form eq 'card';
@@ -333,10 +333,10 @@ sub commitment-changes(IZ4::Intent::Document $was, IZ4::Intent::Document $cand, 
 sub the-move-to-cards(--> Hash) {
     %(
         kind   => 'format-migrated',
-        title  => 'The IZ4 moves to promise cards: WHEN, ALWAYS, PROTECTS, CHANGES REQUIRE and CHECKED WITH',
-        before => 'an earlier form, which this iz4 does not read',
-        after  => "{foundation-ids().join(', ')} as FOUNDATION cards (sha256 {FOUNDATION-CARD-DIGEST.substr(0, SHORT-ID)})",
-        detail => "so every promise below shows as added: compare them with the file in the base, as this iz4 cannot",
+        title  => THE-MOVE-TO-CARDS,
+        before => AN-UNREAD-EARLIER-FORM,
+        after  => as-foundation-cards(foundation-ids(), FOUNDATION-CARD-DIGEST.substr(0, SHORT-ID)),
+        detail => EVERY-PROMISE-IS-NEW,
     );
 }
 
@@ -369,7 +369,7 @@ sub changes-to-the-invariants($base, $cand --> List) {
         @changes.push: %( kind          => 'added',
                           after         => norm($inv.text),
                           after_because => norm($inv.because),
-                          detail        => 'it has no name yet' );
+                          detail        => IT-HAS-NO-NAME );
     }
     @changes;
 }
@@ -382,7 +382,7 @@ sub what-became-of(Str $id, %before, %after, @retired) {
     return %( kind   => 'reused-name',
               :$id,
               after  => norm($now.text),
-              detail => "PROMISE $id was withdrawn before; a retired name is never given to a different invariant" )
+              detail => a-retired-name($id) )
         if @retired.first(* eq $id).defined;
     the-addition-of($id, $now, %before, %after);
 }
@@ -409,8 +409,7 @@ sub the-addition-of(Str $id, $now, %before, %after --> Hash) {
     %added<after_reach> = norm($now.reach) if $now.reach.defined;
     # the same words under a new name: say so, and still treat it as new
     my $twin = %before.values.first({ !(%after{.id}:exists) && norm(.text) eq norm($now.text) });
-    %added<detail> = "the same words as {$twin.id}, which this change removes: a new name is a new commitment, not a rename"
-        if $twin.defined;
+    %added<detail> = the-same-words-as($twin.id) if $twin.defined;
     %added;
 }
 
@@ -503,7 +502,7 @@ sub changes-to-its-tests(Str $id, @before, @after, Str :$state-now!, IO::Path :$
         @changes.push: %( kind   => 'protection-removed',
                           :$id,
                           files  => @before.List,
-                          detail => "PROMISE $id had a test naming it; the candidate has $state-now" );
+                          detail => its-test-is-gone($id, $state-now) );
         return @changes;
     }
     for @before -> $file {
@@ -517,20 +516,20 @@ sub changes-to-its-tests(Str $id, @before, @after, Str :$state-now!, IO::Path :$
 #| when it reads the same in both trees.
 sub what-became-of-a-test(Str $id, $file, @after, IO::Path :$base-dir!, IO::Path :$cand-dir!) {
     my sub change(Str $kind, Str $detail) { %( :$kind, :$id, files => ($file,).List, :$detail ) }
-    return change('protection-unlinked', "$file no longer names $id, or is gone") if $file ∉ @after;
+    return change('protection-unlinked', no-longer-names($file, $id)) if $file ∉ @after;
 
     my $old = (try $base-dir.add($file).slurp) // '';
     my $new = (try $cand-dir.add($file).slurp) // '';
     return Nil if $old eq $new;
     my $it-had = $old.lines.Set;
     my $skip   = $new.lines.grep({ $_ ∉ $it-had }).first({ $_ ~~ &skip-marker });
-    return change('protection-weakened', "$file gained a line that looks like a skip: " ~ $skip.trim.substr(0, SKIP-LINE))
+    return change('protection-weakened', gained-a-skip($file, $skip.trim.substr(0, SKIP-LINE)))
         if $skip.defined;
-    return change('protection-extended', "$file gained checks and kept every one it had; they run below")
+    return change('protection-extended', only-gained-checks($file))
         if extended-only(substance($old), substance($new));
-    return change('protection-rewritten', "the assertions in $file changed; whether it still protects $id is for a person to say")
+    return change('protection-rewritten', its-assertions-changed($file, $id))
         if substance($old) ne substance($new);
-    change('protection-changed', "$file changed in comments or layout only; its check runs below");
+    change('protection-changed', only-comments-or-layout($file));
 }
 
 # ---------------------------------------------------------------- checks
@@ -657,12 +656,12 @@ sub run-one-test(Str $file, IO::Path $dir, :@invariants, Str :$cmd, Str :$langua
         !! runner-for($its-language, $file, $dir);
     my %check = :$file, invariants => @invariants.List, timeout_applied => $has-timeout;
     my sub unassessed(Str $detail --> Hash) { %( |%check, outcome => 'unassessed', :$detail ) }
-    return unassessed("no runner known for $its-language tests; set IZ4_CHECK_CMD, e.g. 'npm test -- \{file\}'") unless @argv;
-    return unassessed("could not run {@argv[0]}: not found") unless have-command(@argv[0]);
+    return unassessed(no-runner-for($its-language)) unless @argv;
+    return unassessed(could-not-run(@argv[0], 'not found')) unless have-command(@argv[0]);
 
     my @run = $has-timeout ?? ('timeout', $timeout.Str, |@argv) !! @argv;
     my $p = try run |@run, :cwd($dir.Str), :env(%env), :out, :err, :bin;
-    return unassessed("could not run {@argv[0]}: not found") without $p;
+    return unassessed(could-not-run(@argv[0], 'not found')) without $p;
     # a test may print anything; bytes that are not UTF-8 must not stop the gate
     my $out = text-of($p.out.slurp(:close));
     my $err = text-of($p.err.slurp(:close));
@@ -672,13 +671,13 @@ sub run-one-test(Str $file, IO::Path $dir, :@invariants, Str :$cmd, Str :$langua
 #| What a finished run shows: it timed out, it could not start, or it
 #| passed or failed, with what it said.
 sub how-it-went(Int $exit, Str $out, Str $err, Str :$command!, Bool :$has-timeout, Int :$timeout --> Hash) {
-    return %( outcome => 'timeout', detail => "no result within {$timeout}s" ) if $has-timeout && $exit == 124;
-    return %( outcome => 'unassessed', detail => "could not run $command: " ~ ($err.trim.lines.head // 'not found') )
+    return %( outcome => 'timeout', detail => no-result-within($timeout) ) if $has-timeout && $exit == 124;
+    return %( outcome => 'unassessed', detail => could-not-run($command, $err.trim.lines.head // 'not found') )
         if $exit == 127 || ($exit != 0 && $out eq '' && $err.contains('not found'));
     # the test never ran: its environment is incomplete.  That is a gap in
     # what the gate could look at, not a finding about the code.
     my $missing = $exit != 0 ?? missing-dependency($err ~ $out) !! Str;
-    return %( outcome => 'unassessed', detail => "could not run: $missing - install the project's dependencies where the gate runs" )
+    return %( outcome => 'unassessed', detail => a-dependency-is-missing($missing) )
         if $missing;
     return %( outcome => 'passed', detail => '' ) if $exit == 0;
     # what went wrong, stderr first: the last lines of a test's standard output are usually its passing ones
@@ -698,7 +697,7 @@ sub run-the-failures-again-alone(@results, &check-one, &tell) {
         my %alone = check-one(%first<file>);
         next unless %alone<outcome> eq 'passed';
         %alone<alongside> = 'failed';
-        %alone<detail>    = "failed beside the other tests, passed alone: the tests collide when run together; 'git config iz4.jobs 1' runs them one at a time";
+        %alone<detail>    = FAILED-BESIDE-THE-OTHERS;
         for @results.kv -> $i, %check { @results[$i] = %alone if %check<file> eq %first<file> }
     }
 }
@@ -753,35 +752,35 @@ sub is-blocked(%p --> Bool) is export {
 #| The heading word a proposal line gives an invariant, for a project's own
 #| and for the foundation, as a reader of a change log, not of the file,
 #| sees them.
-sub shown($id --> Str) { !$id.defined ?? 'PROMISE (unnamed)' !! "PROMISE $id" }
+sub shown($id --> Str) { promise-shown($id) }
 
 #| The proposal as a person reads it.
 sub proposal-lines(%p --> List) is export {
     my @lines;
     @lines.append: lines-for-a-change($_) for |%p<changes>;
-    @lines.push: "Protection of {.<id>}: {.<kind>.subst('protection-', '')} - {.<detail>}" for |%p<protections>;
+    @lines.push: protection-line(.<id>, .<kind>.subst('protection-', ''), .<detail>) for |%p<protections>;
     @lines;
 }
 
 sub lines-for-a-change(%c --> List) {
     given %c<kind> {
-        when 'purpose'         { ('IS FOR WHAT changes', "  before: {%c<before> || '(none)'}", "  after:  {%c<after>}") }
-        when 'people'          { ('IS FOR WHO changes', "  before: {%c<before> || '(none)'}", "  after:  {%c<after>}") }
-        when 'protection'      { ("{shown(%c<id>)}: what a change to it requires changes", "  before: {%c<before>}", "  after:  {%c<after>}", "  {%c<detail>}") }
+        when 'purpose'         { (IS-FOR-WHAT-CHANGES, before-line(%c<before> || NOTHING-BEFORE), after-line(%c<after>)) }
+        when 'people'          { (IS-FOR-WHO-CHANGES, before-line(%c<before> || NOTHING-BEFORE), after-line(%c<after>)) }
+        when 'protection'      { (what-it-requires-changes(shown(%c<id>)), before-line(%c<before>), after-line(%c<after>), "  {%c<detail>}") }
         when 'added'           { lines-for-an-addition(%c) }
         when 'revised'         { lines-for-a-revision(%c) }
-        when 'removed'         { ("{shown(%c<id>)} removed: {%c<before>}",) }
-        when 'format-migrated' { (%c<title>, "  before: {%c<before>}", "  after:  {%c<after>}", "  {%c<detail>}") }
-        when 'removed-file'    { ('The IZ4 is removed: every commitment with it',) }
-        when 'invalid'         { ("To put right: the candidate IZ4 does not parse: {%c<detail>}",) }
-        when 'foundation'      { ("To put right: {%c<detail>}", '  The foundation is the same in every IZ4; no project approval can change it (binding.iz4.you)') }
-        when 'reused-name' | 'format-regressed' { ("To put right: {%c<detail>}",) }
+        when 'removed'         { (removed-line(shown(%c<id>), %c<before>),) }
+        when 'format-migrated' { (%c<title>, before-line(%c<before>), after-line(%c<after>), "  {%c<detail>}") }
+        when 'removed-file'    { (THE-IZ4-IS-REMOVED,) }
+        when 'invalid'         { (does-not-parse(%c<detail>),) }
+        when 'foundation'      { (to-put-right(%c<detail>), NO-PROJECT-CAN-CHANGE-IT) }
+        when 'reused-name' | 'format-regressed' { (to-put-right(%c<detail>),) }
         default                { () }
     }
 }
 
 sub lines-for-an-addition(%c --> List) {
-    my @lines = "{shown(%c<id>)} added: {%c<after>}";
+    my @lines = added-line(shown(%c<id>), %c<after>);
     @lines.push: "  WHEN {%c<after_reach>}" if %c<after_reach>;
     @lines.push: "  PROTECTS {%c<after_because>}" if %c<after_because>;
     @lines.push: "  {%c<detail>}" if %c<detail>;
@@ -789,9 +788,9 @@ sub lines-for-an-addition(%c --> List) {
 }
 
 sub lines-for-a-revision(%c --> List) {
-    my @lines = "{shown(%c<id>)} revised";
-    @lines.push: "  before: {%c<before>}" ~ (%c<before_because> ?? " PROTECTS {%c<before_because>}" !! '');
-    @lines.push: "  after:  {%c<after>}" ~ (%c<after_because> ?? " PROTECTS {%c<after_because>}" !! '');
+    my @lines = revised-line(shown(%c<id>));
+    @lines.push: before-line(%c<before>) ~ (%c<before_because> ?? " PROTECTS {%c<before_because>}" !! '');
+    @lines.push: after-line(%c<after>) ~ (%c<after_because> ?? " PROTECTS {%c<after_because>}" !! '');
     @lines.push: "  WHEN before: {%c<before_reach> || '(none)'}", "  WHEN after:  {%c<after_reach>}"
         if %c<after_reach>.defined && %c<before_reach> ne %c<after_reach>;
     @lines.List;
@@ -831,10 +830,10 @@ sub sign-approval(%approval, IO::Path $key --> Str) is export {
     LEAVE { try $tmp.unlink; try $sig.unlink }
     $tmp.spurt(signed-bytes(%approval));
     my $p = try run 'ssh-keygen', '-Y', 'sign', '-f', $key.Str, '-n', SIGN-NAMESPACE, $tmp.Str, :out, :err;
-    gate-error('ssh-keygen is needed to sign an approval and was not found') without $p;
+    gate-error(SSH-KEYGEN-TO-SIGN) without $p;
     $p.out.slurp(:close);
     my $err = $p.err.slurp(:close);
-    gate-error("ssh-keygen could not sign: {$err.trim.lines.head // ''}") if $p.exitcode != 0;
+    gate-error(could-not-sign($err.trim.lines.head // '')) if $p.exitcode != 0;
     $sig.slurp;
 }
 
@@ -902,7 +901,7 @@ sub remember-signer(IO::Path $root, IO::Path $key, Str $by) is export {
 #| Verify a signature against an allowed-signers file (the sshd format:
 #| principal, options, key).  Returns '' when it verifies, else why not.
 sub verify-signature(%approval, IO::Path $approvers --> Str) is export {
-    return 'the approval carries no signature' without %approval<signature>;
+    return NO-SIGNATURE without %approval<signature>;
     return "allowed-signers file {$approvers} not found" unless $approvers.f;
     my $tag  = "iz4-verify-{$*PID}-{(^1_000_000).pick}";
     my $data = $*TMPDIR.add($tag);
@@ -912,12 +911,12 @@ sub verify-signature(%approval, IO::Path $approvers --> Str) is export {
     $sig.spurt(%approval<signature>);
     my $p = try run 'ssh-keygen', '-Y', 'verify', '-f', $approvers.Str, '-I', %approval<approved_by>,
         '-n', SIGN-NAMESPACE, '-s', $sig.Str, :in, :out, :err;
-    return 'ssh-keygen is needed to verify a signature and was not found' without $p;
+    return SSH-KEYGEN-TO-VERIFY without $p;
     $p.in.print($data.slurp);
     my $ = try $p.in.close;
     my $out = $p.out.slurp(:close);
     my $err = $p.err.slurp(:close);
-    $p.exitcode == 0 ?? '' !! "signature does not verify for {%approval<approved_by>}: " ~ (($err ~ $out).trim.lines.head // '');
+    $p.exitcode == 0 ?? '' !! does-not-verify(%approval<approved_by>, ($err ~ $out).trim.lines.head // '');
 }
 
 #| Store an approval outside every tree: a blob under
@@ -928,10 +927,10 @@ sub store-approval(IO::Path $root, %approval --> Str) is export {
     my $ = try $p.in.close;
     my $blob = $p.out.slurp(:close).trim;
     $p.err.slurp(:close);
-    gate-error('git could not store the approval') unless $blob ~~ /^ <[0..9a..f]> ** 40..64 $/;
+    gate-error(GIT-COULD-NOT-STORE) unless $blob ~~ /^ <[0..9a..f]> ** 40..64 $/;
     my $ref = APPROVAL-REFS ~ %approval<candidate>;
     my ($rc, $, $err) = g($root, 'update-ref', $ref, $blob);
-    gate-error("git could not write $ref: {$err.trim.lines.head // ''}") if $rc != 0;
+    gate-error(git-could-not-write($ref, $err.trim.lines.head // '')) if $rc != 0;
     $ref;
 }
 
@@ -946,16 +945,16 @@ sub json-unescape(Str $s --> Str) {
 sub load-approval(IO::Path $root, Str $candidate, IO::Path :$file --> Hash) is export {
     my $text;
     with $file {
-        return %( malformed => "approval file {$file} not found" ) unless $file.f;
+        return %( malformed => approval-not-found($file) ) unless $file.f;
         $text = try $file.slurp;
-        return %( malformed => "approval file {$file} is not readable text" ) without $text;
+        return %( malformed => approval-not-text($file) ) without $text;
     }
     else {
         my ($rc, $out, $) = g($root, 'cat-file', '-p', APPROVAL-REFS ~ $candidate);
         return %() if $rc != 0;
         $text = $out;
     }
-    return %( malformed => 'approval is not an iz4-approval/1 document' )
+    return %( malformed => NOT-AN-APPROVAL )
         unless (json-field($text, 'schema') // '') eq APPROVAL-SCHEMA;
     my %a;
     for <schema repository base candidate proposal_digest approved_by approved_at method note signature> -> $k {
@@ -963,7 +962,7 @@ sub load-approval(IO::Path $root, Str $candidate, IO::Path :$file --> Hash) is e
         %a{$k} = json-unescape($v) with $v;
     }
     for <repository base candidate proposal_digest approved_by method> -> $k {
-        return %( malformed => "approval lacks $k" ) unless %a{$k}:exists;
+        return %( malformed => approval-lacks($k) ) unless %a{$k}:exists;
     }
     %a;
 }
@@ -974,18 +973,18 @@ sub load-approval(IO::Path $root, Str $candidate, IO::Path :$file --> Hash) is e
 sub validate-approval(%approval, %snap, Str $digest, IO::Path :$approvers, Bool :$enforce = False --> Hash) is export {
     my @why;
     with %approval<malformed> { return %( valid => False, level => 'none', reasons => ($_,).List ) }
-    @why.push: "approval is for another repository ({%approval<repository>.substr(0, SHORT-ID)})" if %approval<repository> ne %snap<repository>;
-    @why.push: "approval was for base {%approval<base>.substr(0, SHORT-ID)}, this base is {(%snap<base> // 'none').substr(0, SHORT-ID)}: rebased or merged, so agree again"
+    @why.push: for-another-repository(%approval<repository>.substr(0, SHORT-ID)) if %approval<repository> ne %snap<repository>;
+    @why.push: for-another-base(%approval<base>.substr(0, SHORT-ID), (%snap<base> // 'none').substr(0, SHORT-ID))
         if %approval<base> ne (%snap<base> // 'none');
-    @why.push: "approval was for tree {%approval<candidate>.substr(0, SHORT-ID)}, the candidate is {%snap<candidate>.substr(0, SHORT-ID)}: the tree changed after approval"
+    @why.push: for-another-tree(%approval<candidate>.substr(0, SHORT-ID), %snap<candidate>.substr(0, SHORT-ID))
         if %approval<candidate> ne %snap<candidate>;
-    @why.push: 'approval was for a different proposal: the commitment or protection changes differ' if %approval<proposal_digest> ne $digest;
+    @why.push: A-DIFFERENT-PROPOSAL if %approval<proposal_digest> ne $digest;
     return %( valid => False, level => 'none', reasons => @why.List ) if @why;
 
     return how-a-signed-approval-stands(%approval, :$approvers, :$enforce) if %approval<signature>:exists;
     return %( valid   => False,
               level   => 'none',
-              reasons => ("a terminal approval by {%approval<approved_by>} is not accepted under --enforce: an acceptance boundary needs an approval signed by an allowed signer",).List )
+              reasons => (a-terminal-approval-under-enforce(%approval<approved_by>),).List )
         if $enforce;
     %( valid => True, level => 'terminal', reasons => () );
 }
@@ -994,7 +993,7 @@ sub how-a-signed-approval-stands(%approval, IO::Path :$approvers, Bool :$enforce
     without $approvers {
         return %( valid   => !$enforce,
                   level   => ($enforce ?? 'none' !! 'terminal'),
-                  reasons => ('signed, but no allowed-signers file was given (--approvers or IZ4_APPROVERS), so the signature was not checked',).List );
+                  reasons => (SIGNED-BUT-NOT-CHECKED,).List );
     }
     my $bad = verify-signature(%approval, $approvers);
     return %( valid => False, level => 'none', reasons => ($bad,).List ) if $bad ne '';
@@ -1132,10 +1131,8 @@ class Judgement {
         my @soft    = self.soft;
         my $skipped = $!skipped;
         my @notes;
-        @notes.push: "{+@soft} protecting test{+@soft == 1 ?? '' !! 's'} failing ({@soft.map(*<file>).join(', ')}): reported, not held, while {@soft == 1 ?? 'the promise is' !! 'the promises are'} still exploring"
-            if @soft && !self.exploring;
-        @notes.push: "checks were not run (--no-checks): $skipped invariant{$skipped == 1 ?? ' has' !! 's have'} a test naming {$skipped == 1 ?? 'it' !! 'them'}, unassessed here"
-            if $skipped;
+        @notes.push: failing-while-exploring(@soft.map(*<file>)) if @soft && !self.exploring;
+        @notes.push: checks-not-run($skipped) if $skipped;
         @notes.List;
     }
 }
@@ -1216,7 +1213,7 @@ sub nothing-is-committed-to-here(%r, %snap, IO::Path $root --> Hash) {
     %r<proposal_digest> = '';
     %r<approval>        = %( status => 'not-needed' );
     %r<outcome>         = 'pass';
-    %r<notes>           = ('no IZ4 in either tree: nothing is committed to here',).List;
+    %r<notes>           = (NOTHING-COMMITS-HERE,).List;
     %r<exit_code>       = 0;
     %r<unstaged>        = %snap<selection> eq 'staged' ?? unstaged-of($root, (ROOT-NAME,)) !! ();
     %r<next>            = %r<unstaged> ?? ("git add {%r<unstaged>.join(' ')}",).List !! ();
@@ -1237,8 +1234,7 @@ sub governance-changes($base-doc, $cand-doc --> List) {
             before  => ($old.change // '(none)'),
             after   => ($inv.change // '(none)'),
             lowered => $lower,
-            detail  => ($lower ?? "it asks less of a change than it did: this waits for a yes, as any change to it does"
-                               !! "it asks more of a change than it did, and from now on a failing linked test holds the commit"),
+            detail  => ($lower ?? ASKS-LESS !! ASKS-MORE),
         );
     }
     @changes.List;
@@ -1293,7 +1289,7 @@ sub touched-by-the-change(IO::Path $root, %snap, $cand-doc --> List) {
 #| checked against this exact proposal.
 sub how-the-approval-stands(%approval, %snap, Str $digest, Bool :$asked, Bool :$blocked, IO::Path :$approvers, Bool :$enforce --> Hash) {
     return %( status => ($blocked ?? 'not-applicable' !! 'not-needed') ) unless $asked && !$blocked;
-    return %( status => 'missing', level => 'none', reasons => ('no approval for this candidate tree',).List ) unless %approval;
+    return %( status => 'missing', level => 'none', reasons => (NO-APPROVAL-FOR-THIS,).List ) unless %approval;
     my %verdict = validate-approval(%approval, %snap, $digest, :$approvers, :$enforce);
     %(
         status      => (%verdict<valid> ?? 'valid' !! 'invalid'),
@@ -1319,10 +1315,10 @@ sub steps-that-unblock(@changes, @checks --> List) {
     my @next;
     @next.push: 'iz4 foundation restore' if changed('foundation');
     @next.push: 'iz4 check' if changed('invalid');
-    @next.push: 'give the invariant a name the file has never used' if changed('reused-name');
-    @next.push: "keep the IZ4 in the card form" if changed('format-regressed');
+    @next.push: A-NAME-NEVER-USED  if changed('reused-name');
+    @next.push: KEEP-THE-CARD-FORM if changed('format-regressed');
     # a failing test is never a reason to send anyone to approve: the promise stands as written until a person changes it
-    @next.push: "make {.<file>} pass   ({.<invariants>.join(', ')} is broken; the promise stands as written)" for @checks.grep({ .<outcome> eq 'failed' }).head(1);
+    @next.push: make-the-test-pass(.<file>, .<invariants>) for @checks.grep({ .<outcome> eq 'failed' }).head(1);
     @next.List;
 }
 
@@ -1335,14 +1331,14 @@ sub the-approve-command(%snap --> Str) {
 
 sub steps-that-let-the-checks-run(@checks, Bool :$checks --> List) {
     my @next = @checks.grep({ .<outcome> eq any(<timeout unassessed>) }).map({ how-to-let-it-run($_) });
-    @next.push: 'run iz4 gate without --no-checks' unless $checks;
+    @next.push: RUN-WITH-CHECKS unless $checks;
     @next.List;
 }
 
 sub how-to-let-it-run(%check --> Str) {
-    return "run {%check<file>} yourself, or raise --timeout" if %check<outcome> eq 'timeout';
-    return "install the project's dependencies so {%check<file>} can run" if %check<detail>.starts-with('could not run: ');
-    "set IZ4_CHECK_CMD or --check-cmd so {%check<file>} can run";
+    return run-it-yourself(%check<file>)          if %check<outcome> eq 'timeout';
+    return install-its-dependencies(%check<file>) if %check<detail>.starts-with(COULD-NOT-RUN-IT);
+    set-the-check-command(%check<file>);
 }
 
 # ------------------------------------------------------------------ hook
@@ -1399,13 +1395,12 @@ sub shared-gate-hook(IO::Path $iz4 --> IO::Path) is export {
 sub install-gate-hook(IO::Path $iz4, Bool :$enforce = False, Bool :$force = False --> Str) is export {
     my $shared = shared-gate-hook($iz4);
     if $shared.defined {
-        X::IZ4.new(message => "the shared hook at {$shared} holds a commit wherever a repository has opted in; it has no advisory form.\n"
-            ~ "next: iz4 gate install --enforce").throw unless $enforce;
+        X::IZ4.new(message => the-shared-hook-only-holds($shared)).throw unless $enforce;
         my ($rc, $out, $) = git($iz4, 'config', '--local', '--get', 'iz4.gate');
         return 'unchanged' if $rc == 0 && $out.trim eq 'enforce';
         my ($src, $, $serr) = git($iz4, 'config', '--local', 'iz4.gate', 'enforce');
-        X::IZ4.new(message => "could not opt this repository in to the shared hook at {$shared}: {$serr.trim}").throw if $src != 0;
-        return "on, through the shared hook at {$shared} (git config iz4.gate enforce)";
+        X::IZ4.new(message => could-not-opt-in($shared, $serr.trim)).throw if $src != 0;
+        return on-through-the-shared-hook($shared);
     }
     install-hook($iz4, :$force, :hook<pre-commit>, :text(gate-hook-text(:$enforce)),
                  :mark(GATE-HOOK-MARK), :manual('iz4 gate --staged'));

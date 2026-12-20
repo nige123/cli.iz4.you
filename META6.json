@@ -29,6 +29,7 @@
         "IZ4::Agents::Machine": "lib/IZ4/Agents/Machine.rakumod",
         "IZ4::Register": "lib/IZ4/Register.rakumod",
         "IZ4::Gate::Review": "lib/IZ4/Gate/Review.rakumod",
+        "IZ4::Gate::Words": "lib/IZ4/Gate/Words.rakumod",
         "IZ4::Intent::Pack": "lib/IZ4/Intent/Pack.rakumod",
         "IZ4::CLI::Air": "lib/IZ4/CLI/Air.rakumod",
         "IZ4::CLI::Attempt": "lib/IZ4/CLI/Attempt.rakumod",

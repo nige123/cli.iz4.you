@@ -112,6 +112,7 @@ commands share, and `Command/` holds one module for each command.
 | `lib/IZ4/Gate.rakumod` | whether a change alters what the software promises, and whether a signed approval covers it |
 | `lib/IZ4/Gate/Evidence.rakumod` | the tests that name an invariant, and a scaffold for one that has none |
 | `lib/IZ4/Gate/Review.rakumod` | which invariants a change touches, by their own words |
+| `lib/IZ4/Gate/Words.rakumod` | what the gate's document says: each change it finds, how each test went, where an approval stands, the next steps |
 | `lib/IZ4/Git.rakumod` | running git beside a file |
 | `lib/IZ4/Intent/CardGrammar.rakumod` | the promise-card form, as a grammar |
 | `lib/IZ4/Intent/Coach.rakumod` | the questions that turn a draft into a promise, one at a time |
