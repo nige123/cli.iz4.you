@@ -16,14 +16,14 @@ Keyed by what someone wants to change, in the words they would use.
 | how a file's digest is worked out | `lib/IZ4.rakumod` | `t/06-register.rakutest` | the register reads the same rule |
 | which changes the gate asks a person about | `lib/IZ4/Gate.rakumod` | `t/14-gate.rakutest`, `t/25-governance.rakutest`, `t/27-bench.rakutest` | `docs/gate.md` |
 | what the gate says on screen, or in the commit hook | `lib/IZ4/Command/Gate/Words.rakumod` for the words, `lib/IZ4/Command/Gate/Screens.rakumod` for when each is said | `t/14-gate.rakutest`, `t/29-human-first.rakutest` | |
-| what `iz4 approve` shows and asks | `lib/IZ4/Command/Approve.rakumod` | `t/23-approve.rakutest` | `docs/gate.md` |
+| what `iz4 approve` shows and asks | `lib/IZ4/Command/Approve.rakumod`; its sentences in `lib/IZ4/Command/Approve/Words.rakumod` | `t/23-approve.rakutest` | `docs/gate.md` |
 | how a signed approval is made or judged | `lib/IZ4/Gate.rakumod` | `t/14-gate.rakutest`, `t/23-approve.rakutest` | `docs/gate.md` |
 | how a promise is questioned as it is written | `lib/IZ4/Intent/Coach.rakumod` | `t/09-coach.rakutest`, `t/invariant-14.rakutest` | |
 | what `iz4 add` and `iz4 add from` do, or say | `lib/IZ4/Command/Add.rakumod`; its sentences in `lib/IZ4/Command/Add/Words.rakumod` | `t/02-commands.rakutest`, `t/29-human-first.rakutest` | |
 | what `iz4 init` asks, or says | `lib/IZ4/Command/Init.rakumod`; its sentences in `lib/IZ4/Command/Init/Words.rakumod` | `t/02-commands.rakutest`, `t/24-lifecycle.rakutest` | |
 | the status screen | `lib/IZ4/Command/Status/Standing.rakumod`; its sentences in `lib/IZ4/Command/Status/Words.rakumod` | `t/28-status.rakutest` | |
 | the mark before an invariant's name | `lib/IZ4/CLI/Marks.rakumod` | `t/28-status.rakutest` | |
-| the checklist `iz4 check` prints | `lib/IZ4/Command/Check.rakumod` | `t/04-cli.rakutest`, `t/invariant-9.rakutest` | |
+| the checklist `iz4 check` prints | `lib/IZ4/Command/Check.rakumod`; its sentences in `lib/IZ4/Command/Check/Words.rakumod` | `t/04-cli.rakutest`, `t/invariant-9.rakutest` | |
 | a help screen, or shell completion | `lib/IZ4/CLI/Help.rakumod` | `t/22-help.rakutest`, `t/29-human-first.rakutest` | |
 | the words of a starter pack | `lib/IZ4/Intent/Pack.rakumod` | `t/29-human-first.rakutest` | the register's pack pages, which are changed first |
 | what an agent is told before it works | `lib/IZ4/Agents/Packet.rakumod` | `t/08-agent.rakutest` | |
@@ -75,7 +75,9 @@ commands share, and `Command/` holds one module for each command.
 | `lib/IZ4/Command/Agents.rakumod` | `iz4 agent`: the packet, its entry points, and how strongly a harness is held |
 | `lib/IZ4/Command/Agents/Wiring.rakumod` | what is in place here to hold an agent to the IZ4 |
 | `lib/IZ4/Command/Approve.rakumod` | `iz4 approve`: a person's yes, one question at a time, each with what changed |
+| `lib/IZ4/Command/Approve/Words.rakumod` | what `iz4 approve` says and asks, apart from the logic that chooses it |
 | `lib/IZ4/Command/Check.rakumod` | `iz4 check`: file facts as a checklist, each cross with its remedy |
+| `lib/IZ4/Command/Check/Words.rakumod` | what `iz4 check` says, each finding as `what: detail`, apart from the logic that chooses it |
 | `lib/IZ4/Command/Gate.rakumod` | `iz4 gate`, and the commit hook that asks |
 | `lib/IZ4/Command/Gate/Screens.rakumod` | which of its sentences the gate says, and when |
 | `lib/IZ4/Command/Gate/Words.rakumod` | the gate's sentences, apart from the logic that chooses them |
@@ -83,6 +85,7 @@ commands share, and `Command/` holds one module for each command.
 | `lib/IZ4/Command/Init/Words.rakumod` | what `iz4 init` says and asks, apart from the logic that chooses it |
 | `lib/IZ4/Command/Machine.rakumod` | the commands a driver calls: discover, draft, context, check action, check change, verify, hook |
 | `lib/IZ4/Command/Promise.rakumod` | one promise changed: its WHEN, what it protects, established, exploring, withdrawn |
+| `lib/IZ4/Command/Promise/Words.rakumod` | what `when`, `protects`, `establish`, `explore` and `withdraw` say, apart from the logic that chooses it |
 | `lib/IZ4/Command/Read.rakumod` | the commands that only read: foundation, invariants, show, log, version |
 | `lib/IZ4/Command/Register.rakumod` | `iz4 register`, `report` and `badge` |
 | `lib/IZ4/Command/Review.rakumod` | `iz4 review`: a change read against the invariants, for a person to decide |
@@ -92,6 +95,7 @@ commands share, and `Command/` holds one module for each command.
 | `lib/IZ4/Command/Status/Standing.rakumod` | where an IZ4 stands, found out once and said three ways |
 | `lib/IZ4/Command/Status/Words.rakumod` | what `iz4 status` says, apart from the logic that chooses it |
 | `lib/IZ4/Command/Suggest.rakumod` | `iz4 suggest`: candidates from an agent's reading, or from a starter pack |
+| `lib/IZ4/Command/Suggest/Words.rakumod` | what `iz4 suggest` says, and how each pack is introduced, apart from the logic that chooses it |
 | `lib/IZ4/Command/Test.rakumod` | `iz4 test`: a test for each invariant that has none |
 | `lib/IZ4/Command/Test/Drafts.rakumod` | a test drafted with an agent, shown, and written only on a yes |
 | `lib/IZ4/Command/Upgrade.rakumod` | `iz4 upgrade`: iz4, and the 321 it installed, brought up to date |

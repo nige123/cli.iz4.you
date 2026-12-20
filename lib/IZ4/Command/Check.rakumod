@@ -14,6 +14,7 @@ use IZ4::CLI::Screen;
 use IZ4::Gate::Evidence;
 use IZ4::Agents::Integrations;
 use IZ4::CLI::Talk;
+use IZ4::Command::Check::Words;
 
 #| One line of the checklist.
 class Finding {
@@ -47,8 +48,7 @@ sub check-command(Str $file?, Bool :$strict = False, Bool :brief($brief-flag) = 
     my @findings = |facts-about-the-file($doc), named-or-not($doc), |evidence-for-each($doc, $path),
                    |agent-entry-points($path), what-no-checker-can-know($doc);
     $sc.lines(|@findings.map({ pretty(mark(.glyph) ~ ' ' ~ .line) }));   # at the margin: t/invariant-9 reads each tick as a line
-    $sc.note('checked: file facts only; a passing check never means the system is safe, '
-      ~ 'harmless, or keeps its invariants');
+    $sc.note(FILE-FACTS-ONLY);
 
     my @next = next-steps($doc, @findings);
     $sc.steps(@next, :then($strict ?? 'iz4 check --strict' !! 'iz4 check'));
@@ -68,14 +68,14 @@ sub facts-about-the-file(IZ4::Intent::Document $doc --> List) {
     my $errors = +$doc.errors;
     my $warns  = +$doc.warnings;
     my $structure = $errors
-        ?? fault("structure: {counted($errors, 'error')} above - fix each line listed")
-        !! tick("structure: valid" ~ ($warns ?? " ({counted($warns, 'warning')} above)" !! ''));
+        ?? fault(structure-has-errors($errors))
+        !! tick(structure-is-valid($warns));
     my $for-what = ($doc.for-what // '') ne ''
-        ?? tick("IS FOR WHAT: {short($doc.for-what)}")
-        !! fault("IS FOR WHAT: missing - what is this for? ('iz4 add for-what ...')", 'iz4 add for-what "what it is for"');
+        ?? tick(for-what-is(short($doc.for-what)))
+        !! fault(FOR-WHAT-MISSING, ADD-FOR-WHAT);
     my $for-who = ($doc.for-who // '') ne ''
-        ?? tick("IS FOR WHO: {short($doc.for-who)}")
-        !! fault("IS FOR WHO: missing - who is this for? ('iz4 add for-who ...')", 'iz4 add for-who "who it is for"');
+        ?? tick(for-who-is(short($doc.for-who)))
+        !! fault(FOR-WHO-MISSING, ADD-FOR-WHO);
     my $foundation = $doc.foundation-intact
         ?? tick($doc.foundation-status)
         !! fault($doc.foundation-status, 'iz4 foundation restore');
@@ -86,9 +86,9 @@ sub facts-about-the-file(IZ4::Intent::Document $doc --> List) {
 sub named-or-not(IZ4::Intent::Document $doc --> Finding) {
     my $count   = $doc.invariants.elems;
     my $unnamed = +$doc.unnamed-invariants;
-    return fault("invariants: $unnamed of $count unnamed - every invariant has a name") if $unnamed;
-    return tick("invariants: none of your own yet, which is a fine start ('iz4 add' helps you find one)") unless $count;
-    tick("invariants: $count of your own, named" ~ ($doc.namespace ?? " under {$doc.namespace}" !! ''));
+    return fault(some-unnamed($unnamed, $count)) if $unnamed;
+    return tick(NONE-OF-ITS-OWN) unless $count;
+    tick(all-named($count, $doc.namespace));
 }
 
 #| Evidence: a test that names the invariant.  Named is a test; scaffolded
@@ -109,7 +109,7 @@ sub evidence-for-each(IZ4::Intent::Document $doc, IO::Path $path --> List) {
     my @drafted    = those-with('drafted');
     my @none       = those-with('none');
     my $named      = +%state.values.grep(* eq 'named');
-    return (tick("evidence: every invariant is named by a test ($named of $count)"),)
+    return (tick(every-one-named($named, $count)),)
         unless @none || @scaffolded || @drafted;
 
     (|(only-a-scaffold(@scaffolded, %files) if @scaffolded),
@@ -121,26 +121,19 @@ sub evidence-for-each(IZ4::Intent::Document $doc, IO::Path $path --> List) {
 sub still-settling(IZ4::Intent::Document $doc, %evidence --> Finding) {
     my $count = $doc.invariants.elems;
     my $named = +$doc.invariants.grep({ .id.defined && (%evidence<state>{.id} // '') eq 'named' });
-    tick("exploring: $count settling, $named with a test. Nothing waits on you; 'iz4 establish NAME' when a promise is agreed.");
+    tick(settling($count, $named));
 }
 
-sub has-or-have(@ids --> Str) { @ids == 1 ?? 'has' !! 'have' }
-
 sub only-a-scaffold(@ids, %files --> Finding) {
-    fault("evidence: {@ids.join(', ')} {has-or-have(@ids)} only a scaffold - write the assertion in {%files{@ids[0]}[0]}"
-              ~ (@ids > 1 ?? ' and the others' !! ''),
-          @ids.map({ "write the assertion for $_ in {%files{$_}[0]}" }).join("\n"));
+    fault(scaffold-only(@ids, %files), @ids.map({ write-the-assertion($_, %files{$_}[0]) }).join("\n"));
 }
 
 sub only-a-draft(@ids, %files --> Finding) {
-    fault("evidence: {@ids.join(', ')} {has-or-have(@ids)} an agent-drafted test awaiting review - read {%files{@ids[0]}[0]}"
-              ~ (@ids > 1 ?? ' and the others' !! '') ~ ", run it, make sure it can fail, then delete its first line",
-          @ids.map({ "review {%files{$_}[0]} ($_): run it, make sure it can fail, then delete its first line" }).join("\n"));
+    fault(draft-only(@ids, %files), @ids.map({ review-the-draft($_, %files{$_}[0]) }).join("\n"));
 }
 
 sub no-test-at-all(@ids --> Finding) {
-    fault("evidence: {@ids.join(', ')} {has-or-have(@ids)} no test naming {@ids == 1 ?? 'it' !! 'them'} - 'iz4 test' scaffolds one",
-          "iz4 test {@ids.join(' ')}");
+    fault(no-test-names(@ids), "iz4 test {@ids.join(' ')}");
 }
 
 #| The files that tell an agent about the IZ4, for a repository's root IZ4.
@@ -157,8 +150,7 @@ sub agent-entry-points(IO::Path $path --> List) {
 
 sub what-no-checker-can-know(IZ4::Intent::Document $doc --> Finding) {
     my $count = $doc.invariants.elems;
-    unknowable("the system keeps its invariants (the foundation" ~ ($count ?? " and its own $count" !! '') ~ "): uncertain - a checker cannot verify "
-        ~ "natural-language invariants; review consequential changes against 'iz4 invariants'");
+    unknowable(what-no-checker-knows($count));
 }
 
 # ------------------------------------------------------------ what follows from them
@@ -184,8 +176,7 @@ sub record-the-findings(Screen $sc, @findings, @next) {
 
 #| The last word.  With --strict, for a gate, a cross is a failure.
 sub say-the-verdict(Screen $sc, IZ4::Intent::Document $doc, Str :$name!, Int :$crosses!, Bool :$passed!) {
-    return $sc.note("OK $name" ~ ($crosses ?? " ($crosses to remedy above)" !! '')) if $passed;
-    return $sc.note("NOT YET $name: $crosses to remedy above (--strict) - do the next steps above, then 'iz4 check --strict' again")
-        if $doc.ok;
-    $sc.lines("NOT YET $name: {counted(+$doc.errors, 'error')} - do the next steps above, then 'iz4 check' again");
+    return $sc.note(checked-ok($name, $crosses)) if $passed;
+    return $sc.note(not-yet-strict($name, $crosses)) if $doc.ok;
+    $sc.lines(not-yet($name, +$doc.errors));
 }
