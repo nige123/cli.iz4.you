@@ -127,7 +127,7 @@ sub gate-pass-screen(%gate, Str :$what = THE-STAGED-CHANGE --> Screen) is export
     my $sc = Screen.new(:command<gate>, :context($what));
     $sc.lines(|the-pass-in-a-line(%gate, @unstaged, :$present));
     $sc.next([stage-and-gate-again(@unstaged)]) if @unstaged;
-    $sc.lines(|what-changed-in-words(%gate).map({ "  $_" })) if $present && (%gate<changes> || loud-protections(%gate));
+    $sc.lines(|what-changed-in-words(%gate).map({ "  $_" })) if $present and (%gate<changes> or loud-protections(%gate));
     $sc.lines(|%gate<notes>.map({ pretty(a-note($_)) })) if %gate<notes>;
     $sc.doc = %gate;
     $sc;
@@ -139,7 +139,7 @@ sub one-line-says-it(%gate --> Bool) {
     return False unless %gate<outcome> eq 'pass';
     return False if (%gate<checks> // ()).grep({ .<outcome> ne 'passed' });
     return False if %gate<touches> || (%gate<approval><status> // 'missing') ne 'missing' && (%gate<changes> || %gate<protections>);
-    return False if !%gate<vibe> && (%gate<changes> || loud-protections(%gate));
+    return False if not %gate<vibe> and (%gate<changes> or loud-protections(%gate));
     True;
 }
 
@@ -148,9 +148,9 @@ sub one-line-says-it(%gate --> Bool) {
 #| was judged is said in place of a pass.
 sub the-pass-in-a-line(%gate, @unstaged, Bool :$present --> List) {
     my $nothing-staged = (%gate<selection> // '') eq 'staged' && (%gate<candidate> // '') eq (%gate<base> // 'none');
-    return (pretty(nothing-judged(unstaged-words(@unstaged), :nothing-staged)),) if @unstaged && $nothing-staged;
+    return (pretty(nothing-judged(unstaged-words(@unstaged), :nothing-staged)),) if @unstaged and $nothing-staged;
     # no IZ4 in what is staged or in what was committed, and one waits in the working tree
-    return (pretty(nothing-judged(unstaged-words(@unstaged))),) if @unstaged && !$present;
+    return (pretty(nothing-judged(unstaged-words(@unstaged))),) if @unstaged and not $present;
 
     my $checked = $present ?? what-a-pass-checked(+(%gate<checks> // ())) !! '';
     (pretty(the-pass(what-a-pass-changed(%gate, :$present), $checked)),
@@ -161,7 +161,7 @@ sub what-a-pass-changed(%gate, Bool :$present --> Str) {
     return NOTHING-IS-COMMITTED-TO-HERE unless $present;
     my $changes     = +%gate<changes>;
     my $protections = +loud-protections(%gate);
-    return NOTHING-CHANGED unless $changes || $protections;
+    return NOTHING-CHANGED if not $changes and not $protections;
     changed-while-exploring($changes, $protections);
 }
 

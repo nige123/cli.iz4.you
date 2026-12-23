@@ -146,7 +146,7 @@ sub counted($n, Str $noun --> Str) is export { "$n $noun" ~ s-for($n) }
 #| One plain glyph: green tick, red cross, yellow question; coloured only
 #| on a terminal that has not asked for no colour.
 sub mark(Str $glyph --> Str) is export {
-    return $glyph if %*ENV<NO_COLOR> || !$*OUT.t;
+    return $glyph if %*ENV<NO_COLOR> or not $*OUT.t;
     my $ink = do given $glyph { when (DONE-MARK) { INK-TICK }; when (FAILED-MARK) { INK-RED }; default { INK-AMBER } };
     $ink ~ $glyph ~ INK-OFF;
 }

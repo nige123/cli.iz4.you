@@ -34,7 +34,7 @@ sub add-command(Str $kind?, Str $text?, Str :$file, Str :$because, Str :$name, S
 sub add-a-promise(IO::Path $path, Str $text, Str :$because, Str :$name, Str :$namespace,
                   Str :$where, Str :$when, Str :$protects, Bool :$force, Bool :$established) {
     my $only-its-words = !($because, $name, $where, $when, $protects).first(*.defined).defined;
-    if interactive() && $only-its-words {
+    if interactive() and $only-its-words {
         head('add', ONE-PROMISE-AT-A-TIME);
         return coach-into($path, :candidate($text), :$namespace);
     }
@@ -112,7 +112,7 @@ sub fast-add(IO::Path $path, Str $text, Str :$because, Str :$name, Str :$namespa
 sub challenge-as-the-coach-would(Str $text, Str $because) {
     my %assessed = assess-candidate($text);
     with not-an-invariant(%assessed<kind> // '', %assessed<signal>) -> $why { user-error(not-added($why)) }
-    user-error(PROTECTS-RESTATES-ALWAYS) if ($because // '').trim && assess-because($text, $because) eq 'circular';
+    user-error(PROTECTS-RESTATES-ALWAYS) if ($because // '').trim and assess-because($text, $because) eq 'circular';
 }
 
 # ------------------------------------------------------------ from elsewhere
@@ -122,7 +122,7 @@ sub challenge-as-the-coach-would(Str $text, Str $because) {
 #| are the owner's from then on.  Nothing links the two files afterwards.
 #| Alone it lists what the source offers and adds nothing.
 sub add-from-command(Str $source, Str $which?, Str :$name, Str :$namespace, Str :$file, Bool :$json = False, Bool :$brief = False) is export {
-    two-machine-forms() if $json && brief-wanted($brief);
+    two-machine-forms() if $json and brief-wanted($brief);
     my ($label, $offered) = promises-from($source);
     my @offered = $offered.list;
     return list-what-is-offered(@offered, :$source, :$label, :$json, :$brief) without $which;

@@ -10,7 +10,8 @@ use IZ4::CLI::Words;
 
 #| A promise's name as people say it: without the project's domain.
 sub short-name(Str $id, Str $domain --> Str) is export {
-    return $id unless ($domain // '') ne '' && $id.ends-with(".$domain");
+    return $id if ($domain // '') eq '';
+    return $id unless $id.ends-with(".$domain");
     $id.substr(0, * - $domain.chars - 1);
 }
 
@@ -31,9 +32,9 @@ sub choose-identity(IO::Path $path, Str $name? is copy, Str :$namespace, Str :$t
     my $known = project-namespace($path, :given($namespace));
     $name //= ask-for-a-name($known, :$for);
     $name = $name.trim;
-    return ($name, $known) if is-identity($name) && (!$known || $name.ends-with(".$known"));
+    return ($name, $known) if is-identity($name) and (not $known or $name.ends-with(".$known"));
 
-    if is-identity($name) && $known {
+    if is-identity($name) and $known {
         note outside-the-namespace($name, $known);
         return ($name, Str);
     }
@@ -48,7 +49,7 @@ sub ask-for-a-name(Str $known, Str :$for --> Str) {
     for ^3 {
         my $answer = (ask("> ") // user-error(NO-NAME-GIVEN)).trim;
         my $trial  = is-identity($answer) ?? $answer !! $answer ~ '.' ~ ($known // 'example.com');
-        return $answer if $answer ne '' && identity-problem($trial) eq '';
+        return $answer if $answer ne '' and identity-problem($trial) eq '';
         say $answer eq '' ?? A-NAME-LIKE !! that-name-cannot-be-used($answer, identity-problem($trial));
     }
     user-error(NO-NAME-GIVEN);

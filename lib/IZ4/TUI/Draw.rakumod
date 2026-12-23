@@ -122,7 +122,7 @@ sub draw-promise-row(Canvas $cv, Home $home, ShownPromise $p, Bool $lensed, Int 
 }
 
 sub draw-result(Canvas $cv, Home $home, ShownPromise $p, Int $r) {
-    return $cv.put($r, $cv.cols - 3, '◉', 'amber') if $home.running && $p.has-test && $home.running eq $p.test | '*';
+    return $cv.put($r, $cv.cols - 3, '◉', 'amber') if $home.running and $p.has-test and $home.running eq $p.test | '*';
     my ($glyph, $style) = |RESULT-LOOK{$p.mark};
     $cv.put($r, $cv.cols - 3, $glyph, $style);
 }
@@ -175,7 +175,7 @@ sub draw-feedback(Canvas $cv, Home $home, Int $r, $now) {
 }
 
 sub feedback-line(Home $home, $now --> Str) {
-    return $home.flash if $home.flash && $now - $home.flash-at < TUI-FLASH-SECS;
+    return $home.flash if $home.flash and $now - $home.flash-at < TUI-FLASH-SECS;
     return $home.invite if $home.invite;
     return the-change-waits(:later($home.later)) if $home.change eq 'waits';
     return SIGNED-COMMIT-IT if $home.change eq 'signed';

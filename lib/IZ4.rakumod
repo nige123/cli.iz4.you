@@ -29,7 +29,7 @@ sub sha256-file(IO::Path $f --> Str) is export {
             $p.err.slurp(:close);
             $p.exitcode == 0 ?? $o.words.head !! Nil;
         };
-        return $hex.lc if $hex.defined && $hex ~~ /^ <[0..9 A..F a..f]> ** 64 $/;
+        return $hex.lc if $hex.defined and $hex ~~ /^ <[0..9 A..F a..f]> ** 64 $/;
     }
     user-error(NO-SHA256-TOOL);
 }
@@ -110,7 +110,7 @@ sub find-root(IO::Path $start = $*CWD --> IO::Path) is export {
         %seen{$here} = True;
         my $parent = $dir.parent;
         my $up = $parent.Str;
-        return Nil if $up eq $here || %seen{$up} || $up.chars >= $here.chars;
+        return Nil if $up eq $here or %seen{$up} or $up.chars >= $here.chars;
         $dir = $parent;
     }
     Nil;
@@ -187,7 +187,7 @@ sub with-foundation(IZ4::Intent::Document $doc, @source --> List) {
 sub replace-an-old-opening-comment(@lines, @old) {
     for @lines.kv -> $i, $line {
         @lines[$i .. $i + 2] = INHERITANCE-COMMENT.lines
-            if $line eq @old[0] && $i + 2 < @lines && @lines[$i + 1] eq @old[1] && @lines[$i + 2] eq @old[2];
+            if $line eq @old[0] and $i + 2 < @lines and @lines[$i + 1] eq @old[1] and @lines[$i + 2] eq @old[2];
     }
 }
 
@@ -213,7 +213,7 @@ sub lines-of-the-foundation(IZ4::Intent::Document $doc, @lines --> Hash) {
     my %drop;
     for $doc.foundation-spans -> ($from, $to) { %drop{$_} = True for $from .. $to }
     for @lines.kv -> $i, $line {
-        %drop{$i + 1} = True if $line eq FOUNDATION-RULE-OFF || @FOUNDATION-COMMENT-BEGINS.first({ $line.starts-with($_) }).defined;
+        %drop{$i + 1} = True if $line eq FOUNDATION-RULE-OFF or @FOUNDATION-COMMENT-BEGINS.first({ $line.starts-with($_) }).defined;
     }
     %drop;
 }
@@ -225,7 +225,7 @@ sub where-the-foundation-goes(IZ4::Intent::Document $doc, @lines, %drop --> Int)
     my $anchor = $doc.blocks.first(*.kind eq 'IS FOR WHO') // $doc.blocks.first(*.kind eq 'IS FOR WHAT');
     my $at = $doc.foundation-spans ?? $doc.foundation-spans.map(*[0]).min - 1
           !! $anchor.defined ?? $anchor.last-line !! @lines.elems;
-    $at-- while $at > 0 && %drop{$at};
+    $at-- while $at > 0 and %drop{$at};
     $at;
 }
 
@@ -233,7 +233,7 @@ sub with-the-foundation-at(Int $at, @lines, %drop --> List) {
     my @out;
     my $placed = False;
     my sub place() {
-        @out.push('') if @out && @out.tail ne '';
+        @out.push('') if @out and @out.tail ne '';
         @out.append(foundation-block().lines);
         @out.push('');
         $placed = True;
@@ -241,7 +241,7 @@ sub with-the-foundation-at(Int $at, @lines, %drop --> List) {
     place() if $at == 0;
     for @lines.kv -> $i, $line {
         @out.push($line) unless %drop{$i + 1};
-        place() if $i + 1 == $at && !$placed;
+        place() if $i + 1 == $at and not $placed;
     }
     place() unless $placed;
     @out.List;
@@ -250,7 +250,7 @@ sub with-the-foundation-at(Int $at, @lines, %drop --> List) {
 sub without-doubled-blank-lines(@lines --> List) {
     my @tidy;
     for @lines -> $line { @tidy.push($line) unless $line eq '' && @tidy && @tidy.tail eq '' }
-    @tidy.pop while @tidy && @tidy.tail eq '';
+    @tidy.pop while @tidy and @tidy.tail eq '';
     @tidy;
 }
 
@@ -437,7 +437,7 @@ sub own-names(IZ4::Intent::Document $doc --> Str) {
 #| One invariant by name.  The foundation's names always answer.
 sub invariant-text(IO::Path $path, Str $ref --> Str) is export {
     my $doc = cards-of($path);
-    user-error(named-not-numbered($ref)) if $ref.trim ~~ /:i^ ['invariant' \s+]? \d+ ':'? $/ && $ref.trim !~~ /:i^ ['invariant' \s+]? <[0..4]> ':'? $/;
+    user-error(named-not-numbered($ref)) if $ref.trim ~~ /:i^ ['invariant' \s+]? \d+ ':'? $/ and $ref.trim !~~ /:i^ ['invariant' \s+]? <[0..4]> ':'? $/;
     my $id = resolve-identity($doc, $ref)
         // user-error(no-invariant-by-that-name($ref, $path.basename, own-names($doc), foundation-ids()));
     with FOUNDATION-CARD.first({ .<id> eq $id }) -> %f {
@@ -477,7 +477,7 @@ sub withdraw-invariant(IO::Path $path, Str $ref --> IZ4::Intent::Document::Invar
     # promise existed, and so the name stays retired even where there is
     # no Git history to consult.
     @lines.splice($from, $to - $from + 1, withdrawn-comment($id));
-    @lines.pop while @lines && @lines[*-1].trim eq '';
+    @lines.pop while @lines and @lines[*-1].trim eq '';
     $path.spurt(@lines.join("\n") ~ "\n");
     $inv;
 }
@@ -498,7 +498,7 @@ sub withdrawn-in(IO::Path $path, Str $id --> Str) is export {
         # the heading as it was written then: PROMISE on a card, INVARIANT in the earlier forms
         my $gone = @body.first({ .trim-trailing eq "-PROMISE $id" || .trim-trailing eq "-INVARIANT $id" }).defined;
         my $back = @body.first({ .trim-trailing eq "+PROMISE $id" || .trim-trailing eq "+INVARIANT $id" }).defined;
-        return "{$head.words[0]} ({$head.words[1]})" if $gone && !$back;
+        return "{$head.words[0]} ({$head.words[1]})" if $gone and not $back;
     }
     Str;
 }
@@ -534,7 +534,7 @@ sub withdrawal-tests(IO::Path $path, IZ4::Intent::Document $doc, Str $id --> Has
         if @also { @shared.push: ($rel.Str, @also.List); next }
         my ($tracked) = git($path, 'ls-files', '--error-unmatch', '--', $rel.Str);
         my ($rc, $changed, $) = git($path, 'status', '--porcelain', '--', $rel.Str);
-        if $tracked == 0 && $rc == 0 && $changed.trim eq '' { @remove.push($rel.Str) }
+        if $tracked == 0 and $rc == 0 and $changed.trim eq '' { @remove.push($rel.Str) }
         else { @unsaved.push($rel.Str) }
     }
     %( remove => @remove, shared => @shared, unsaved => @unsaved );
@@ -545,7 +545,8 @@ sub remove-tests(IO::Path $root, @files --> List) is export {
     my @gone;
     for @files -> $rel {
         my $f = $root.add($rel);
-        next unless $f.e && $f.f;
+        next unless $f.e;
+        next unless $f.f;
         $f.unlink;
         @gone.push($rel);
     }
@@ -582,7 +583,7 @@ sub set-is-for(IO::Path $path, Str $which where 'IS FOR WHAT' | 'IS FOR WHO', St
     my @lines = $doc.lines;
     my @new = purpose-lines("$which?", $value);
     with $doc.blocks.first(*.kind eq $which) -> $b {
-        user-error(already-set($which)) if $b.text ne '' && !$replace;
+        user-error(already-set($which)) if $b.text ne '' and not $replace;
         @lines.splice($b.line - 1, $b.last-line - $b.line + 1, @new);
     }
     else {
@@ -610,7 +611,7 @@ sub names-ever-used(IO::Path $path --> List) is export {
 sub names-in-a-history(Str $log, $domain --> List) {
     my @names;
     for $log.lines -> $line {
-        @names.push(~$0) if $line ~~ /^ <[+\-]> [ 'PROMISE' || 'INVARIANT' ] \h+ (\S+) \h* $/ && !numbered-label(~$0);
+        @names.push(~$0) if $line ~~ /^ <[+\-]> [ 'PROMISE' || 'INVARIANT' ] \h+ (\S+) \h* $/ and not numbered-label(~$0);
         @names.push($domain.defined ?? clauses-identity(~$0, $domain) !! ~$0) if $line ~~ /^ <[+\-]> (<[a..z 0..9]> <[\w.\-]>*) ':' \h* $/;
     }
     @names.List;
@@ -644,7 +645,7 @@ sub suggested-namespace(IO::Path $path --> Str) is export {
 #| already a whole name, else under $namespace.
 sub full-identity(Str $name, Str $namespace? --> Str) is export {
     my $n = $name.trim;
-    return $n if is-identity($n) || !$namespace;
+    return $n if is-identity($n) or not $namespace;
     "$n.$namespace";
 }
 
@@ -684,16 +685,16 @@ sub add-invariant(IO::Path $path, Str $text, Str :$name!, Str :$because, Str :$r
     my $at = @lines.first({ $_ eq FOUNDATION-RULE-OFF }, :k);
     $at //= do if $doc.foundation-spans {
         my $i = $doc.foundation-spans.map(*[0]).min - 1;
-        $i-- while $i > 0 && @lines[$i - 1].starts-with('#');
+        $i-- while $i > 0 and @lines[$i - 1].starts-with('#');
         $i;
     }
     $at //= @lines.elems;
-    $at-- while $at > 0 && @lines[$at - 1].trim eq '';
+    $at-- while $at > 0 and @lines[$at - 1].trim eq '';
     @lines.splice($at, 0, ('', |@block));
     my $after = $at + 1 + @block.elems;
-    @lines.splice($after, 1) while $after < @lines.elems && @lines[$after].trim eq '';
+    @lines.splice($after, 1) while $after < @lines.elems and @lines[$after].trim eq '';
     @lines.splice($after, 0, '') if $after < @lines.elems;
-    @lines.pop while @lines && @lines[*-1].trim eq '';
+    @lines.pop while @lines and @lines[*-1].trim eq '';
     my $was = $path.slurp;
     $path.spurt(@lines.join("\n") ~ "\n");
     written-as-meant($path, $name, :text($value), :because($reason), :reach($r), :$was);
@@ -719,7 +720,7 @@ sub set-because(IO::Path $path, Str $ref, Str $text, Bool :$replace = False --> 
     user-error(THE-REASON-IS-EMPTY) if $reason eq '';
     my $doc = cards-of($path);
     my $inv = invariant-or-die($doc, $path, $ref);
-    user-error(already-protects($inv.id)) if ($inv.because // '').trim && !$replace;
+    user-error(already-protects($inv.id)) if ($inv.because // '').trim and not $replace;
     rewrite-invariant($path, $doc, $inv, $inv.text, $reason);
     $inv.id;
 }
@@ -806,7 +807,8 @@ sub parse-shorter(Str $reply, @items --> Hash) is export {
     for $reply.lines -> $line {
         next unless $line ~~ / ^ \h* (\d+) \h* <[:.)]> \h* (\N+) /;
         my ($n, $text) = +$0, (~$1).trim;
-        next unless 1 <= $n <= +@items && $text ne '';
+        next unless 1 <= $n <= +@items;
+        next if $text eq '';
         next if too-long($text, @items[$n - 1][1]);
         %out{$n - 1} = $text;
     }
@@ -870,7 +872,8 @@ sub parse-suggestions(Str $reply, Int :$cap = SUGGESTIONS-KEPT --> Hash) is expo
 sub suggestion-on(Str $raw) {
     my $line   = $raw.trim.subst(/^ <[\-*•]> \s* /, '');
     my @fields = $line.split(/\s* '|' \s*/)».trim;
-    return Nil unless @fields >= 2 && @fields[1] ne '';
+    return Nil unless @fields >= 2;
+    return Nil if @fields[1] eq '';
     my $text  = @fields[1];
     my $label = @fields[0].uc.subst(/<[\-_]>/, ' ', :g).words.join(' ');
     given $label {
@@ -930,7 +933,8 @@ sub program-is-binary(--> Bool) is export {
     my $self = try $*PROGRAM.resolve;
     return False without $self;
     my $head = try { my $fh = $self.open(:bin); LEAVE { .close with $fh }; $fh.read(4) };
-    return False unless $head.defined && $head.elems == 4;
+    return False unless $head.defined;
+    return False unless $head.elems == 4;
     my @b = $head.list;
     so  (@b[0] == 0x7F && @b[1] == 0x45 && @b[2] == 0x4C && @b[3] == 0x46)      # ELF
      || (@b[0] == 0x4D && @b[1] == 0x5A)                                         # PE (MZ)
@@ -1001,7 +1005,8 @@ sub binary-update(Bool :$check = False --> Hash) is export {
         or return failed(could-not-download($asset, $tag, release-base($tag)));
     my $expected = $tmp.add("$asset.sha256").slurp.lc.match(/ <[0..9a..f]> ** 64 /);
     my $sha256   = sha256-file($new);
-    return failed(checksum-mismatch($asset, $tag)) unless $expected && ~$expected eq $sha256;
+    return failed(checksum-mismatch($asset, $tag)) unless $expected;
+    return failed(checksum-mismatch($asset, $tag)) unless ~$expected eq $sha256;
     $new.chmod(0o755);
     my $why-not = why-it-cannot-take-over($new, $asset, $tag);
     return failed($why-not) if $why-not;
@@ -1027,7 +1032,7 @@ sub why-it-cannot-take-over(IO::Path $new, Str $asset, Str $tag --> Str) {
     $probe.err.slurp(:close);
     return does-not-run-here($asset) if $probe.exitcode != 0;
     my $want = 'iz4 ' ~ $tag.subst(/^ 'v'/, '');
-    return '' if $said eq $want || $said.starts-with("$want ");
+    return '' if $said eq $want or $said.starts-with("$want ");
     says-it-is-another($asset, $said.lines.head // '', $want);
 }
 
@@ -1068,14 +1073,14 @@ sub self-update(Bool :$check = False --> Hash) is export {
     return %( state => 'managed',
               from  => VERSION,
               note  => installed-as-a-distribution(package-update-command()) )
-        if !own-checkout().defined && !program-is-binary();
+        if not own-checkout().defined and not program-is-binary();
     my $root = own-checkout() // return binary-update(:$check);
     my $marker = $root.add('bin').add('iz4');
     my sub g(*@a) { git($marker, |@a) }
 
     my ($rc, $dirty, $) = g('status', '--porcelain', '--untracked-files=no');
     return %( state => 'dirty', note => a-developer-checkout($root) )
-        if $rc == 0 && $dirty.trim;
+        if $rc == 0 and $dirty.trim;
 
     my ($rf, $, $ferr) = g('fetch', '--quiet');
     return %( state => 'failed', note => could-not-reach-the-source($ferr.trim.lines.head // 'git fetch failed') ) if $rf != 0;

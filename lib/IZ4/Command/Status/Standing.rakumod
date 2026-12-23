@@ -79,12 +79,12 @@ class Standing is export {
         %!last = self!last-run-that-still-speaks;
         $!wiring = self!ask-about-the-wiring;     # asked now and read later, so it overlaps the tests
 
-        if %!last && !$!recheck {
+        if %!last and not $!recheck {
             @!checks   = %!last<checks>.list;
             $!recorded = True;
             $!when     = ago(%!last<at> // '');
         }
-        elsif $!checks-wanted && $!doc.ok {
+        elsif $!checks-wanted and $!doc.ok {
             @!checks = self!run-the-tests;
             $!ran    = True;
         }
@@ -102,7 +102,7 @@ class Standing is export {
     method !ask-about-the-wiring(--> Promise) {
         my $same-launcher = (%!last<launcher> // '') eq ($!launcher-version // '');
         return Promise.kept(%!last<enforcement> // %())
-            if %!last && !$!recheck && $same-launcher && (%!last<enforcement>:exists);
+            if %!last and not $!recheck and $same-launcher and (%!last<enforcement>:exists);
         return Promise.kept(%()) unless $!driver.defined;
         my $driver = $!driver;
         my $root   = self.root;
@@ -198,7 +198,7 @@ class Standing is export {
         my @collided = @!checks.grep({ (.<alongside> // '') eq 'failed' });
         @next.push(run-them-one-at-a-time(+@collided)) if @collided;
         @next.push('iz4 approve --staged') if (%!change<outcome> // '') eq 'agreement-required';
-        @next.push('iz4 status') if !$!checks-wanted && !$!recorded && @own;
+        @next.push('iz4 status') if not $!checks-wanted and not $!recorded and @own;
         @next.push('iz4 test') if @own.grep({ (%!evidence<state>{.id} // 'none') eq 'none' });
         @next.push('321 iz4 install') if self!a-harness-waits-to-be-wired;
         @next.push('iz4 seen') if @!unseen;
@@ -206,7 +206,9 @@ class Standing is export {
     }
 
     method !a-harness-waits-to-be-wired(--> Bool) {
-        return False unless $!driver.defined && self.level ne 'guarded' && %!enforcement;
+        return False unless $!driver.defined;
+        return False unless self.level ne 'guarded';
+        return False unless %!enforcement;
         so @(%!enforcement<harnesses> // []).grep({ .<detected> });
     }
 
@@ -297,10 +299,11 @@ class Standing is export {
     }
 
     method !what-this-change-alters(--> Str) {
-        return '' unless %!change<staged> && %!change<outcome>;
+        return '' unless %!change<staged>;
+        return '' unless %!change<outcome>;
         my $changes     = %!change<changes>;
         my $protections = %!change<protections>;
-        return changes-a-commitment($changes, $protections, %!change<outcome>) if $changes || $protections;
+        return changes-a-commitment($changes, $protections, %!change<outcome>) if $changes or $protections;
 
         my $domain = $!doc.domain;
         no-commitment-changed(%!change<touches>.map({ short-name(.<id>, $domain) }).List);

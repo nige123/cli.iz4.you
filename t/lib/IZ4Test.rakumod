@@ -35,7 +35,7 @@ sub temp-dir(--> IO::Path) is export {
 
 sub rm-rf(IO::Path $path) is export {
     return unless $path.e;
-    if $path.d && !$path.l {
+    if $path.d and not $path.l {
         rm-rf($_) for $path.dir;
         $path.rmdir;
     }
@@ -70,7 +70,7 @@ sub iz4-talk(IO::Path $cwd, Str $input, *@args, :%env) is export {
         !! ($*EXECUTABLE, '-I', $root.add('lib').Str, $root.add('bin/iz4').Str);
     my %e = %*ENV, %env;
     %e<IZ4_INTERACTIVE> = '1';
-    if @args && @args[0] eq 'approve' {
+    if @args and @args[0] eq 'approve' {
         %e<IZ4_INTERACTIVE>:delete;
         %e<NO_COLOR> = '1';
         @cmd = ('python3', $root.add('t/lib/at-terminal.py').Str, |@cmd);
@@ -118,7 +118,7 @@ sub sha256-hex(IO::Path $f --> Str) is export {
             $p.err.slurp(:close);
             $p.exitcode == 0 ?? $o.words.head.Str !! Str;
         };
-        return $hex.lc if $hex.defined && $hex.chars == 64;
+        return $hex.lc if $hex.defined and $hex.chars == 64;
     }
     Str;
 }

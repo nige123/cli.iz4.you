@@ -54,7 +54,7 @@ sub suggest-sovereignty-command(Bool :$json = False, Bool :$brief = False, Str :
 #| writes nothing, and it needs no IZ4 and no agent.
 sub read-pack(@pack, Str :$word!, Str :$id!, Str :$name!, Str :$intro!, Str :$closing!,
               Bool :$json, Bool :$brief, Str :$file --> Int) {
-    two-machine-forms() if $json && brief-wanted($brief);
+    two-machine-forms() if $json and brief-wanted($brief);
     return pack-as-a-document(@pack, $id) if $json;
     return pack-as-records(@pack)         if brief-wanted($brief);
 
@@ -90,7 +90,7 @@ sub pack-as-records(@pack --> Int) {
 sub show-suggestions(%found, $path) {
     say-how-many-were-found(%found);
     return say NOTHING-STOOD-OUT unless %found<strong> || %found<possible>;
-    return list-the-candidates(%found, :there-is-an-iz4($path.defined)) if !$path.defined || !interactive();
+    return list-the-candidates(%found, :there-is-an-iz4($path.defined)) if not $path.defined or not interactive();
     go-through-the-candidates(%found, $path);
 }
 
@@ -99,7 +99,7 @@ sub say-how-many-were-found(%found) {
     my $left-out = %found<implementation> + %found<not-iz4>;
     say ANALYSED;
     say found-so-many(+$strong, +$possible);
-    say showing-the-strongest(+%found<strong>, +%found<possible>) if $strong > %found<strong> || $possible > %found<possible>;
+    say showing-the-strongest(+%found<strong>, +%found<possible>) if $strong > %found<strong> or $possible > %found<possible>;
     say left-out(+$left-out, %found<implementation>[0]<text> // %found<not-iz4>[0]<text>) if $left-out;
 }
 

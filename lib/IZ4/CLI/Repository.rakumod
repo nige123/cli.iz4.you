@@ -53,7 +53,7 @@ sub check-command-for(IO::Path $iz4, Str $given --> Str) is export {
 sub tree-id(IO::Path $root --> Str) is export {
     my $iz4 = $root.add(ROOT-NAME);
     my ($rc, $head, $) = git($iz4, 'rev-parse', 'HEAD^{tree}');
-    return '' if $rc != 0 && git($iz4, 'rev-parse', '--git-dir')[0] != 0;
+    return '' if $rc != 0 and git($iz4, 'rev-parse', '--git-dir')[0] != 0;
 
     my ($, $status, $) = git($iz4, 'status', '--porcelain', '--untracked-files=all');
     my @touched = $status.lines.map({ .substr(3).subst(/^ .* ' -> ' /, '') });
@@ -115,9 +115,11 @@ sub record-checks(IO::Path $root, @checks, Str :$tree = tree-id($root), :%enforc
 #| file for file.  Returns the record (checks and when), else nothing.
 sub last-run(IO::Path $root, Str :$tree = tree-id($root) --> Hash) is export {
     my $record = checks-record($root);
-    return %() unless $record.defined && $record.f;
+    return %() unless $record.defined;
+    return %() unless $record.f;
     my %run = (try Rakudo::Internals::JSON.from-json($record.slurp)) // return %();
-    return %() unless (%run<tree> // '') eq $tree && $tree ne '';
+    return %() unless (%run<tree> // '') eq $tree;
+    return %() if $tree eq '';
     %run;
 }
 

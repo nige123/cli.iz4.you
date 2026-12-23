@@ -52,9 +52,9 @@ sub note-one(%record, %change) {
     my $after = %change<after_digest> // %change<digest> // 'gone';
     my $seen  = %record<seen>{$id} // '';
     my $was   = %record<items>{$id};
-    return if $seen eq $after && !$was.defined;
+    return if $seen eq $after and not $was.defined;
 
-    if $was.defined && ($was<before_digest> // '') eq $after { %record<items>{$id}:delete; return }
+    if $was.defined and ($was<before_digest> // '') eq $after { %record<items>{$id}:delete; return }
     %record<items>{$id} = $was.defined ?? moved-again(%$was, %change, $after) !! first-noted(%change, $after);
 
     # a walk over old commits can pass through words a person has since seen

@@ -21,7 +21,7 @@ use IZ4::Intent::Coach::Words;
 #| a question that wanted words): asked about once, never refused.
 sub vague-reach(Str $reach --> Bool) is export {
     my $r = $reach.lc.trim.subst(/<[.!]>+ $/, '');
-    return True if $r.chars <= 2 || $r ~~ /^ [ 'yes' | 'ok' | 'okay' | 'no' | 'sure' | 'fine' ] $/;
+    return True if $r.chars <= 2 or $r ~~ /^ [ 'yes' | 'ok' | 'okay' | 'no' | 'sure' | 'fine' ] $/;
     so $r ~~ /^ [ 'the ' | 'this ' ]? [ 'system' | 'software' | 'app' | 'application' | 'product' | 'everything' | 'all' | 'it' | 'code' ] $/;
 }
 
@@ -99,7 +99,7 @@ sub assess-candidate(Str $text --> Hash) is export {
         return %( kind => 'mechanism', signal => $m ) unless independent-of($t, $m);
     }
     for @MECHANISM-PHRASES -> $p {
-        return %( kind => 'mechanism', signal => $p ) if $t.lc.contains($p) && !independent-of($t, $p);
+        return %( kind => 'mechanism', signal => $p ) if $t.lc.contains($p) and not independent-of($t, $p);
     }
     with find-word($t, @TECHNOLOGY) -> $w {
         return %( kind => 'candidate', signal => Str ) if independent-of($t, $w);
@@ -185,7 +185,7 @@ sub split-reason(Str $text --> List) is export {
     my @before    = @sentences[0 .. *-2];
     my $bare      = without-asides($last);
     with split-at-a-connective($bare, @before) { return $_ }
-    return (@before.join(' '), $last) if @before && $bare ~~ &reason-cue && $last.words >= 4;
+    return (@before.join(' '), $last) if @before and $bare ~~ &reason-cue and $last.words >= 4;
     ($whole, Str);
 }
 
@@ -201,7 +201,8 @@ sub split-at-a-connective(Str $sentence, @before) {
     if $reason ~~ / ^ (.+?) ';' \s+ (.+) $ / {
         ($reason, $another-rule) = ~$0, capitalised(~$1);
     }
-    return Nil unless $claim.words >= 3 && $reason.words >= 3;
+    return Nil unless $claim.words >= 3;
+    return Nil unless $reason.words >= 3;
     ((|@before, with-a-full-stop($claim), |($another-rule ?? $another-rule !! Empty)).join(' '), with-a-full-stop(capitalised($reason)));
 }
 
@@ -222,7 +223,7 @@ sub in-sentence(Str $s --> Str) {
 #| Parse a yes/no answer: True, False, or Bool (undefined) for 'not sure'.
 sub yes-no(Str $answer, Bool :$default --> Bool) is export {
     my $a = ($answer // '').trim.lc;
-    return $default if $a eq '' && $default.defined;
+    return $default if $a eq '' and $default.defined;
     return True  if $a ~~ /^ (y|yes|yep|yeah|sure|definitely) <|w>/;
     return False if $a ~~ /^ (n|no|nope|not \s+ really) <|w>/;
     Bool;
@@ -266,7 +267,7 @@ class Coaching {
 
     method ask-when-it-applies(--> Str) {
         my $reach = self.answer(REACH-QUESTION ~ "\n> ");
-        return $reach if $reach eq '' || !vague-reach($reach);
+        return $reach if $reach eq '' or not vague-reach($reach);
         self.tell(WHICH-SITUATIONS-EXACTLY);
         my $more = self.answer('> ');
         $more ne '' ?? $more !! $reach;
@@ -394,7 +395,7 @@ class Coaching {
     method ask-what-it-protects() {
         my $hint = ($!suggested-because // '').trim;
         $!because = self.answer(what-it-protects($hint));
-        $!because = $hint if $!because eq '' && $hint ne '';
+        $!because = $hint if $!because eq '' and $hint ne '';
         return self.question-a-circular-reason($hint) if assess-because($!candidate, $!because) eq 'circular';
         return carry-on() if $!because ne '';
         self.tell(NOTHING-PROTECTED ~ SAY-WHOSE-WHAT-OR-LEAVE);

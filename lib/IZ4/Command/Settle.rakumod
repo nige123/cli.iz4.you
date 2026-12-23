@@ -74,7 +74,8 @@ sub the-promise-as-its-card-says-it(IO::Path $path, Str $id --> List) {
     my $seen-protects = False;
     for @card.kv -> $i, $line {
         $seen-protects = True if $line ~~ / ^ \h* 'PROTECTS' /;
-        next unless $seen-protects && $line.trim eq '';
+        next unless $seen-protects;
+        next unless $line.trim eq '';
         $cut = $i;
         last;
     }

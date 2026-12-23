@@ -111,7 +111,7 @@ for <raku perl go python ruby rust typescript javascript sh> -> $lang {
     is $rel, %where{$lang}, "$lang scaffold goes to {%where{$lang}}";
     my $mark = $lang eq any(<go rust typescript javascript>) ?? '//' !! '#';
     my @l = $text.lines;
-    @l.shift if $lang eq 'sh' && @l[0] eq '#!/bin/sh';
+    @l.shift if $lang eq 'sh' and @l[0] eq '#!/bin/sh';
     is @l[0..2], ("$mark PROMISE {$ONCE}", "$mark A code works once and only once.", "$mark PROTECTS A code that works twice lets someone else sign in as you."),
         "$lang scaffold opens with the name, the words and the reason";
     ok $text.contains("{$ONCE}: {$PLACEHOLDER}"), "$lang scaffold fails on the placeholder, under the invariant's name";

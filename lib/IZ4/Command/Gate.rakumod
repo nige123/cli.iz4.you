@@ -87,7 +87,7 @@ sub say-it-as-a-hook(%result, IO::Path $root, Bool :$asks-next) {
         return;
     }
     # a person is at the terminal and the hook asks them next: 'iz4 approve' shows the change once
-    return if $asks-next && %result<outcome> eq any(<agreement-required blocked>) && $*ERR.t && '/dev/tty'.IO.r;
+    return if $asks-next and %result<outcome> eq any(<agreement-required blocked>) and $*ERR.t and '/dev/tty'.IO.r;
     print hold-screen(%result, (try check-doc($root.add(ROOT-NAME)))).screen;
 }
 

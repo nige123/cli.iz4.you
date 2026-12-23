@@ -190,7 +190,7 @@ constant FOUNDATION-RULE-OFF is export = '# ' ~ ('-' x 70);
 sub wrap-safely(Str $text, Int $width --> List) is export {
     my @out;
     for wrap-words($text, $width) -> $l {
-        if @out && $l ~~ / ^ [ '#' | '-' [ \s | $ ] | [ 'WHEN' | 'ALWAYS' | 'PROTECTS' | 'CHANGES REQUIRE' | 'CHECKED WITH' | 'PROMISE' | 'FOUNDATION' ] [ \s | $ ] ] / { @out[*-1] ~= ' ' ~ $l }
+        if @out and $l ~~ / ^ [ '#' | '-' [ \s | $ ] | [ 'WHEN' | 'ALWAYS' | 'PROTECTS' | 'CHANGES REQUIRE' | 'CHECKED WITH' | 'PROMISE' | 'FOUNDATION' ] [ \s | $ ] ] / { @out[*-1] ~= ' ' ~ $l }
         else { @out.push($l) }
     }
     @out;
@@ -200,7 +200,7 @@ sub wrap-words(Str $text, Int $width --> List) {
     my @lines;
     my $line = '';
     for $text.words -> $w {
-        if $line ne '' && $line.chars + 1 + $w.chars > $width { @lines.push($line); $line = $w }
+        if $line ne '' and $line.chars + 1 + $w.chars > $width { @lines.push($line); $line = $w }
         else { $line = $line eq '' ?? $w !! "$line $w" }
     }
     @lines.push($line) if $line ne '';
@@ -596,7 +596,7 @@ sub numbered-label(Str $label --> Bool) is export { so $label ~~ /^ \d+ [ \s* '-
 #| A name as the earlier clauses form wrote it, made whole under the
 #| domain: Git history still shows those names, and they stay retired.
 sub clauses-identity(Str $name, Str $domain --> Str) is export {
-    return $name if is-foundation-id($name) || $name.ends-with('.' ~ $domain) || $name.ends-with('.' ~ FOUNDATION-NAMESPACE);
+    return $name if is-foundation-id($name) or $name.ends-with('.' ~ $domain) or $name.ends-with('.' ~ FOUNDATION-NAMESPACE);
     $name ~ '.' ~ $domain;
 }
 
@@ -705,7 +705,7 @@ method !card($c) {
     self!check-the-fixed-values($card);
     my $name-problem  = self!check-the-name-is-whole($card);
     my $in-foundation = !$name-problem && is-foundation-id($card.name);
-    return self!judge-a-foundation-card($card, :$in-foundation) if $card.kind eq 'FOUNDATION' || $in-foundation;
+    return self!judge-a-foundation-card($card, :$in-foundation) if $card.kind eq 'FOUNDATION' or $in-foundation;
 
     self!check-the-name-is-free($card) unless $name-problem;
     self!check-it-takes-nothing-of-the-foundation($card);
@@ -751,7 +751,7 @@ method !gather-the-lines-of($field, Str $what, @statement, @items --> Int) {
 
 method !take-an-item($node, Int $line, Int $indent, Str $what, @items) {
     my $words = (~$node<text>).trim;
-    self!found($line, a-list-inside-a-list($what, $line)) if (~$node<indent>).chars > $indent || $words.starts-with('-');
+    self!found($line, a-list-inside-a-list($what, $line)) if (~$node<indent>).chars > $indent or $words.starts-with('-');
     self!found($line, an-empty-item($what, $line)) if $words eq '';
     @items.push: $words;
 }
@@ -766,10 +766,10 @@ sub continue-the-words(Str $words, @statement, @items) {
 #| A field is one statement or one flat list, never both and never empty;
 #| WHEN is always a statement, and CHANGES REQUIRE takes one value.
 method !check-the-shape-of-a-field(Str $label, Str $name, Int $line, Str $statement, @items) {
-    self!found($line, words-and-a-list($label, $name, $line))    if $statement ne '' && @items;
-    self!found($line, an-empty-field($label, $name, $line))      if $statement eq '' && !@items;
-    self!found($line, when-is-a-list($name, $line))              if @items && $label eq 'WHEN';
-    self!found($line, changes-require-is-a-list($name, $line))   if @items && $label eq 'CHANGES REQUIRE';
+    self!found($line, words-and-a-list($label, $name, $line))    if $statement ne '' and @items;
+    self!found($line, an-empty-field($label, $name, $line))      if $statement eq '' and not @items;
+    self!found($line, when-is-a-list($name, $line))              if @items and $label eq 'WHEN';
+    self!found($line, changes-require-is-a-list($name, $line))   if @items and $label eq 'CHANGES REQUIRE';
 }
 
 #| The five fields, in their order.
@@ -779,7 +779,7 @@ method !check-the-five-are-there(Written $card) {
     my @missing = @CARD-LABELS.grep({ !$card.wrote($_) });
     self!found($line, fields-missing($name, @missing, $line)) if @missing;
     my @places = $card.order.map({ my $label = $_; @CARD-LABELS.first(* eq $label, :k) });
-    self!found($line, fields-out-of-order($name, $line)) if @places.elems > 1 && @places ne @places.sort;
+    self!found($line, fields-out-of-order($name, $line)) if @places.elems > 1 and @places ne @places.sort;
 }
 
 #| CHANGES REQUIRE and CHECKED WITH take fixed values, and the second
@@ -790,10 +790,12 @@ method !check-the-fixed-values(Written $card) {
     my @checks = $card.checks;
     my @unknown-checks = $card.unknown-checks;
     self!found($card.line-of('CHANGES REQUIRE'), an-unknown-change($name, $change, CHANGE-FREE, CHANGE-SIGNED, CHANGE-FOUNDATION))
-        if $change.defined && !$card.change-is-known;
+        if $change.defined and not $card.change-is-known;
     self!found($card.line-of('CHECKED WITH'), an-unknown-check($name, @unknown-checks[0], CHECK-WARN, CHECK-BLOCK, CHECK-CANON))
         if @unknown-checks;
-    return unless $card.change-is-known && !@unknown-checks && @checks;
+    return unless $card.change-is-known;
+    return if @unknown-checks;
+    return unless @checks;
     return if @checks.join("\n") eq checks-for($change).join("\n");
     self!found($card.line-of('CHECKED WITH'),
         checks-do-not-follow($name, $change, checks-for($change), $card.line-of('CHECKED WITH'), :free($change eq CHANGE-FREE)));
@@ -845,7 +847,7 @@ method !check-the-name-is-free(Written $card) {
     my $line = $card.line;
     return self!found($line, a-name-the-foundation-keeps($name, FOUNDATION-NAMESPACE, foundation-ids(), $line)) if reserved-identity($name);
     return self!found($line, not-the-whole-name($name, 'PROMISE', $!domain, $line))
-        if $!domain.defined && !$name.ends-with('.' ~ $!domain);
+        if $!domain.defined and not $name.ends-with('.' ~ $!domain);
     return self!found($line, a-duplicate-promise($name, %!promise-seen{$name}, $line)) if %!promise-seen{$name}:exists;
     return self!found($line, a-withdrawn-name($name, $line)) if @!retired.first(* eq $name).defined;
     %!promise-seen{$name} = $line;

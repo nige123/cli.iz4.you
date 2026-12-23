@@ -45,7 +45,7 @@ sub welcome-length(--> Int) is export { less-motion() ?? WELCOME-STILL !! WELCOM
 #| Draw the welcome as it is at a moment, in milliseconds from its start.
 sub draw-welcome(Canvas $cv, Int $ms, Greeting $g) is export {
     $cv.clear;
-    return draw-brand($cv, $g)        if less-motion() || $ms >= WELCOME-BRAND;
+    return draw-brand($cv, $g)        if less-motion() or $ms >= WELCOME-BRAND;
     return                            if $ms < WELCOME-SHOWN;
     return draw-all-green($cv, $ms)   if $ms >= WELCOME-GREEN;
     draw-naming($cv, being-named($ms));

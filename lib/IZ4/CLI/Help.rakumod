@@ -185,7 +185,7 @@ sub row-below(@above, Int $i, Str $letter, Str $b --> List) {
 #| outright.
 sub pretty-on(--> Bool) is export {
     return %*ENV<IZ4_COLOR> eq '1' if (%*ENV<IZ4_COLOR> // '') eq any('0', '1');
-    return False if (%*ENV<NO_COLOR> // '') ne '' || (%*ENV<TERM> // '') eq 'dumb';
+    return False if (%*ENV<NO_COLOR> // '') ne '' or (%*ENV<TERM> // '') eq 'dumb';
     so $*OUT.t;
 }
 
@@ -211,7 +211,8 @@ sub mark-solid(%solid) is export { %SOLID = %solid }
 #| The state behind a name: held, promised, broken, unknown, or '' when the
 #| map does not know it.  True and False still mean held and promised.
 sub mark-state(Str $name --> Str) is export {
-    return '' unless %SOLID && (%SOLID{$name}:exists);
+    return '' unless %SOLID;
+    return '' unless (%SOLID{$name}:exists);
     my $v = %SOLID{$name};
     $v ~~ Bool ?? ($v ?? 'held' !! 'promised') !! ~$v;
 }

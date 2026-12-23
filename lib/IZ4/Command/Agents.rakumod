@@ -60,7 +60,7 @@ sub agent-install-command(Bool :$claude = False, Bool :$skill = False, Bool :$ho
     my $root = resolve-target($file).parent;
     head('agent install', TELL-AGENTS-HERE);
     write-the-entry-points($root, :$claude, :$skill);
-    fetch-a-driver-if-missing() if ($hooks // False) || $strict;
+    fetch-a-driver-if-missing() if ($hooks // False) or $strict;
 
     my $driver     = driver-binary();
     my $unwired    = a-harness-waits-unwired($driver, $root);
@@ -68,7 +68,7 @@ sub agent-install-command(Bool :$claude = False, Bool :$skill = False, Bool :$ho
     my $wire-hooks = $hooks // ($strict || $by-default);
     say ADVISORY-BY-DEFAULT if $by-default;
 
-    say-whose-job-hooks-are($root) if !$wire-hooks && !$hooks.defined && !$driver.defined;
+    say-whose-job-hooks-are($root) if not $wire-hooks and not $hooks.defined and not $driver.defined;
     my $wired = $wire-hooks ?? wire-the-hooks($driver, $root, :$strict) !! True;
     say '';
     say only-encourage(:hooks-wired($wire-hooks && $driver.defined));

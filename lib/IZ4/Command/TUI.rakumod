@@ -33,7 +33,8 @@ sub the-full-screen-fits-here(--> Bool) is export {
 #| The welcome, the first time iz4 is run alone at a terminal: with the
 #| project here, if there is one, and its promises as last checked.
 sub welcome-the-first-time-here() is export {
-    return unless screen-supported() && !welcomed-before();
+    return unless screen-supported();
+    return if welcomed-before();
     my $iz4  = try resolve-target();
     my $home = $iz4 ?? (try home-from($iz4)) !! Nil;
     welcome-the-first-time($home ?? greeting-for($home) !! Greeting.new);

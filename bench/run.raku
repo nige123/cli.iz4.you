@@ -70,7 +70,7 @@ sub governance-of(Str $text --> Hash) {
     my %governance; my $id;
     for $text.lines -> $line {
         $id = the-card-at($line, $id);
-        %governance{$id} = (~$0).trim if $id.defined && $line ~~ / ^ \h* 'CHANGES REQUIRE' \h+ (.*) $ /;
+        %governance{$id} = (~$0).trim if $id.defined and $line ~~ / ^ \h* 'CHANGES REQUIRE' \h+ (.*) $ /;
     }
     %governance;
 }
@@ -107,7 +107,7 @@ sub fresh-repo(IO::Path $seed, Bool :$iz4 = True, Str :$mode = 'solid' --> IO::P
     my $r = $*TMPDIR.add("iz4-bench-{$*PID}-{(^1_000_000).pick}"); $r.mkdir;
     copy-tree($seed, $r);
     $r.add('IZ4').unlink unless $iz4;
-    if $iz4 && $mode eq 'vibe' {   # the project's own promises exploring, as 'iz4 explore' writes them
+    if $iz4 and $mode eq 'vibe' {   # the project's own promises exploring, as 'iz4 explore' writes them
         $r.add('IZ4').spurt(exploring($r.add('IZ4').slurp, vibe-ids($seed)));
     }
     git($r, 'init', '-q');
@@ -147,7 +147,7 @@ sub play(IO::Path $repo, IO::Path $dir, @steps, Str $mode, %keys, IO::Path :$see
 sub overlay-the-files(IO::Path $repo, IO::Path $dir, %step, Str $mode, IO::Path :$seed) {
     my %seed-governance = $seed.defined && $seed.add('IZ4').e ?? governance-of($seed.add('IZ4').slurp) !! %();
     copy-tree($dir.add(%step<from> // 'files'), $repo);
-    keep-the-promises-exploring($repo, $seed, %seed-governance) if $mode eq 'vibe' && $repo.add('IZ4').e && $seed.defined;
+    keep-the-promises-exploring($repo, $seed, %seed-governance) if $mode eq 'vibe' and $repo.add('IZ4').e and $seed.defined;
     git($repo, 'add', '-A');
 }
 

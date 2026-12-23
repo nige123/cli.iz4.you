@@ -24,12 +24,13 @@ sub when-command(Str $which, Str $text, Str :$file) is export {
 sub protects-command(Str $which?, Str $text?, Str :$file, Bool :$replace = False) is export {
     my $path = resolve-target($file);
     cards-of($path);
-    user-error(PROTECTS-NEEDS-TWO) unless $which.defined && $text.defined;
+    user-error(PROTECTS-NEEDS-TWO) unless $which.defined;
+    user-error(PROTECTS-NEEDS-TWO) unless $text.defined;
 
     my $id  = which-invariant($path, $which);
     my $inv = check-doc($path).invariant($id);
-    user-error(no-such-invariant($which, display-name($path))) unless is-foundation-id($id) || $inv.defined;
-    user-error(RESTATES-ALWAYS) if !$replace && assess-because($inv.?text // '', $text) eq 'circular';
+    user-error(no-such-invariant($which, display-name($path))) if not is-foundation-id($id) and not $inv.defined;
+    user-error(RESTATES-ALWAYS) if not $replace and assess-because($inv.?text // '', $text) eq 'circular';
 
     set-because($path, $id, $text, :$replace);
     answer('protects', $id, [pretty(now-protects($id, $text))], [next-line('iz4 show invariant ' ~ $id.split('.')[0])]);
@@ -99,7 +100,7 @@ sub withdraw-command(Str $which, Str :$file, Bool :$force = False, Bool :$keep-t
     # what cannot happen is said first, before anything is shown
     withdraw-invariant($path, $id) if is-foundation-id($id);   # refuses, saying why, and writes nothing
     my $present = check-doc($path).invariant($id).defined;
-    user-error(WITHDRAWING-NEEDS-A-PERSON) if $present && !$force && !interactive();
+    user-error(WITHDRAWING-NEEDS-A-PERSON) if $present and not $force and not interactive();
 
     head('withdraw', $id);
     mark-held($path);
@@ -109,7 +110,7 @@ sub withdraw-command(Str $which, Str :$file, Bool :$force = False, Bool :$keep-t
     my %tests  = $present ?? withdrawal-tests($path, check-doc($path), $id) !! %( remove => [], shared => [], unsaved => [] );
     my @remove = $keep-tests ?? () !! @(%tests<remove>);
     my @kept   = $keep-tests ?? @(%tests<remove>) !! ();
-    return 0 unless $force || !$present || agrees-to-withdraw($id, :$name, :@remove);
+    return 0 if not $force and $present and not agrees-to-withdraw($id, :$name, :@remove);
 
     my $inv = withdraw-invariant($path, $id);
     say '';

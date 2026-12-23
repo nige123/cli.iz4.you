@@ -16,7 +16,7 @@ sub test-command(*@which, Str :$file, Str :$lang, Bool :$list = False, Bool :$dr
     my $root = $path.parent;
     my $doc  = check-doc($path);
     user-error("fix the errors 'iz4 check' reports first") if $doc.errors;
-    return list-the-evidence($doc, $path) if $list || !$doc.invariants;
+    return list-the-evidence($doc, $path) if $list or not $doc.invariants;
 
     my @only     = those-asked-for($doc, $path, @which);
     my $language = language-for($root, $lang);
@@ -31,7 +31,7 @@ sub test-command(*@which, Str :$file, Str :$lang, Bool :$list = False, Bool :$dr
 
     say-what-was-drafted($chunks, @drafted, $language, $drafts.seconds) if @drafted;
     say-what-was-scaffolded($chunks, @scaffolded, $language, :$asking)  if @scaffolded;
-    say-nothing-was-written($chunks, @only) unless @drafted || @scaffolded;
+    say-nothing-was-written($chunks, @only) if not @drafted and not @scaffolded;
     say '';
     say the-one-next-step(@drafted, @scaffolded);
     0;

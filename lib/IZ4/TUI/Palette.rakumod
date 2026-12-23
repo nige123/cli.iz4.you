@@ -24,8 +24,8 @@ sub shade-hex(Str $name --> Str) is export { (TUI-SHADES{$name} // ('',))[0] }
 sub colour-sgr(Str $name --> Str) is export {
     my @shade = |(TUI-SHADES{$name} // return '');
     my $depth = colour-depth();
-    return '38;2;' ~ @shade[0].comb(2).map({ :16($_) }).join(';') if $depth == 24 && @shade[0];
-    return "38;5;@shade[1]" if $depth >= 8 && @shade[1];
+    return '38;2;' ~ @shade[0].comb(2).map({ :16($_) }).join(';') if $depth == 24 and @shade[0];
+    return "38;5;@shade[1]" if $depth >= 8 and @shade[1];
     @shade[2];
 }
 

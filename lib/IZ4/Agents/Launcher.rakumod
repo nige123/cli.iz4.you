@@ -34,7 +34,7 @@ constant LAUNCHER-MIN-VERSION is export = '0.3.1';
 sub launcher-binary(--> Str) is export {
     # IZ4_NO_321=1 makes iz4 behave as if 321 were not installed, for the
     # installer's opt-out and for tests that pin iz4's own fallback.
-    return Str if (%*ENV<IZ4_NO_321> // '') ne '' && (%*ENV<IZ4_NO_321> // '') ne '0';
+    return Str if (%*ENV<IZ4_NO_321> // '') ne '' and (%*ENV<IZ4_NO_321> // '') ne '0';
     my @candidates;
     with %*ENV<IZ4_321> { @candidates.push($_) if $_.IO.f }
     @candidates.append: the-launcher-iz4-installed();
@@ -87,7 +87,7 @@ sub launcher-run(Str $bin, *@args, Str :$in = '', IO::Path :$cwd --> List) is ex
 #| The version 321 reports, or '' when it cannot be run or is not a 321.
 sub launcher-version(Str $bin --> Str) is export {
     my ($rc, $out, $) = try launcher-run($bin, 'version');
-    return '' if $! || $rc != 0;
+    return '' if $! or $rc != 0;
     my $line = $out.trim.lines.head // '';
     return '' unless $line ~~ /^ '321' \s+ (\d+ '.' \d+ ['.' \d+]?) /;
     ~$0;
@@ -100,7 +100,8 @@ sub parse-json(Str $text) { my $v = try Rakudo::Internals::JSON.from-json($text)
 sub launcher-prompt-package(Str $bin --> Str) is export {
     my @brief = version-at-least(launcher-version($bin), '0.5.0') ?? ('--brief',) !! ();
     my ($rc, $out, $err) = launcher-run($bin, |@brief, 'packages', 'builtin', 'prompt');
-    die no-prompt-package($err.trim || $out.trim) unless $rc == 0 && $out.trim;
+    die no-prompt-package($err.trim || $out.trim) unless $rc == 0;
+    die no-prompt-package($err.trim || $out.trim) unless $out.trim;
     $out.trim;
 }
 
@@ -204,7 +205,7 @@ constant NO-AGENT-RUNNER is export = no-agent-runner(LAUNCHER-RELEASES);
 sub ask-agent(Str $prompt, IO::Path :$root = $*CWD, Str :$cmd --> Str) is export {
     my $command = $cmd // %*ENV<IZ4_AGENT_CMD>;
     $command = Str if ($command // '').trim eq '';       # an empty command is no command
-    if !$command.defined {
+    if not $command.defined {
         with launcher-binary() { return ask-via-launcher($_, $prompt, :$root) }
         die NO-AGENT-RUNNER;
     }
@@ -242,7 +243,7 @@ sub launcher-latest-tag(--> Str) is export {
     return Str if $p.exitcode != 0;
     # the capture is read from the Match itself: inside a `with` block $0 is not the outer $/
     my $m = $body.match(/ '"tag_name"' \s* ':' \s* '"' (<-["]>+) '"' /);
-    return $m[0].Str if $m && $m[0].Str ~~ /^ 'v' \d/;
+    return $m[0].Str if $m and $m[0].Str ~~ /^ 'v' \d/;
     Str;
 }
 
@@ -256,7 +257,7 @@ sub digest-file(IO::Path $f --> Str) {
             my $o = $p.out.slurp(:close); $p.err.slurp(:close);
             $p.exitcode == 0 ?? $o.words.head !! Nil;
         };
-        return $hex.lc if $hex.defined && $hex ~~ /^ <[0..9 A..F a..f]> ** 64 $/;
+        return $hex.lc if $hex.defined and $hex ~~ /^ <[0..9 A..F a..f]> ** 64 $/;
     }
     '';
 }
@@ -293,11 +294,11 @@ sub launcher-install(IO::Path :$bin-dir!, Bool :$check = False --> Hash) is expo
     # A file named 321 that iz4 did not put there is somebody else's, even
     # when it is not a 321 this runtime can use: it is never replaced.
     return %( state => 'skipped', note => not-our-launcher($target) )
-        if ($target.e || $target.l) && !$ours;
+        if ($target.e or $target.l) and not $ours;
     my $asset = launcher-asset() // return %( state => 'failed', note => none-published-for($*KERNEL.name, $*KERNEL.hardware) );
     my $tag = launcher-latest-tag() // return %( state => 'failed', note => no-latest-release(LAUNCHER-RELEASES) );
     my $have = $target.e ?? launcher-version($target.Str) !! '';
-    return %( state => 'current', version => $have ) if $have ne '' && $tag eq "v$have";
+    return %( state => 'current', version => $have ) if $have ne '' and $tag eq "v$have";
     return %( state => $have ne '' ?? 'behind' !! 'missing', :$tag, version => $have ) if $check;
     my $base = launcher-release-base($tag);
     my $tmp = $*TMPDIR.add("iz4-321-{$*PID}-{(^1_000_000).pick}");
@@ -310,7 +311,8 @@ sub launcher-install(IO::Path :$bin-dir!, Bool :$check = False --> Hash) is expo
     }
     my $exp = $tmp.add("$asset.sha256").slurp.lc.match(/ <[0..9a..f]> ** 64 /);
     my $got = digest-file($tmp.add($asset));
-    return %( state => 'failed', note => the-checksum-did-not-match($asset) ) unless $exp.defined && ~$exp eq $got;
+    return %( state => 'failed', note => the-checksum-did-not-match($asset) ) unless $exp.defined;
+    return %( state => 'failed', note => the-checksum-did-not-match($asset) ) unless ~$exp eq $got;
     $tmp.add($asset).chmod(0o755);
     my $v = launcher-version($tmp.add($asset).Str);
     return %( state => 'failed', note => DOES-NOT-RUN-HERE ) if $v eq '';

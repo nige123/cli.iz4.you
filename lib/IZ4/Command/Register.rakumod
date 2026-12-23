@@ -189,7 +189,7 @@ sub report-command(Str :$file, Str :$release, Str :$run-id,
 #| The preview for a person names what goes; the document itself is what
 #| a program reads (--json, or a pipe).
 sub preview-the-report(%report, Str $body, Str :$name!, Bool :$json --> Int) {
-    if $json || !pretty-on() {
+    if $json or not pretty-on() {
         say $body;
         return 0;
     }

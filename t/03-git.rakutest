@@ -15,7 +15,7 @@ my ($rc, $out, $err) = diff-result($path);
 is $rc, 127, 'diff outside Git returns no-git code';
 like $err, /'No Git history'/, 'diff outside Git explains';
 
-if !have-git() {
+if not have-git() {
     skip 'git not available', 12;
     exit;
 }

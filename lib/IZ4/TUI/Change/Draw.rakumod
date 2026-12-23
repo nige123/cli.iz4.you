@@ -84,7 +84,8 @@ sub line-style(Str $line, Bool :$first --> Str) {
 }
 
 sub draw-walk-feedback(Canvas $cv, ChangeWalk $walk, Int $r, $now) {
-    return unless $walk.flash && $now - $walk.flash-at < TUI-FLASH-SECS;
+    return unless $walk.flash;
+    return unless $now - $walk.flash-at < TUI-FLASH-SECS;
     $cv.put($r, 1, fit($walk.flash, $cv.cols - 2), 'amber');
 }
 

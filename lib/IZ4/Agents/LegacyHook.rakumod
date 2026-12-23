@@ -81,7 +81,7 @@ sub on-session-start(IO::Path $iz4, %input --> List) is export {
 sub on-pre-edit(IO::Path $iz4, %input --> List) is export {
     return (ALLOW, '', '') if marked(%input, 'packet');
     my $file = (%input<tool_input><file_path> // %input<tool_input><path> // '').Str;
-    return (ALLOW, '', '') if $file && $file.IO.basename ~~ /:i ^ [readme|changelog|changes|license|licence|notes?] [\.\w+]? $ | \.md $ | \.txt $ /;
+    return (ALLOW, '', '') if $file and $file.IO.basename ~~ /:i ^ [readme|changelog|changes|license|licence|notes?] [\.\w+]? $ | \.md $ | \.txt $ /;
     my $packet = try packet-text(agent-packet($iz4));
     without $packet {
         return (ALLOW, '', the-hook-failed($!.message.lines.head));
@@ -97,11 +97,13 @@ sub on-stop(IO::Path $iz4, %input --> List) is export { (ALLOW, '', '') }
 #| The last assistant message in a Claude Code transcript (JSON lines),
 #| or an empty string when there is none to read.
 sub last-assistant-text(Str $path --> Str) is export {
-    return '' unless $path && $path.IO.f;
+    return '' unless $path;
+    return '' unless $path.IO.f;
     my $text = '';
     for $path.IO.lines -> $line {
         my $rec = try Rakudo::Internals::JSON.from-json($line);
-        next unless $rec ~~ Associative && ($rec<type> // '') eq 'assistant';
+        next unless $rec ~~ Associative;
+        next unless ($rec<type> // '') eq 'assistant';
         my $content = $rec<message><content> // $rec<content>;
         my @parts = $content ~~ Positional
             ?? $content.grep({ $_ ~~ Associative && ($_<type> // '') eq 'text' }).map(*<text>)
@@ -128,7 +130,8 @@ sub legacy-hooks(IO::Path :$root! --> List) is export {
     my $target = $root.add(LEGACY-SETTINGS);
     return () unless $target.f;
     my $parsed = try Rakudo::Internals::JSON.from-json($target.slurp);
-    return () unless $parsed ~~ Associative && $parsed<hooks> ~~ Associative;
+    return () unless $parsed ~~ Associative;
+    return () unless $parsed<hooks> ~~ Associative;
     my @commands = commands-wired-in($parsed<hooks>);
     LEGACY-EVENTS.grep(-> $event { @commands.first({ runs-the-hook($_, $event) }).defined }).List;
 }

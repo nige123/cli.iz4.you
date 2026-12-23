@@ -17,7 +17,7 @@ sub attempt(&body, Bool :$intent = False) is export {
     my $before = $intent ?? intent-digest() !! '';
 
     my $rc = body() // 0;
-    make-sure-of-enforcement() if $intent && $rc == 0 && intent-changed-since($before);
+    make-sure-of-enforcement() if $intent and $rc == 0 and intent-changed-since($before);
     exit $rc;
 
     CATCH {
@@ -52,7 +52,7 @@ sub refusal(Str $reason, Bool :$intent, Str :$before --> Str) {
 sub what-became-of-the-iz4(Str $before --> Str) {
     my $after    = intent-digest();
     my $creating = (@*ARGS[0] // '') eq 'init';
-    return $creating ?? "\nNo IZ4 was written." !! '' if $before eq '' && $after eq '';
+    return $creating ?? "\nNo IZ4 was written." !! '' if $before eq '' and $after eq '';
     return "\nThe IZ4 is unchanged." if $after eq $before;
     "\nThe IZ4 changed before this stopped: 'git diff IZ4' shows how.";
 }
@@ -87,7 +87,7 @@ sub activate-enforcement() {
     say '';
     say as-wired-and-read-back(%driver<version>);
     say "  $_" for driver-lines(%result<report>);
-    note ENFORCEMENT-INACTIVE if !%result<active>;
+    note ENFORCEMENT-INACTIVE if not %result<active>;
 }
 
 sub say-what-became-of-the-driver(%driver) {

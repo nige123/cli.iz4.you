@@ -99,7 +99,7 @@ sub install-agent-section(IO::Path $target, IO::Path :$root! --> Str) is export 
     my @lines = $text.lines;
     my ($s, $e) = marker-lines(@lines);   # scalars, not (@s, @e) := : Raku++ 3.26 flattens that binding
     my @s = @$s; my @e = @$e;
-    if !@s && !@e {
+    if not @s and not @e {
         my $sep = $text eq '' ?? '' !! ($text.ends-with("\n") ?? "\n" !! "\n\n");
         $target.spurt($text ~ $sep ~ $block ~ "\n");
         return 'installed';
@@ -119,8 +119,10 @@ sub section-status(IO::Path $target --> Str) is export {
     my @lines = $target.slurp.lines;
     my ($s, $e) = marker-lines(@lines);   # scalars, not (@s, @e) := : Raku++ 3.26 flattens that binding
     my @s = @$s; my @e = @$e;
-    return 'absent'    if !@s && !@e;
-    return 'malformed' unless @s == 1 && @e == 1 && @s[0] < @e[0];
+    return 'absent'    if not @s and not @e;
+    return 'malformed' unless @s == 1;
+    return 'malformed' unless @e == 1;
+    return 'malformed' unless @s[0] < @e[0];
     @lines[@s[0] .. @e[0]].join("\n") eq managed-block() ?? 'current' !! 'stale';
 }
 
@@ -221,7 +223,7 @@ sub skill-status(IO::Path :$root! --> Str) is export {
 #| statement about agent behaviour or software conformance.
 sub agent-status(IO::Path $iz4, IO::Path :$root! --> Hash) is export {
     my %iz4;
-    if $iz4.defined && $iz4.f {
+    if $iz4.defined and $iz4.f {
         my $doc = IZ4::Intent::Document.load($iz4);
         %iz4 =
             present  => True,

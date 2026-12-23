@@ -26,10 +26,11 @@ sub mark-welcomed() is export {
 #| until a key is pressed: what `iz4` alone shows the first time, before
 #| its help.  Only on a terminal that can show it, and only once.
 sub welcome-the-first-time(Greeting $g) is export {
-    return unless screen-supported() && !welcomed-before();
+    return unless screen-supported();
+    return if welcomed-before();
     my $term = Terminal.new;
     my ($rows, $cols) = $term.size;
-    return if ($rows // 0) < TUI-MIN-ROWS || ($cols // 0) < TUI-MIN-COLS;     # too small to be seen as meant
+    return if ($rows // 0) < TUI-MIN-ROWS or ($cols // 0) < TUI-MIN-COLS;     # too small to be seen as meant
     mark-welcomed();
     play-the-welcome($term, $g);
 }
@@ -43,7 +44,7 @@ sub play-the-welcome(Terminal $term, Greeting $g) {
     my $began = now;
     loop {
         my $ms = ((now - $began) * 1000).Int;
-        last if $keys.poll.defined || $ms >= welcome-length();      # any key ends it
+        last if $keys.poll.defined or $ms >= welcome-length();      # any key ends it
         draw-a-frame($term, $ms, $g);
         sleep TUI-FRAME;
     }

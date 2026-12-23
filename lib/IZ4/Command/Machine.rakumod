@@ -62,7 +62,7 @@ sub add-what-the-name-settles(%result, Str $name, IO::Path $path, Str :$when!, S
         %result<ok> = False;
     }
     %result<digest> = sha256-text(canonical-card($id, $when.trim, ($always.trim,), ($protects.trim,)))
-        if $always.trim ne '' && $when.trim ne '';
+        if $always.trim ne '' and $when.trim ne '';
 }
 
 #| Nothing when the name is free to use; else the reason, in iz4's words.

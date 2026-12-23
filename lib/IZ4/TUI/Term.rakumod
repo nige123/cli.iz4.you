@@ -87,7 +87,7 @@ class Canvas is export {
 
     #| Write text at (row, column) in a style.  Returns the column after it.
     method put(Int $r, Int $c is copy, Str $text, Str $style = '' --> Int) {
-        return $c if $r < 0 || $r >= $!rows || $c < 0;
+        return $c if $r < 0 or $r >= $!rows or $c < 0;
         for $text.comb -> $ch {
             my $w = cell-width($ch);
             last if $c + $w > $!cols;
@@ -106,7 +106,7 @@ class Canvas is export {
 
     #| A row faded, as behind a pop-up or as the welcome gives way.
     method fade(Int $r) {
-        return if $r < 0 || $r >= $!rows;
+        return if $r < 0 or $r >= $!rows;
         @!st[$r] = @!st[$r].map({ $_ eq '' ?? 'dim' !! $_.contains('dim') ?? $_ !! "$_+dim" }).Array;
     }
 
@@ -127,7 +127,7 @@ class Canvas is export {
             my $ch = @!ch[$r][$c];
             next if $ch eq '';
             my $st = @!st[$r][$c];
-            if !$cur.defined || $st ne $cur { $out ~= sgr($st, $colour); $cur = $st }
+            if not $cur.defined or $st ne $cur { $out ~= sgr($st, $colour); $cur = $st }
             $out ~= $ch;
         }
         $out ~ "\e[0m";
@@ -187,7 +187,7 @@ sub escape-key(Blob $b, Int $i --> List) {
     my $y = $b[$i + 1];
     return (Key.new(:name<esc>), 1) unless $y == 0x5b || $y == 0x4f;     # CSI or SS3
     my $j = $i + 2;
-    $j++ while $j < $b.elems && ($b[$j] ~~ 0x30..0x3f);
+    $j++ while $j < $b.elems and ($b[$j] ~~ 0x30..0x3f);
     return (Key, 0) if $j >= $b.elems;
     my $params = $b.subbuf($i + 2, $j - $i - 2).decode('latin1');
     my $name = do given $b[$j].chr {
@@ -241,7 +241,7 @@ class Terminal is export {
     method size(--> List) {
         my $p = run 'stty', 'size', :in($*IN), :out, :err;
         my @n = $p.out.slurp(:close).words;
-        ($!rows, $!cols) = @n».Int if @n == 2 && @n.all > 0;
+        ($!rows, $!cols) = @n».Int if @n == 2 and @n.all > 0;
         ($!rows, $!cols);
     }
 

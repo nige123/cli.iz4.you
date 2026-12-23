@@ -148,7 +148,7 @@ for (%with, %without) -> %env {
         my $name = @argv.grep({ !.starts-with('--action') }).join(' ');
         ok $rc == any(0, 1, 2, 3, 4) && !$err.contains('Usage:') && !($err ~ $out).contains('No such method') && !($err ~ $out).contains('Undefined routine'),
             "core command 'iz4 $name' runs $which (exit $rc)" or diag "$out\n$err";
-        if !%env<IZ4_NO_321> {
+        if not %env<IZ4_NO_321> {
             nok driver-was-run(), "and 'iz4 $name' never ran 321" or diag $log.slurp;
             forget;
         }

@@ -82,7 +82,7 @@ class Session is export {
     # ------------------------------------------------------------ the welcome
 
     method !begin-welcome() {
-        return unless $!welcome || $!demo || !welcomed-before();
+        return if not $!welcome and not $!demo and welcomed-before();
         ready-the-welcome();
         $!welcome-began = now;
         mark-welcomed() unless $!demo;
@@ -95,7 +95,7 @@ class Session is export {
     method !draw() {
         ($!term.size, $!sized-at = now) if now - $!sized-at > 0.5;
         my $cv = Canvas.new(:rows($!term.rows), :cols($!term.cols));
-        return self!say-too-small($cv) if $cv.rows < TUI-MIN-ROWS || $cv.cols < TUI-MIN-COLS;
+        return self!say-too-small($cv) if $cv.rows < TUI-MIN-ROWS or $cv.cols < TUI-MIN-COLS;
         my $ms = self!welcome-ms;
         return self!draw-the-welcome($cv, $ms) if $ms < welcome-length();
         given $!screen {
@@ -126,7 +126,7 @@ class Session is export {
     # ------------------------------------------------------------ the keys
 
     method !take-the-keys() {
-        while !$!leaving && $!keys.poll -> $key { self!take($key) }
+        while not $!leaving and $!keys.poll -> $key { self!take($key) }
     }
 
     #| One key.  While the welcome plays, any key ends it and does nothing else.
@@ -222,14 +222,15 @@ class Session is export {
     #| Read the staged change in the background, its tests run as the gate
     #| runs them; the walk begins when it is read.
     method !read-the-change() {
-        return if $!work || $!reading;
+        return if $!work or $!reading;
         my ($iz4, $domain) = ($!iz4, $!home.domain);
         $!home.running = 'change';
         $!reading = start { walk-the-change($iz4, :$domain) };
     }
 
     method !see-if-the-change-is-read() {
-        return unless $!reading && $!reading.status !~~ Planned;
+        return unless $!reading;
+        return unless $!reading.status !~~ Planned;
         my $read = $!reading;
         ($!reading, $!home.running) = (Nil, '');
         return $!home.say("? The change could not be read: {$read.cause.message}") if $read.status ~~ Broken;
@@ -318,7 +319,7 @@ class Session is export {
     #| Run one promise's tests, or every test, in the background.
     method !run-tests(ShownPromise $p) {
         return if $!work;
-        return $!home.say(NO-TEST-TO-RUN) if $p.defined && !$p.has-test;
+        return $!home.say(NO-TEST-TO-RUN) if $p.defined and not $p.has-test;
         my $iz4 = $!iz4;
         $!work-on = $p.defined ?? $p.name !! '*';
         $!home.running = $p.defined ?? $p.test !! '*';
@@ -326,7 +327,8 @@ class Session is export {
     }
 
     method !see-if-the-work-is-done() {
-        return unless $!work && $!work.status !~~ Planned;
+        return unless $!work;
+        return unless $!work.status !~~ Planned;
         my @checks = $!work.status ~~ Kept ?? $!work.result.list !! ();
         my $about  = $!work-on;
         ($!work, $!work-on) = (Nil, '');
@@ -346,7 +348,9 @@ class Session is export {
     }
 
     method !move-the-demo-on() {
-        return unless $!demo && !$!home.paused && !$!welcome-began.defined;
+        return unless $!demo;
+        return if $!home.paused;
+        return if $!welcome-began.defined;
         self!to-scene($!scene + 1) if now - $!scene-at > DEMO-SCENE-SECS && $!scene < demo-scenes() - 1;
     }
 
@@ -373,7 +377,7 @@ sub sign-in-the-terminal(ChangeWalk $walk) {
 #| The line that says what a run of tests showed: about one promise, or
 #| about them all.  It says only what ran.
 sub what-the-run-showed(Home $home, Str $about, @checks --> Str) {
-    return all-held(+$home.promises, :just-now) if $home.all-held && @checks;
+    return all-held(+$home.promises, :just-now) if $home.all-held and @checks;
     my $p = $home.promises.first(*.name eq $about) // return n-checked(@checks);
     my %check = @checks.first({ .<file> eq $p.test }) // return not-assessed($p.name, 'its test did not run');
     given %check<outcome> {

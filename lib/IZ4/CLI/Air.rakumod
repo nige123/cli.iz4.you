@@ -15,13 +15,13 @@ class Air is IO::Handle {
     method WRITE(Blob:D $data --> True) {
         my $s = $data.decode;
         # a live line that is wiped again leaves nothing on the screen: it starts no chunk
-        if !$!started && $s.starts-with("\r") { $!inner.print($s); return True }
+        if not $!started and $s.starts-with("\r") { $!inner.print($s); return True }
         unless $!started { $!started = True; $!inner.print("\n") unless $s.starts-with("\n") }
         $!tail = ($!tail ~ $s).substr(* - 2 max 0);
         $!inner.print($s);
         True;
     }
-    method settle() { $!inner.print("\n") if $!started && !$!tail.ends-with("\n\n"); $!inner.flush }
+    method settle() { $!inner.print("\n") if $!started and not $!tail.ends-with("\n\n"); $!inner.flush }
     method flush() { $!inner.flush }
     method t() { $!inner.t }
 }

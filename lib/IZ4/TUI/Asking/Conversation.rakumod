@@ -73,14 +73,14 @@ class Conversation is export {
         my $said = $!typed;
         @!told.push: ['you', $said eq '' ?? '(enter)' !! $said];
         ($!typed, $!question) = ('', '');
-        %!words-for{$!stage} = $said if $said ne '' && !$!yes-or-no && $!stage eq any(<when always protects>);
+        %!words-for{$!stage} = $said if $said ne '' and not $!yes-or-no and $!stage eq any(<when always protects>);
         return self!name-it($said) if $!stage eq 'name';
         $!answers.send($said);
     }
 
     #| The person leaves the promise out, whatever is being asked.
     method leave() {
-        return self!over(NOTHING-ADDED-HERE) if $!stage eq 'name' || !$!coaching;
+        return self!over(NOTHING-ADDED-HERE) if $!stage eq 'name' or not $!coaching;
         $!answers.send(X::Left.new);
     }
 
@@ -89,8 +89,8 @@ class Conversation is export {
     method !hear(Str $text) {
         @!told.push: ['coach', $_] for $text.lines.grep(*.trim ne '');
         $!stage = 'when'     if $text.contains(WHICH-SITUATIONS-EXACTLY);
-        $!stage = 'always'   if $text.starts-with('When ') && $text.contains('what must remain true');
-        $!stage = 'protects' if $text.contains(THAT-RESTATES-ALWAYS) || $text.starts-with(NOTHING-PROTECTED);
+        $!stage = 'always'   if $text.starts-with('When ') and $text.contains('what must remain true');
+        $!stage = 'protects' if $text.contains(THAT-RESTATES-ALWAYS) or $text.starts-with(NOTHING-PROTECTED);
     }
 
     #| A question.  Its words stay as the coach put them, but for the
@@ -166,7 +166,7 @@ sub stage-of-the-question(Str $prompt, Str $was --> Str) {
     return 'when'     if $prompt.contains(REACH-QUESTION);
     return 'protects' if $prompt.starts-with('PROTECTS:');
     return 'confirm'  if $prompt.starts-with('Add it as');
-    return $was       if $prompt.trim eq '>' || $was eq 'protects';
+    return $was       if $prompt.trim eq '>' or $was eq 'protects';
     $was eq 'when' ?? 'always' !! $was;
 }
 

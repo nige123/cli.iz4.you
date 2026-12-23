@@ -91,7 +91,7 @@ sub print-one-record(IO::Path $path, Str $which --> Int) {
 #| 'iz4 show', 'iz4 show PART' and 'iz4 show FILE PART': the file, or one part of it.
 sub show-command(Str $a?, Str $b?, Bool :brief($brief-flag) = False) is export {
     my ($file, $part) = $a.defined && looks-like-file($a) ?? ($a, $b) !! (Str, $a);
-    user-error("too many arguments") if $b.defined && !$file.defined;
+    user-error("too many arguments") if $b.defined and not $file.defined;
     my $path = resolve-target($file);
     # the pipeline form is the text itself, never dressed
     if brief-wanted($brief-flag) { print show-text($path, $part); return 0 }

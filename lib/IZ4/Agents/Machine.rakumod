@@ -215,7 +215,7 @@ sub check-action(%action, IO::Path :$dir = $*CWD --> Hash) is export {
 #| 1. The IZ4 itself is about to change: that is a person's to agree to.
 sub it-changes-the-iz4(%action, IO::Path $iz4, IZ4::Intent::Document $doc, Str :$operation, Str :$rel, Bool :$mutates) {
     my $command = ((%action<parameters> // %())<command> // '').Str;
-    return Nil unless ($mutates && is-iz4-path($rel)) || ($command ne '' && command-mutates-iz4($command));
+    return Nil if not ($mutates && is-iz4-path($rel)) and not ($command ne '' && command-mutates-iz4($command));
     my $what = is-iz4-path($rel) ?? $rel !! ROOT-NAME;
     result-doc('action', NEEDS-HUMAN,
         it-changes-the-intent($what),
@@ -232,7 +232,8 @@ sub it-changes-the-iz4(%action, IO::Path $iz4, IZ4::Intent::Document $doc, Str :
 
 #| 2. A test that names an invariant is about to change.
 sub it-changes-a-protecting-test(IO::Path $iz4, IZ4::Intent::Document $doc, Str :$operation, Str :$rel, Bool :$mutates) {
-    return Nil unless $mutates && $rel ne '';
+    return Nil unless $mutates;
+    return Nil if $rel eq '';
     my %evidence = evidence-for($doc, $iz4.parent);
     my @protects = %evidence<files>.pairs.grep({ .value.map(*.Str).grep($rel) }).map(*.key).sort;
     return Nil unless @protects;
@@ -305,7 +306,8 @@ sub settled-base(IO::Path $root, Str $base, IO::Path :$approval-file, IO::Path :
         last if $prc != 0;
         my %g = run-gate($root, :candidate($commit), :base($parent.trim), :enforce, :!checks, :$approval-file, :$approvers);
         my $status = (%g<approval> // {})<status> // '';
-        last unless $status eq 'valid' | 'not-needed' && %g<outcome> ne 'blocked';
+        last unless $status eq 'valid' | 'not-needed';
+        last if %g<outcome> eq 'blocked';
         @settled.push: %( :$commit, approval => $status, outcome => %g<outcome>, changes => %g<changes> );
         $from = $commit-tree;
     }
@@ -331,7 +333,7 @@ sub gate-for-the-worktree(IO::Path $root, Str :$base, Bool :$checks, Int :$timeo
         !! ($base, ());
     my %r = run-gate($root, :candidate($tree), :base($from // ($rc == 0 ?? 'HEAD' !! 'none')), :enforce, :$checks, :$timeout,
                      :$check-cmd, :$approval-file, :$approvers);
-    if $settle && $base.defined { %r<turn_base> = $base; %r<settled> = @$settled.Array }
+    if $settle and $base.defined { %r<turn_base> = $base; %r<settled> = @$settled.Array }
     # A tree has no parent, so the agreement must name its base.
     my $base-ref = %r<base_ref> eq 'none' ?? 'none' !! %r<base_ref>;
     %r<next> = %r<next>.map({ .starts-with('iz4 approve --candidate=') && !.contains('--base=')
@@ -563,7 +565,8 @@ sub draft-check(Str :$reach = '', Str :$rule = '', Str :$because = '' --> Hash) 
         findings => @findings.Array,
         ok       => !@findings.first({ .<level> eq 'ask' }),
         note     => QUESTIONS-NOT-A-VERDICT;
-    return %r unless $when ne '' && $always ne '';
+    return %r if $when eq '';
+    return %r if $always eq '';
     %r<reads> = how-it-reads($when, $always, $protects);
     %r<lines> = card-lines('PROMISE', 'name', $when, ($always,), ($protects,), CHANGE-FREE).Array;
     %r;
@@ -609,12 +612,12 @@ sub questions-about-protects(Str $protects, Str $always --> List) {
     return (finding('PROTECTS', 'empty', 'ask', PROTECTS-QUESTION ~ ' ' ~ NOTHING-PROTECTED),) if $protects eq '';
     my @findings;
     @findings.push: finding('PROTECTS', 'circular', 'ask', THAT-RESTATES-ALWAYS)
-        if $always ne '' && assess-because($always, $protects) eq 'circular';
+        if $always ne '' and assess-because($always, $protects) eq 'circular';
     @findings.push: finding('PROTECTS', 'condition', 'ask', NO-CONDITION-IN-PROTECTS)
         if $protects ~~ /:i ^ [ 'unless' | 'except' | 'only if' | 'only when' | 'provided' ] <|w> /;
     @findings.push: finding('PROTECTS', 'long', 'note', too-many-words(draft-words($protects), 'PROTECTS', DRAFT-BECAUSE-WORDS))
         if too-long($protects, DRAFT-BECAUSE-WORDS);
     @findings.push: finding('PROTECTS', 'sentence', 'note', PROTECTS-IS-WHOSE-WHAT)
-        if $protects ~~ /:i ^ [ 'because' | 'so that' | 'it ' | 'this ' | 'we ' | 'the system ' ] / || $protects ~~ / <|w> [ 'must' | 'should' | 'never' | 'always' ] <|w> /;
+        if $protects ~~ /:i ^ [ 'because' | 'so that' | 'it ' | 'this ' | 'we ' | 'the system ' ] / or $protects ~~ / <|w> [ 'must' | 'should' | 'never' | 'always' ] <|w> /;
     @findings.List;
 }

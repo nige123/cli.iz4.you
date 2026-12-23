@@ -126,15 +126,15 @@ class Wiring is export {
 
         my @next;
         @next.push('iz4 init')  unless $present;
-        @next.push('iz4 check') if $present && !%iz4<valid>;
-        @next.push('321 iz4 install') if $want-hooks && $present;
+        @next.push('iz4 check') if $present and not %iz4<valid>;
+        @next.push('321 iz4 install') if $want-hooks and $present;
         @next.push("install 321 {DRIVER-MIN-VERSION} or later (the environment driver), then: 321 iz4 install")
-            if $want-driver && $present;
+            if $want-driver and $present;
         for expected-integrations(:root($!root)) -> $file {          # the Claude entry points only where Claude is used
             my $status = %!status<integrations>{$file};
             @next.push(integration-next($file, $status)) unless $status eq 'current';
         }
-        @next.push('321 iz4 install') if $want-hooks && !$present;
+        @next.push('321 iz4 install') if $want-hooks and not $present;
         @next.List;
     }
 }

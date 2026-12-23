@@ -125,7 +125,7 @@ sub two-revisions(IO::Path $root, Str $candidate, Str $base --> Hash) {
 #| when 'none' is asked for, else its first parent, and nothing for a root
 #| commit.
 sub the-base-of(IO::Path $root, Str $candidate, Str $base --> Hash) {
-    return %( base_ref => 'none' ) if $base.defined && $base eq 'none';
+    return %( base_ref => 'none' ) if $base.defined and $base eq 'none';
     if $base.defined {
         my $tree = tree-of($root, $base) // gate-error(not-a-revision-here('base', $base));
         return %( base => $tree, base_ref => $base );
@@ -151,7 +151,7 @@ sub unstaged-of(IO::Path $root, @paths --> List) is export {
 
 #| The tree to compare from: the base, or the empty tree when there is none.
 sub from-tree(IO::Path $root, Str $base --> Str) {
-    return $base if $base.defined && $base ne 'none' && $base ne '';
+    return $base if $base.defined and $base ne 'none' and $base ne '';
     my ($rc, $out, $) = g($root, 'hash-object', '-t', 'tree', '/dev/null');
     $out.trim;
 }
@@ -184,7 +184,7 @@ sub unstaged-words(@paths --> Str) is export {
 #| history of its own: the repository is then HEAD's, as for a staged change.
 sub root-commit(IO::Path $root, Str $rev --> Str) {
     my ($rc, $out, $) = g($root, 'rev-list', '--max-parents=0', $rev);
-    ($rc, $out, $) = g($root, 'rev-list', '--max-parents=0', 'HEAD') if ($rc != 0 || $out.trim eq '') && $rev ne 'HEAD';
+    ($rc, $out, $) = g($root, 'rev-list', '--max-parents=0', 'HEAD') if ($rc != 0 or $out.trim eq '') and $rev ne 'HEAD';
     $rc == 0 && $out.trim ne '' ?? $out.lines.sort.head.trim !! 'unborn';
 }
 
@@ -294,7 +294,8 @@ sub by-identity(@ids --> List) { @ids.sort.List }
 #| The same name is the same invariant.
 sub correspondence(IZ4::Intent::Document $base, IZ4::Intent::Document $cand --> Hash) is export {
     my %m;
-    return %m unless $base.defined && $cand.defined;
+    return %m unless $base.defined;
+    return %m unless $cand.defined;
     my @b = $base.invariants.grep(*.id.defined);
     my @c = $cand.invariants.grep(*.id.defined);
     for @b -> $old { %m{$old.id} = $old.id if @c.first({ .id eq $old.id }).defined }
@@ -316,14 +317,14 @@ sub commitment-changes(IZ4::Intent::Document $was, IZ4::Intent::Document $cand, 
     # Arriving at cards from a form nothing here reads is one change a person
     # agrees to, and every promise is put to them, as there is no before to
     # compare it with.
-    if $was.defined && $was.form eq 'card' && $cand.form eq 'earlier' {
+    if $was.defined and $was.form eq 'card' and $cand.form eq 'earlier' {
         @changes.push: %( kind   => 'format-regressed',
                           detail => BACK-TO-AN-EARLIER-FORM );
         return @changes;
     }
     my $migrating = $was.defined && $was.form eq 'earlier' && $cand.form eq 'card';
     my $base = $migrating ?? IZ4::Intent::Document !! $was;
-    @changes.push: the-move-to-cards() if $migrating && $cand.foundation-intact;
+    @changes.push: the-move-to-cards() if $migrating and $cand.foundation-intact;
     @changes.push: %( kind => 'invalid', detail => $cand.errors.map(*.Str).join('; ') ) unless $cand.ok;
     @changes.push: %( kind => 'foundation', detail => $cand.foundation-status ) unless $cand.foundation-intact;
     @changes.append: changes-of-purpose-and-people($base, $cand);
@@ -462,7 +463,7 @@ sub extended-only(Str $old, Str $new --> Bool) {
     my $i = 0;
     my @runs; my @run;
     for @n -> $l {
-        if $i < @o && $l eq @o[$i] { $i++; @runs.push(@run.List) if @run; @run = (); }
+        if $i < @o and $l eq @o[$i] { $i++; @runs.push(@run.List) if @run; @run = (); }
         else { @run.push($l) }
     }
     @runs.push(@run.List) if @run;
@@ -574,7 +575,7 @@ sub text-of(Blob $b --> Str) { (try $b.decode('utf8')) // $b.decode('latin-1') }
 #| 'timeout' would have made of it.
 sub have-command(Str $name --> Bool) is export {
     my @suffix = $*DISTRO.is-win ?? ('', '.exe', '.cmd', '.bat') !! ('',);
-    if $name.contains('/') || $name.contains('\\') {
+    if $name.contains('/') or $name.contains('\\') {
         return so @suffix.grep({ ($name ~ $_).IO.f });     # grep, not first: the matching suffix may be ''
     }
     my $sep = $*DISTRO.is-win ?? ';' !! ':';
@@ -676,9 +677,9 @@ sub run-one-test(Str $file, IO::Path $dir, :@invariants, Str :$cmd, Str :$langua
 #| What a finished run shows: it timed out, it could not start, or it
 #| passed or failed, with what it said.
 sub how-it-went(Int $exit, Str $out, Str $err, Str :$command!, Bool :$has-timeout, Int :$timeout --> Hash) {
-    return %( outcome => 'timeout', detail => no-result-within($timeout) ) if $has-timeout && $exit == 124;
+    return %( outcome => 'timeout', detail => no-result-within($timeout) ) if $has-timeout and $exit == 124;
     return %( outcome => 'unassessed', detail => could-not-run($command, $err.trim.lines.head // 'not found') )
-        if $exit == 127 || ($exit != 0 && $out eq '' && $err.contains('not found'));
+        if $exit == 127 or ($exit != 0 and $out eq '' and $err.contains('not found'));
     # the test never ran: its environment is incomplete.  That is a gap in
     # what the gate could look at, not a finding about the code.
     my $missing = $exit != 0 ?? missing-dependency($err ~ $out) !! Str;
@@ -718,7 +719,7 @@ sub run-the-failures-again-alone(@results, &check-one, &tell) {
 #| collide says 'git config iz4.jobs 1' once, and every command honours it.
 sub check-jobs(IO::Path :$root, Int :$default = GATE-JOBS --> Int) is export {
     my $j = %*ENV<IZ4_JOBS> // '';
-    if $root.defined && !($j ~~ /^ \d+ $/ && $j > 0) {
+    if $root.defined and not ($j ~~ /^ \d+ $/ and $j > 0) {
         my ($rc, $out, $) = git($root.add(ROOT-NAME), 'config', '--get', 'iz4.jobs');
         $j = $rc == 0 ?? $out.trim !! '';
     }
@@ -876,22 +877,24 @@ sub find-signer(IO::Path $root, IO::Path :$approvers --> Hash) is export {
     my $anchor = $root.add(ROOT-NAME);
     my ($rc, $key, $) = git($anchor, 'config', 'iz4.approveKey');
     my ($rc2, $as, $) = git($anchor, 'config', 'iz4.approveAs');
-    if $rc == 0 && $rc2 == 0 && $key.trim ne '' && $as.trim ne '' && home-path($key.trim).f {
+    if $rc == 0 and $rc2 == 0 and $key.trim ne '' and $as.trim ne '' and home-path($key.trim).f {
         return %( key => home-path($key.trim), by => $as.trim, found => 'as last time' );
     }
     my $file = approvers-file($approvers);
     my $dir  = (%*ENV<IZ4_SSH_DIR> // '') ne '' ?? %*ENV<IZ4_SSH_DIR>.IO !! $*HOME.add('.ssh');
-    return %() unless $file.defined && $file.f && $dir.d;
+    return %() unless $file.defined;
+    return %() unless $file.f;
+    return %() unless $dir.d;
     my %listed;                     # public key => the name it is listed under
     for $file.lines.grep({ .trim ne '' && !.starts-with('#') }) -> $l {
         my @w = $l.words;
         my $at = @w.first({ .starts-with('ssh-') || .starts-with('ecdsa-') || .starts-with('sk-') }, :k);
-        %listed{@w[$at + 1]} //= @w[0].split(',')[0] if $at.defined && @w[$at + 1].defined;
+        %listed{@w[$at + 1]} //= @w[0].split(',')[0] if $at.defined and @w[$at + 1].defined;
     }
     for $dir.dir.grep({ .f && .extension ne 'pub' }).sort(*.basename) -> $k {
         next unless (try $k.lines.head // '') ~~ / 'PRIVATE KEY' /;
         my $pub = public-half($k);
-        return %( key => $k, by => %listed{$pub}, found => "listed in {$file}" ) if $pub ne '' && (%listed{$pub}:exists);
+        return %( key => $k, by => %listed{$pub}, found => "listed in {$file}" ) if $pub ne '' and (%listed{$pub}:exists);
     }
     %();
 }
@@ -1046,7 +1049,7 @@ class Governance {
     #| its people, its form) follows the file.
     method level-of(%change --> Str) {
         # a base nothing here reads may have promised anything: its candidate cannot lower that by moving to cards
-        return 'solid' if $!base.defined && $!base.form eq 'earlier';
+        return 'solid' if $!base.defined and $!base.form eq 'earlier';
         return self.of-the-file unless %change<id>.defined;
         # a promise new to the base is held to what its own card asks: an established one waits for a yes
         my $new-to-the-base = %change<kind> eq 'added' && self!reads($!candidate)
@@ -1118,7 +1121,7 @@ class Judgement {
 
     method outcome(Bool :$agreed = False --> Str) {
         return 'blocked'            if self.blocks;
-        return 'agreement-required' if self.wants-a-yes && !$agreed;
+        return 'agreement-required' if self.wants-a-yes and not $agreed;
         return 'unassessed'         if self.is-unassessed;
         'pass';
     }
@@ -1128,7 +1131,7 @@ class Judgement {
     method noticed() {
         my %counts = changes => self.settled.elems, failing => self.soft.elems;
         return (vibe => %counts) if self.exploring;
-        return (settling => %counts) if self.soft || self.settled;
+        return (settling => %counts) if self.soft or self.settled;
         Nil;
     }
 
@@ -1136,7 +1139,7 @@ class Judgement {
         my @soft    = self.soft;
         my $skipped = $!skipped;
         my @notes;
-        @notes.push: failing-while-exploring(@soft.map(*<file>)) if @soft && !self.exploring;
+        @notes.push: failing-while-exploring(@soft.map(*<file>)) if @soft and not self.exploring;
         @notes.push: checks-not-run($skipped) if $skipped;
         @notes.List;
     }
@@ -1154,7 +1157,7 @@ sub run-gate(IO::Path $root, Bool :$staged = False, Str :$base, Str :$candidate,
     my $base-doc = $base-src.defined ?? IZ4::Intent::Document.parse($base-src) !! IZ4::Intent::Document;
     my $cand-doc = $cand-src.defined ?? IZ4::Intent::Document.parse($cand-src) !! IZ4::Intent::Document;
     my %r = the-result-begins(%snap, $base-doc, $cand-doc, :$enforce);
-    return nothing-is-committed-to-here(%r, %snap, $root) unless $cand-doc.defined || $base-doc.defined;
+    return nothing-is-committed-to-here(%r, %snap, $root) if not $cand-doc.defined and not $base-doc.defined;
 
     my $governance  = Governance.new(:base($base-doc), :candidate($cand-doc));
     my @changes     = |commitment-changes($base-doc, $cand-doc, :base-source($base-src // '')), |governance-changes($base-doc, $cand-doc);
@@ -1227,7 +1230,10 @@ sub nothing-is-committed-to-here(%r, %snap, IO::Path $root --> Hash) {
 
 #| One promise's governance, raised or lowered, by the words on its card.
 sub governance-changes($base-doc, $cand-doc --> List) {
-    return () unless $base-doc.defined && $cand-doc.defined && $base-doc.ok && $cand-doc.ok;
+    return () unless $base-doc.defined;
+    return () unless $cand-doc.defined;
+    return () unless $base-doc.ok;
+    return () unless $cand-doc.ok;
     my @changes;
     for $cand-doc.invariants.grep(*.id.defined) -> $inv {
         my $old = $base-doc.invariant($inv.id) // next;
@@ -1266,7 +1272,7 @@ sub what-the-trees-show(IO::Path $root, %snap, $base-doc, $cand-doc, Bool :$chec
         ?? +evidence-for($cand-doc, $cand-dir)<state>.values.grep(* eq 'named') !! 0;
     my @checks;
     my $linked = 0;
-    if $checks && $named {
+    if $checks and $named {
         rm-tree($cand-dir);
         $cand-dir = export-tree($root, %snap<candidate>);
         $linked   = link-environment($root, $cand-dir);
@@ -1293,7 +1299,8 @@ sub touched-by-the-change(IO::Path $root, %snap, $cand-doc --> List) {
 #| Where the approval for this change stands: not needed, missing, or
 #| checked against this exact proposal.
 sub how-the-approval-stands(%approval, %snap, Str $digest, Bool :$asked, Bool :$blocked, IO::Path :$approvers, Bool :$enforce --> Hash) {
-    return %( status => ($blocked ?? 'not-applicable' !! 'not-needed') ) unless $asked && !$blocked;
+    return %( status => ($blocked ?? 'not-applicable' !! 'not-needed') ) unless $asked;
+    return %( status => ($blocked ?? 'not-applicable' !! 'not-needed') ) if $blocked;
     return %( status => 'missing', level => 'none', reasons => (NO-APPROVAL-FOR-THIS,).List ) unless %approval;
     my %verdict = validate-approval(%approval, %snap, $digest, :$approvers, :$enforce);
     %(
@@ -1379,12 +1386,14 @@ sub gate-hook-text(Bool :$enforce = False --> Str) is export {
 #| ('git config iz4.gate enforce'); the type object when there is none.
 sub shared-gate-hook(IO::Path $iz4 --> IO::Path) is export {
     my ($hrc, $hpath, $) = git($iz4, 'config', '--get', 'core.hooksPath');
-    return IO::Path unless $hrc == 0 && $hpath.trim ne '';
+    return IO::Path unless $hrc == 0;
+    return IO::Path unless $hpath.trim ne '';
     my ($rc, $out, $) = git($iz4, 'rev-parse', '--git-path', 'hooks/pre-commit');
     return IO::Path if $rc != 0;
     my $file = $out.trim.IO;
     $file = $iz4.parent.add($file) unless $file.is-absolute;
-    return IO::Path unless $file.f && $file.x;
+    return IO::Path unless $file.f;
+    return IO::Path unless $file.x;
     my $text = (try $file.slurp) // '';
     return IO::Path unless $text.contains('--get iz4.gate');
     my @holds = $text.lines.grep({ !.trim.starts-with('#') && .contains('iz4 gate') && .contains('--enforce') });
@@ -1402,7 +1411,7 @@ sub install-gate-hook(IO::Path $iz4, Bool :$enforce = False, Bool :$force = Fals
     if $shared.defined {
         X::IZ4.new(message => the-shared-hook-only-holds($shared)).throw unless $enforce;
         my ($rc, $out, $) = git($iz4, 'config', '--local', '--get', 'iz4.gate');
-        return 'unchanged' if $rc == 0 && $out.trim eq 'enforce';
+        return 'unchanged' if $rc == 0 and $out.trim eq 'enforce';
         my ($src, $, $serr) = git($iz4, 'config', '--local', 'iz4.gate', 'enforce');
         X::IZ4.new(message => could-not-opt-in($shared, $serr.trim)).throw if $src != 0;
         return on-through-the-shared-hook($shared);
@@ -1423,13 +1432,15 @@ sub commit-hook-state(IO::Path $root --> Str) is export {
     return '' if $rc != 0;
     my $file = $out.trim.IO;
     $file = $root.add($file) unless $file.is-absolute;
-    return 'none' unless $file.f && $file.x;
+    return 'none' unless $file.f;
+    return 'none' unless $file.x;
     my $text = (try $file.slurp) // '';
     my @calls = $text.lines.grep({ !.trim.starts-with('#') && .contains('iz4 gate') });
     return 'none' unless @calls;
     if $text.contains('--get iz4.gate') {
         my ($crc, $cout, $) = git($at, 'config', '--local', '--get', 'iz4.gate');
-        return 'none' unless $crc == 0 && $cout.trim eq 'enforce';
+        return 'none' unless $crc == 0;
+        return 'none' unless $cout.trim eq 'enforce';
     }
     @calls.grep(*.contains('--enforce')) ?? 'enforce' !! 'advisory';
 }

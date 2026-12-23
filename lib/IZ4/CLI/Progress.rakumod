@@ -111,7 +111,7 @@ sub result-line(%event --> Str) {
 #| to tell.
 sub check-progress(--> Callable) is export {
     my $as-lines = (%*ENV<IZ4_PROGRESS> // '') eq '1';
-    return Callable unless $as-lines || $*OUT.t;
+    return Callable if not $as-lines and not $*OUT.t;
     my $progress = TestProgress.new(:$as-lines);
     sub (%event) { $progress.hears(%event) }
 }

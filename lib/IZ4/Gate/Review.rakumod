@@ -42,7 +42,7 @@ sub change-diff(IO::Path $iz4, *@range, Bool :$staged = False --> List) is expor
 sub which-diff(@range, Bool :$staged --> List) {
     return ('staged changes', 'diff', '--no-color', '--cached')               if $staged;
     return ('working tree against HEAD', 'diff', '--no-color', 'HEAD')        unless @range;
-    return ("commit {@range[0]}", 'show', '--no-color', '--format=', @range[0]) if @range == 1 && !@range[0].contains('..');
+    return ("commit {@range[0]}", 'show', '--no-color', '--format=', @range[0]) if @range == 1 and not @range[0].contains('..');
     (@range.join(' '), 'diff', '--no-color', |@range);
 }
 
@@ -50,7 +50,7 @@ sub which-diff(@range, Bool :$staged --> List) {
 #| the branch has no upstream yet.
 sub push-range(IO::Path $iz4 --> Str) is export {
     my ($rc, $out, $) = git($iz4, 'rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{u}');
-    return "{$out.trim}..HEAD" if $rc == 0 && $out.trim;
+    return "{$out.trim}..HEAD" if $rc == 0 and $out.trim;
     my ($rc2, $list, $) = git($iz4, 'rev-list', '--max-count=6', 'HEAD');
     my @hashes = $list.lines;
     @hashes > 1 ?? "{@hashes[*-1]}..HEAD" !! 'HEAD';
@@ -78,9 +78,9 @@ my constant STOPWORDS = set <
 sub stem(Str $w --> Str) { without-a-verb-ending(singular($w.lc)) }
 
 sub singular(Str $s --> Str) {
-    return $s.subst(/ 'ies' $ /, 'y') if $s ~~ / 'ies' $ / && $s.chars > 5;
-    return $s.subst(/ 'es' $ /, '')   if $s ~~ / [s|x|z|ch|sh] 'es' $ / && $s.chars > 5;
-    return $s.subst(/ 's' $ /, '')    if $s ~~ / <-[s]> 's' $ / && $s.chars > 4;
+    return $s.subst(/ 'ies' $ /, 'y') if $s ~~ / 'ies' $ / and $s.chars > 5;
+    return $s.subst(/ 'es' $ /, '')   if $s ~~ / [s|x|z|ch|sh] 'es' $ / and $s.chars > 5;
+    return $s.subst(/ 's' $ /, '')    if $s ~~ / <-[s]> 's' $ / and $s.chars > 4;
     $s;
 }
 
@@ -102,7 +102,7 @@ sub diff-terms(Str $diff --> Hash) is export {
     for $diff.lines -> $line {
         my $file = file-named-on($line);
         %where{$_}{'file'} = True for words-in($file // '').map(&stem);
-        next if $file.defined || !is-a-changed-line($line);
+        next if $file.defined or not is-a-changed-line($line);
         %where{$_}{'line'} = True for words-in($line.substr(1)).grep({ $_ ∉ STOPWORDS }).map(&stem);
     }
     %where;
@@ -130,7 +130,7 @@ sub touched-invariants(IZ4::Intent::Document $doc, Str $diff --> List) is export
         my $terms = invariant-terms($inv.text);
         my @hit = $terms.keys.grep({ %in{$_}:exists }).sort;
         my $specific = @hit.grep(*.chars >= 8);
-        next unless @hit >= 2 || $specific;
+        next if not @hit >= 2 and not $specific;
         next without $inv.id;
         @out.push: %( id => $inv.id, text => $inv.text, because => $inv.because, terms => @hit );
     }
@@ -238,7 +238,8 @@ sub assessment-on(@fields) {
 #| "CANDIDATE | STRONG or POSSIBLE | words | BECAUSE: ... | EVIDENCE: ...",
 #| or nothing.
 sub candidate-on(@fields) {
-    return Nil unless @fields[0] ~~ /:i^ 'candidate' $/ && @fields >= 3;
+    return Nil unless @fields[0] ~~ /:i^ 'candidate' $/;
+    return Nil unless @fields >= 3;
     my $class = @fields[1].uc;
     return Nil unless $class eq 'STRONG' | 'POSSIBLE';
     my %candidate = :$class, text => @fields[2], because => '', evidence => '';
@@ -290,7 +291,7 @@ sub install-hook(IO::Path $iz4, Bool :$force = False, Str :$hook = 'pre-push', S
     # often shared by every repository on the machine: iz4 never writes
     # there, since a hook for this repository would then run everywhere.
     my ($hrc, $hpath, $) = git($iz4, 'config', '--get', 'core.hooksPath');
-    if $hrc == 0 && $hpath.trim ne '' {
+    if $hrc == 0 and $hpath.trim ne '' {
         X::IZ4.new(message => hooks-run-from-elsewhere($hpath.trim, $hook, $manual)).throw;
     }
     my $file = $out.trim.IO;

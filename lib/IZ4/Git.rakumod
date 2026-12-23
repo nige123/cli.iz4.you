@@ -26,7 +26,7 @@ sub git-log(IO::Path $file --> Str) is export {
     return Nil unless git-tracked($file);
     my ($rc, $out, $) = git($file, 'log', '--date=short',
         '--format=%ad  %h  %s', '--follow', '--', $file.basename);
-    return Nil if $rc != 0 || $out.trim eq '';
+    return Nil if $rc != 0 or $out.trim eq '';
     $out;
 }
 
@@ -36,7 +36,7 @@ sub git-log(IO::Path $file --> Str) is export {
 sub git-diff(IO::Path $file, *@revs) is export {
     return 127, '', no-history-for($file.basename) unless git-tracked($file);
     my @spec = @revs;
-    if !@spec {
+    if not @spec {
         my ($rc, $, $) = git($file, 'rev-parse', '--verify', '--quiet', 'HEAD');
         @spec = 'HEAD' if $rc == 0;
     }

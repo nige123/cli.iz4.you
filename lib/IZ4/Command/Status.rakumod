@@ -19,7 +19,7 @@ use IZ4::Command::Status::Words;
 sub status-command(Bool :$json = False, Bool :$checks = True, Bool :$no-checks = False, Bool :$recheck = False,
                    Int :$timeout = CHECK-TIMEOUT, Str :$check-cmd, Str :$file, Bool :brief($brief-flag) = False) is export {
     my $brief = brief-wanted($brief-flag) && !$json;
-    two-machine-forms() if $json && $brief-flag;
+    two-machine-forms() if $json and $brief-flag;
     my IO::Path $path = (try resolve-target($file)) // IO::Path;
     return say-there-is-no-iz4(:$json, :$brief) without $path;
 

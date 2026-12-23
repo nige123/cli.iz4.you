@@ -68,7 +68,9 @@ class Answers {
 
     #| What a stopped init left, where a person is here to pick it up.
     method saved(--> Hash) {
-        return %() unless $!talk && $!draft.defined && $!draft.f;
+        return %() unless $!talk;
+        return %() unless $!draft.defined;
+        return %() unless $!draft.f;
         (try Rakudo::Internals::JSON.from-json($!draft.slurp)) // %();
     }
 
@@ -101,7 +103,7 @@ sub init-draft-file(--> IO::Path) {
 sub two-answers(Str :$for-what, Str :$for-who --> Answers) {
     my $answers = Answers.new(:what($for-what), :who($for-who), :draft(init-draft-file()), :talk(interactive()));
     pick-up-where-stopped($answers) unless $answers.both;
-    user-error(TWO-ANSWERS-NEEDED) unless $answers.both || $answers.talk;
+    user-error(TWO-ANSWERS-NEEDED) if not $answers.both and not $answers.talk;
     draft-with-an-agent($answers) unless $answers.both;
 
     $answers.what //= ask-required(ASK-WHAT-IT-IS-FOR, WHAT-IT-IS-FOR);
@@ -151,7 +153,7 @@ sub ask-for-the-domain(Str :$step --> Str) {
     for ^3 {
         my $answer = (ask(which-domain($guess)) // user-error(NO-DOMAIN-GIVEN)).trim.lc;
         $answer ||= $guess // '';
-        return $answer if $answer ne '' && namespace-problem($answer) eq '';
+        return $answer if $answer ne '' and namespace-problem($answer) eq '';
         say $answer eq '' ?? A-DOMAIN-LIKE !! cannot-be-used($answer, namespace-problem($answer));
     }
     user-error(NO-DOMAIN-GIVEN);

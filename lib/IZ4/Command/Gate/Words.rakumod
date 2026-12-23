@@ -146,7 +146,7 @@ constant NO-TEST-NAMES-AN-INVARIANT is export = "  {UNCHANGED-MARK} no test name
 sub why-this-outcome(Str $outcome, Bool :$something-changed --> Str) is export {
     # a pass with changes is a pass because what changed is exploring: say that, never 'nothing changed'
     return 'what changed is exploring, so nothing waits for a yes, and every check that could run passed'
-        if $outcome eq 'pass' && $something-changed;
+        if $outcome eq 'pass' and $something-changed;
     given $outcome {
         when 'pass'               { 'no commitment or protection changed, and every check that could run passed' }
         when 'agreement-required' { 'this changes what the software promises, so it waits for your yes' }

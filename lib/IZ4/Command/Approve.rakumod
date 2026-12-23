@@ -17,7 +17,7 @@ use IZ4::Command::Approve::Words;
 
 sub approve-command(Str :$base, Str :$candidate, Str :$sign, Str :$by, Str :$out, Str :$note = '', Str :$file, Bool :$resolved = False --> Int) is export {
     my $root = gate-root($file);
-    user-error(SIGN-NEEDS-BY) if $sign.defined && !$by.defined;
+    user-error(SIGN-NEEDS-BY) if $sign.defined and not $by.defined;
     head('approve', what-is-approved($candidate)) unless $resolved;
 
     # the checks run here too: a person is only ever shown a proposal for a tree that is not blocked,
@@ -180,8 +180,8 @@ sub the-answer-about(IO::Path $root, %gate, %item, Int :$tries = 0) {
         show-the-whole-change($root, %gate, %item);
         return the-answer-about($root, %gate, %item, :$tries);
     }
-    return True  if $answer.starts-with('y') || $answer.starts-with('a');
-    return False if $answer.starts-with('n') || $answer.starts-with('r') || $answer.starts-with('v');
+    return True  if $answer.starts-with('y') or $answer.starts-with('a');
+    return False if $answer.starts-with('n') or $answer.starts-with('r') or $answer.starts-with('v');
     return Bool  if $tries + 1 >= 3;
     say SAY-Y-N-OR-S;
     the-answer-about($root, %gate, %item, :tries($tries + 1));
@@ -259,7 +259,7 @@ sub send-approval(IO::Path $root, Str $ref) {
     my $remote = @remotes.first('origin') // @remotes[0];
     say '';
     my $said = ask(send-it-to($remote));
-    if !$said.defined || $said.trim.lc.starts-with('n') {
+    if not $said.defined or $said.trim.lc.starts-with('n') {
         say not-sent($remote, $ref);
         return;
     }

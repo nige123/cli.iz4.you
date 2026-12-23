@@ -72,16 +72,16 @@ sub gather-test-files(IO::Path $dir, Int $depth, Bool $in-tests, @found) {
         my $name = $entry.basename;
         next if so $name eq any(@SKIP-DIRS);
         # a hidden directory is a tool's, not the project's: .git, an agent's worktrees, .venv
-        next if $entry.d && $name.starts-with('.');
+        next if $entry.d and $name.starts-with('.');
         # so(): a junction argument would autothread the call, walking the tree once per name
         gather-test-files($entry, $depth + 1, so($in-tests || $name eq any(@TEST-DIRS)), @found) if $entry.d;
-        @found.push: $entry if !$entry.d && is-a-test-file($entry, $in-tests);
+        @found.push: $entry if not $entry.d and is-a-test-file($entry, $in-tests);
     }
 }
 
 sub is-a-test-file(IO::Path $entry, Bool $in-tests --> Bool) {
     my $name = $entry.basename;
-    return False unless $in-tests || $name ~~ &test-file-name;
+    return False if not $in-tests and not $name ~~ &test-file-name;
     return False if $name.starts-with('.');                    # editor swap files and the like
     return False if so $entry.extension.lc eq any(@NOT-TEST-EXT);
     so $entry.f && $entry.s < 2_000_000;
@@ -155,7 +155,7 @@ sub file-language(IO::Path $f --> Str) is export {
     return Str unless %by-ext{$ext}:exists;
     if $ext eq 't' {
         my $head = (try $f.slurp) // '';
-        return 'raku' if $head.contains('use v6') || $head.contains('use Test;') && !$head.contains('Test::More');
+        return 'raku' if $head.contains('use v6') or $head.contains('use Test;') and not $head.contains('Test::More');
     }
     %by-ext{$ext};
 }
@@ -172,10 +172,10 @@ sub detect-language(IO::Path $root --> Str) is export {
     return %top.max(*.value).key if %top;
     return %seen.max(*.value).key if %seen;
     return 'raku'       if $root.add('META6.json').e;
-    return 'perl'       if $root.add('cpanfile').e || $root.add('Makefile.PL').e || $root.add('dist.ini').e;
+    return 'perl'       if $root.add('cpanfile').e or $root.add('Makefile.PL').e or $root.add('dist.ini').e;
     return 'go'         if $root.add('go.mod').e;
     return 'rust'       if $root.add('Cargo.toml').e;
-    return 'python'     if $root.add('pyproject.toml').e || $root.add('setup.py').e || $root.add('requirements.txt').e;
+    return 'python'     if $root.add('pyproject.toml').e or $root.add('setup.py').e or $root.add('requirements.txt').e;
     return 'ruby'       if $root.add('Gemfile').e;
     if $root.add('package.json').e {
         return $root.add('tsconfig.json').e ?? 'typescript' !! 'javascript';
@@ -315,7 +315,7 @@ sub write-scaffolds(IZ4::Intent::Document $doc, IO::Path $root, Str :$lang = det
     my @done;
     for $doc.invariants -> $inv {
         next without $inv.id;
-        next if @only && $inv.id ne any(@only);
+        next if @only and $inv.id ne any(@only);
         next if %e<state>{$inv.id} ne 'none';
         my ($rel, $text) = scaffold($lang, $inv);
         my $path = $root.add($rel);
@@ -355,10 +355,10 @@ sub parse-draft(Str $reply --> Hash) is export {
     my $r = $reply.trim;
     with $r.lines.first(*.starts-with('CANNOT:')) { return %( cannot => .subst(/^ 'CANNOT:' \s*/, '').trim ) }
     my @lines = $r.lines;
-    if @lines && @lines[0].starts-with('```') {
+    if @lines and @lines[0].starts-with('```') {
         @lines.shift;
-        @lines.pop while @lines && !@lines[*-1].starts-with('```');
-        @lines.pop if @lines && @lines[*-1].starts-with('```');
+        @lines.pop while @lines and not @lines[*-1].starts-with('```');
+        @lines.pop if @lines and @lines[*-1].starts-with('```');
     }
     my $text = @lines.join("\n").trim;
     return %( cannot => NOTHING-USABLE ) unless $text;
