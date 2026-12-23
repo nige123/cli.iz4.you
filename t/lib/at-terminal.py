@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # Run a command on a real terminal, feeding it this script's standard
 # input and passing its output on.  Standard error stays a pipe.
 import os, pty, select, sys, termios

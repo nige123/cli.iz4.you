@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # Drafting a test with an agent: for each invariant that has none, the
 # agent's draft is shown and the person asked.  A draft is written only on
 # a yes, and is marked for review on its first line.

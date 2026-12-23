@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # The commands that only read: the foundation, the invariants, one part of
 # the file, its history, and iz4's own version.
 unit module IZ4::Command::Read;

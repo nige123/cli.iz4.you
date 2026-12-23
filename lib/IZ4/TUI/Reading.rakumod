@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # The home screen, read from a real project: its IZ4, the tests that name
 # each promise, and the last run of them.  Nothing is run to read it.
 # Running one promise's test again is here too, with the rule that keeps

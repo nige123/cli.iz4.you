@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # iz4 review: a change read against the invariants, by their own words and
 # then by an agent, for a person to decide.
 unit module IZ4::Command::Review;

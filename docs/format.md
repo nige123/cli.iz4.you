@@ -1,3 +1,4 @@
+<!-- Copyright Nige Ltd. Author: Nigel Hamilton. -->
 # The IZ4 file
 
 One plain-text file, `IZ4`, at the root of your project. It holds what the

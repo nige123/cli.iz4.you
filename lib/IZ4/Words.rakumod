@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # What iz4's core says, in its own words: finding the IZ4, writing to it,
 # naming and withdrawing promises, upgrading iz4, and what it asks an
 # agent when it drafts.  The sentences live here, apart from the logic

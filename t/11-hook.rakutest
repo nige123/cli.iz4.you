@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # Harness hooks: the packet is delivered at start and after a compaction,
 # nothing is edited before it, and a turn that changed files ends with
 # the invariant report.  A hook proves those mechanical facts and no more.

@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # What is said when an invariant's test fails and a person settles which is
 # right, the software or the promise, in its own words.  The sentences live
 # here, apart from the logic that chooses them:

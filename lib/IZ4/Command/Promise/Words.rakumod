@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # What a person hears while they shape one promise (when, protects,
 # establish, explore, withdraw), in its own words.  The sentences live here,
 # apart from the logic that chooses them: lib/IZ4/Command/Promise.rakumod

@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # What the gate says to a person: a pass in a line, a held commit said
 # short, and the whole table for whoever asks for it.
 unit module IZ4::Command::Gate::Screens;

@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # What the gate says, in its own words: each change it finds in an IZ4
 # and its tests, how each test went, where an approval stands, and the
 # next steps.  These are the words of the iz4-gate/1 document a driver or

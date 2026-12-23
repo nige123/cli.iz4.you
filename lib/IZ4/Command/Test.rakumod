@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # iz4 test: a test for each invariant that has none, drafted with an agent
 # where one is here, and otherwise scaffolded for a person to fill in.
 unit module IZ4::Command::Test;

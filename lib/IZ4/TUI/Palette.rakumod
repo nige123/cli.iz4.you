@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # The full screen's colours, said as this terminal can show them.  A style
 # is a few names joined by '+': green for iz4's own (the mark, the lens,
 # the choices, what held), pale for the heart of the mark before it is

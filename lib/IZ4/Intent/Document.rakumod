@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 unit class IZ4::Intent::Document;
 
 #| IZ4 means Is For.  A file answers three questions and nothing else:

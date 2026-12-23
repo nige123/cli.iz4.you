@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # What is in place here to hold an agent to the IZ4: the entry points that
 # tell it, the 321 that drives a harness, and what that 321 says is wired.
 # Found out once, then said as a document (--json) or a screen.

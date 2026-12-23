@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # What the full screen says around a new promise.  The questions are the
 # coach's own, word for word, as iz4 add asks them; these are the words
 # around them.

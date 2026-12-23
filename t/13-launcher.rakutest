@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # 321.do, an agent launcher, under iz4: when it is installed, agent
 # prompts go through it as read-only runs, hooks are wired by it for every
 # harness it knows, and status quotes what it enforces; when it is not,

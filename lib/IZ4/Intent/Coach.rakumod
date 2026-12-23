@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 unit module IZ4::Intent::Coach;
 
 #| Coaching for invariants.  Most developers have spent their careers

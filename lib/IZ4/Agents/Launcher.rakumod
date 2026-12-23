@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 unit module IZ4::Agents::Launcher;
 
 use IZ4::Agents::Words;

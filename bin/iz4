@@ -1,4 +1,5 @@
 #!/usr/bin/env raku
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # iz4 — IZ4 means Is For: what your software is for, who it is for, and the few
 # invariants that must remain true to keep serving them.
 

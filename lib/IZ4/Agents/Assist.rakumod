@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 unit module IZ4::Agents::Assist;
 
 #| Agent-assisted conveniences: suggest, review and test drafting.

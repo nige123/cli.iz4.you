@@ -1,3 +1,4 @@
+<!-- Copyright Nige Ltd. Author: Nigel Hamilton. -->
 # Drivers: how an agent environment calls iz4
 
 **321 knows how the harness works. IZ4 knows what must remain true.**

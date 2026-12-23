@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # iz4 init: start the IZ4 for a project, in the person's own words.
 unit module IZ4::Command::Init;
 

@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 unit module IZ4::Agents::Machine;
 
 #| The machine interface: the five operations an environment driver

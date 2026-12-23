@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # A new promise, asked for in the full screen.  The coach that iz4 add
 # runs on a plain terminal runs here too, unchanged, in the background:
 # when it asks, its question comes to the screen and waits for the

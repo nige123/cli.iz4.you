@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # What 'iz4 agent install' and 'iz4 agent status' say, in their own words.
 # The sentences live here, apart from the logic that chooses them:
 # lib/IZ4/Command/Agents.rakumod and lib/IZ4/Command/Agents/Wiring.rakumod

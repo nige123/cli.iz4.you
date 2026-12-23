@@ -1,0 +1,47 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
+# Every file that can carry one starts with the copyright notice: on its
+# first line, or its second after a #! line.  Markdown carries it as a
+# comment.  The files that cannot carry one are left as they are: data
+# with no comment form, the licence, IZ4 files, a skill, the tests that
+# protect a promise (their bytes are pinned by a signed approval), and the
+# benchmark's fixture repositories, which are another thing's content.
+use v6.d;
+use Test;
+
+my constant NOTE = 'Copyright Nige Ltd. Author: Nigel Hamilton.';
+
+#| The files that keep their bytes as they are.
+my constant LEFT-AS-THEY-ARE = rx{
+    ^ [ 'bench/' [ seed | scenarios | holdout | results ] '/'
+      | 't/invariant-'
+      | '.claude/skills/'
+      ]
+    | '.' [ json | svg | png ] $
+    | ^ [ LICENSE | IZ4 | '.gitattributes' ] $
+};
+
+my $repo = $?FILE.IO.parent.parent;            # this file lives in t/
+
+sub tracked-files(--> List) {
+    run(<git ls-files>, :cwd($repo), :out).out.slurp(:close).lines.List;
+}
+
+sub the-notice-line-of(Str $file --> Str) {
+    my @lines = $repo.add($file).lines(:!chomp).head(2).map(*.chomp);
+    @lines.head.starts-with('#!') ?? (@lines[1] // '') !! (@lines.head // '');
+}
+
+sub carries-the-notice(Str $file --> Bool) {
+    my $line = the-notice-line-of($file);
+    return $line eq "<!-- {NOTE} -->" if $file.ends-with('.md');
+    $line eq "# {NOTE}";
+}
+
+my @files = tracked-files().grep({ not $_ ~~ LEFT-AS-THEY-ARE });
+ok @files > 100, 'the repo has its files to check';
+
+for @files -> $file {
+    ok carries-the-notice($file), "$file starts with the copyright notice";
+}
+
+done-testing;

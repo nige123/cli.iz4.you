@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # iz4 register, report and badge: the commands that reach the register.
 unit module IZ4::Command::Register;
 

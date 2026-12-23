@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 unit module IZ4::CLI::Screen;
 
 use IZ4::CLI::Help;

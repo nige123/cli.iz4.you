@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # The iz4 command line: every command it has, and where each is carried
 # out.  A command's words and options are here; what it does is in the
 # module named for it.  bin/iz4 only loads this.

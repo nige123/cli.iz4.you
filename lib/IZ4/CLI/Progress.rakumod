@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # What a person sees while something slow runs: one line under the title,
 # rewritten in place and wiped when the work ends.  A pipe gets nothing.
 unit module IZ4::CLI::Progress;

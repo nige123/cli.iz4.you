@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # iz4 suggest: candidate invariants for a person to consider, from an
 # agent's reading of the repository or from a starter pack.
 unit module IZ4::Command::Suggest;

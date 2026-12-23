@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # iz4 check: a checklist of file facts, each with the step that clears it.
 #
 # A tick for what is true, a cross with its remedy for what is not, and for

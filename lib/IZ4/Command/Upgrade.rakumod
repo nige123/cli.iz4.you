@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # iz4 upgrade: bring iz4, and the 321 it installed, to the latest version.
 unit module IZ4::Command::Upgrade;
 

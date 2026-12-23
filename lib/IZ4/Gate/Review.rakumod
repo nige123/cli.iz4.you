@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 unit module IZ4::Gate::Review;
 
 #| Reviewing a change against the invariants.

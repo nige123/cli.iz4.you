@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # `iz4 tui`: the full screen.  A welcome once on a machine, then the home
 # screen: the project's promises, the lens on one, and 0 to 4 for what to
 # do about it.  `iz4 tui demo` plays a made-up bakery; `iz4 tui welcome`

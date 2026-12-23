@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 unit module IZ4::Gate;
 
 #| The gate: does a change alter what this software has committed to?

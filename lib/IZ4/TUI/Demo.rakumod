@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # The demo: iz4 at work on a made-up bakery, in five scenes.  An agent
 # changes the checkout; iz4 runs the tests of the promises the change
 # touches; one breaks, and the commit waits for a person; the test is made

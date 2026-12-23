@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # Reviewing a change against the invariants: the offline layer says only
 # what it can see, the agent layer is an opinion with evidence, and no
 # candidate becomes an invariant without a person.

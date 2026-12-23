@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # What 'iz4 approve' says, in its own words.  The sentences live here, apart
 # from the logic that chooses them: lib/IZ4/Command/Approve.rakumod asks
 # for a person's yes and records it, and decides which one is said.  A

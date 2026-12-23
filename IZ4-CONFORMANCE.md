@@ -1,3 +1,4 @@
+<!-- Copyright Nige Ltd. Author: Nigel Hamilton. -->
 # IZ4 Conformance
 
 Version 1.0 · `iz4-conformance/1.0`

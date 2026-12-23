@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # What the reading commands say (foundation, log, diff), in their own words.
 # The sentences live here, apart from the logic that chooses them:
 # lib/IZ4/Command/Read.rakumod reads the IZ4 and decides which one is said.

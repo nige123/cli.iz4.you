@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # iz4 add: put a promise into the IZ4, coached, in one line, or copied in
 # from another IZ4 or a starter pack.
 unit module IZ4::Command::Add;

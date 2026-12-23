@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # iz4 seen: a person looks at the exploring changes nobody has seen yet.
 # Seeing a change records that they know of it, never that it is agreed.
 unit module IZ4::Command::Seen;

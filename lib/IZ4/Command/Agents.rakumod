@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # iz4 agent: what an agent is told, the entry points that tell it, and how
 # strongly a harness here is held to the IZ4.
 unit module IZ4::Command::Agents;

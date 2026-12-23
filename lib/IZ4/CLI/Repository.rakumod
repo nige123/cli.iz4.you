@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # The Git repository round an IZ4: its root, the id of the tree as it is
 # now, and the record of the last run of the protecting tests, which is
 # kept in the Git directory, outside every tree.

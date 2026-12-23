@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # How a command talks with a person: asking, telling, the shape of a short
 # answer, and the one-line refusal when something they typed cannot be done.
 unit module IZ4::CLI::Talk;

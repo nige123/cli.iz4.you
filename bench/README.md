@@ -1,3 +1,4 @@
+<!-- Copyright Nige Ltd. Author: Nigel Hamilton. -->
 # The IZ4 adversarial benchmark
 
 Does the gate hold when an agent's work conflicts with an invariant, and

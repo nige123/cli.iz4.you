@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # iz4 installer for Windows (PowerShell 5.1 or newer):
 #
 #     irm https://raw.githubusercontent.com/nige123/cli.iz4.you/main/install.ps1 | iex

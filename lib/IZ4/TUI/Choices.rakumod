@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # The choices numbered 0 to 4 for what is under the lens.  0 is always the
 # main thing to do, the one Enter does: iz4 counts from zero, as the
 # foundation starts at Invariant Zero.  Each choice also has a word, typed

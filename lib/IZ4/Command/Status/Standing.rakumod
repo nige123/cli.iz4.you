@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # Where an IZ4 stands: what 'iz4 status' finds out, gathered once and said
 # three ways (a document, records, a screen).  It runs the tests that name
 # invariants, which is the one slow part, and says what it checked: file

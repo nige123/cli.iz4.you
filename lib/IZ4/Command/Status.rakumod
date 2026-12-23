@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # iz4 status: one screen that says where things stand.
 unit module IZ4::Command::Status;
 

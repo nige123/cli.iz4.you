@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # What the parser says about an IZ4, in its own words: each problem it
 # can find, with the step that clears it, and why a name cannot be used.
 # The sentences live here, apart from the checks that choose them:

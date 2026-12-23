@@ -1,3 +1,4 @@
+<!-- Copyright Nige Ltd. Author: Nigel Hamilton. -->
 # Private stays private: a demonstration
 
 A small job platform keeps one promise of its own:

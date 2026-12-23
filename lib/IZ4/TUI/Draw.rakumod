@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # The home screen, drawn.  From the top: the title, the foundation, the
 # promises with the lens on one, that promise's card, one line of
 # feedback, the choices 0 to 4, and the keys.  Fixed rows, so nothing

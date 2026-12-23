@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # What iz4's agent conveniences say, in their own words: reaching an agent
 # through 321, installing 321, and the instruction files iz4 keeps a
 # section in.  The sentences live here, apart from the logic that chooses

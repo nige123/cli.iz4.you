@@ -1,3 +1,4 @@
+<!-- Copyright Nige Ltd. Author: Nigel Hamilton. -->
 <p align="center">
   <a href="https://iz4.you"><picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/nige123/cli.iz4.you/main/docs/brand/iz4-lockup-dark.svg">

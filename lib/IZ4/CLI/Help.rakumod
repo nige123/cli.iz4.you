@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 unit module IZ4::CLI::Help;
 use IZ4::Settings;
 use IZ4::CLI::Help::Words;

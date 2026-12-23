@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # iz4 gate: whether a change alters what the software promises, and the
 # commit hook that asks.
 unit module IZ4::Command::Gate;

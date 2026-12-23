@@ -1,3 +1,4 @@
+<!-- Copyright Nige Ltd. Author: Nigel Hamilton. -->
 # IZ4 trademarks: the short version
 
 **Open to fork. Protected to mean something.**

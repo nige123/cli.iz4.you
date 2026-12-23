@@ -1,4 +1,5 @@
 #!/bin/sh
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # iz4 installer:
 #
 #     curl -fsSL https://raw.githubusercontent.com/nige123/cli.iz4.you/main/install | sh

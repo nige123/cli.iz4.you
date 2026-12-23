@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # iz4 approve: a person's yes to a change of intent, one question at a
 # time, each shown with what changed.
 unit module IZ4::Command::Approve;

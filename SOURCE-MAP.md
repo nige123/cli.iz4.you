@@ -1,3 +1,4 @@
+<!-- Copyright Nige Ltd. Author: Nigel Hamilton. -->
 # Source map
 
 Where to go to change a thing. Read this before you search the code.
@@ -166,4 +167,5 @@ What reads this repo from outside, and what must not move without telling its re
 - `t/invariant-5.rakutest` reads the core modules by name for network calls. Splitting one of them into a new module means adding the new name there, which is a change to a protecting test.
 - A signed approval is kept in Git under `refs/iz4/approvals`, outside every tree, and the record of the last run of the tests is kept in the Git directory. Neither is ever committed.
 - `.github/workflows/binaries.yml` builds the released files and `.github/workflows/iz4-gate.yml` is the required check on main. Both pin their own Raku++ version.
+- Every file starts with the copyright notice, and `t/32-copyright.rakutest` keeps that true. The protecting tests, IZ4 files, JSON, images and the benchmark's fixture repositories are left as they are.
 - `t/lib/IZ4Test.rakumod` is what every test uses to run iz4 away from the person's own home, keys and Git settings.

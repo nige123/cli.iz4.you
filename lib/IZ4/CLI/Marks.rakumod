@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # The mark before each invariant's name: held, broken, promised or
 # unknown, as the last run of the tests that name it showed.
 unit module IZ4::CLI::Marks;

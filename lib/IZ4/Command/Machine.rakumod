@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # The machine interface: what an environment driver calls.  iz4 knows no
 # harness; a driver (321, a native hook, a Git hook, CI) knows its
 # environment and calls these.

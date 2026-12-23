@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # What the parts every command shares say, in their own words: naming a
 # promise, running a command, asking a person, finding the repository,
 # showing progress.  The sentences live here, apart from the logic that

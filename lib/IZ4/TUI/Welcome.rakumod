@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # The welcome: iz4's mark, and the foundation it stands for.  The mark is
 # four people around a heart, each sitting at a corner with arms and legs
 # held out.  It is there from the start, grey.  Then each part is lit

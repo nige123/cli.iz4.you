@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 use lib $?FILE.IO.parent.add('lib').Str;
 use Test;
 use IZ4::Intent::Document;

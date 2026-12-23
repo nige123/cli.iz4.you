@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # What a person does with one promise once it is in the IZ4: say when it
 # applies and what it protects, establish it, let it explore, withdraw it.
 unit module IZ4::Command::Promise;

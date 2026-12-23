@@ -1,3 +1,4 @@
+<!-- Copyright Nige Ltd. Author: Nigel Hamilton. -->
 # The foundation
 
 Every IZ4 carries the foundation word for word: the same invariants in

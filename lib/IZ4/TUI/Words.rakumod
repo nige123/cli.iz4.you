@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # What the full screen says, apart from the logic that chooses it.  Short
 # sentences, one thing at a time, and the person's choices in their own
 # words.  It never says more than the last run of the tests established.

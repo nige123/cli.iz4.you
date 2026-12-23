@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # Reading a change of intent in the full screen, one thing at a time, as
 # iz4 approve asks it: the same items, said in the same words, with the
 # lines that changed.  The walk only gathers the person's yes to each

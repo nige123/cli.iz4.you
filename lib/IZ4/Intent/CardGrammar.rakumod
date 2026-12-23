@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 #| The promise-card form of an IZ4 file, as a grammar.  This is the
 #| specification of the form: what the parser accepts is exactly what is
 #| written here, and docs/format.md restates it in prose.

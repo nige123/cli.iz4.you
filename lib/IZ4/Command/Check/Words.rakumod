@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # What 'iz4 check' says, in its own words.  The sentences live here, apart
 # from the logic that chooses them: lib/IZ4/Command/Check.rakumod looks at
 # the file and decides which one is said.  Each finding is 'what: detail',

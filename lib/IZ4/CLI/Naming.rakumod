@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # Names: the domain a project's promises are named under, the name a
 # person gives a new promise, and finding the promise a typed name means.
 unit module IZ4::CLI::Naming;

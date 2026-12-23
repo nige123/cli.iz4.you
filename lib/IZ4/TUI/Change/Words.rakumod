@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # What the full screen says while a person reads a change of intent and
 # signs their yes to it.  The items themselves are said in iz4 approve's
 # own words; these are the words around them.

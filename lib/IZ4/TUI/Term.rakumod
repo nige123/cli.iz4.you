@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # The terminal, owned for the length of a full-screen session and given
 # back exactly as it was: raw keys in, a canvas of cells out, only the rows
 # that changed redrawn.  This is the 321 family's terminal (Do321::Term,

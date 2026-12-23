@@ -1,3 +1,4 @@
+<!-- Copyright Nige Ltd. Author: Nigel Hamilton. -->
 # iz4: the guide
 
 IZ4 means Is For. One small file beside your code says what the software is

@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # The gate at the acceptance boundary: does this change alter a commitment
 # in the IZ4, or weaken a test that protects one? Runs the same iz4 gate a
 # developer runs locally, from an installation and an allowed-signers list

@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # What 'iz4 upgrade' says, in its own words.  The sentences live here, apart
 # from the logic that chooses them: lib/IZ4/Command/Upgrade.rakumod fetches
 # the release and decides which one is said.  What a release or 321 reports

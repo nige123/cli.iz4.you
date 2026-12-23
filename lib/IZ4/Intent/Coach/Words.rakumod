@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # What the coach asks and says, in its own words, while a person finds a
 # promise: the three questions of a card, the challenges it raises, and
 # where something that is not a promise belongs instead.  The same

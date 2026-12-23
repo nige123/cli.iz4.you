@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # Running a command: its mistakes become one line and an exit code, and a
 # command that changed intent is followed by making sure enforcement is on.
 unit module IZ4::CLI::Attempt;

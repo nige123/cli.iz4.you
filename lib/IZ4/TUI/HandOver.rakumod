@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # Handing the terminal to another program for a while: the person's editor,
 # a pager, or iz4's own commands where they already ask their questions
 # well (iz4 add, iz4 test).  The full screen leaves first and comes back

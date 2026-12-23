@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # When an invariant's test fails, the software and the IZ4 disagree, and
 # only a person knows which is right.
 unit module IZ4::Command::Settle;

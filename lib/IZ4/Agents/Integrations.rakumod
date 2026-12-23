@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 unit module IZ4::Agents::Integrations;
 
 #| The files that point an agent tool at 'iz4 agent': the managed section

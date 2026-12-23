@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # What the gate says, in its own words.  The sentences live here, apart
 # from the logic that chooses them, so they can be read and rewritten as
 # writing: lib/IZ4/Command/Gate/Screens.rakumod decides which one is said,

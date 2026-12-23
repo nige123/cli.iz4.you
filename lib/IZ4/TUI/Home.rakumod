@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # What the home screen shows, as plain data: the project's promises, the
 # lens on one of them, the choice under the cursor, and the line of
 # feedback.  Nothing here reads the disk, the clock or the keys, so a test

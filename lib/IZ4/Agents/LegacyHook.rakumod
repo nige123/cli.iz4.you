@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 unit module IZ4::Agents::LegacyHook;
 
 #| COMPATIBILITY ONLY, DEPRECATED.  The hook command iz4 shipped up to

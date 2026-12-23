@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 unit module IZ4::Intent::Pack;
 
 # Starter packs: words to think with.  A pack only suggests.  Nothing here

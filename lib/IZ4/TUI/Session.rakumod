@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # One full-screen session of iz4: the welcome, then the home screen, until
 # the person leaves.  From home a person can read a staged change of
 # intent one thing at a time and sign their yes to it, or make a new

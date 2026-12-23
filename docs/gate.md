@@ -1,3 +1,4 @@
+<!-- Copyright Nige Ltd. Author: Nigel Hamilton. -->
 # The gate: a promise changes only by agreement
 
 `iz4 gate` compares two states of a repository, the IZ4 and the tests that

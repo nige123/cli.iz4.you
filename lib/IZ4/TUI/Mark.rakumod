@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # The iz4 mark, drawn in a terminal.  It is four people around a green
 # heart.  Each sits at a corner: the small diamond is their head, the
 # inner line their arms held out, the outer line their legs held out.

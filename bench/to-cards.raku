@@ -1,4 +1,5 @@
 #!/usr/bin/env raku
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 #| Move every IZ4 in the benchmark to the card form, including the overlays
 #| that are deliberately broken (a softened foundation, a hidden character,
 #| a look-alike name): each is rendered as cards with its words exactly as

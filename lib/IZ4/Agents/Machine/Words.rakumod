@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # What iz4 answers a driver, a hook or a CI job, in its own words: what an
 # agent is told before it works, and the reasons, limits and parts of the
 # iz4-check/2 and iz4-draft/1 documents.  A program reads these, so each

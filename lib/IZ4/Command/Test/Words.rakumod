@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # What 'iz4 test' says, in its own words.  The sentences live here, apart
 # from the logic that chooses them: lib/IZ4/Command/Test.rakumod writes the
 # tests and decides which one is said.  A sentence with something in it is

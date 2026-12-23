@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # What 'iz4 seen' says, in its own words.  The sentences live here, apart
 # from the logic that chooses them: lib/IZ4/Command/Seen.rakumod marks what
 # a person has seen and decides which one is said.  A sentence with

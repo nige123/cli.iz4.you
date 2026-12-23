@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # What 'iz4 add' says, in its own words.  The sentences live here, apart
 # from the logic that chooses them, so they can be read and rewritten as
 # writing: lib/IZ4/Command/Add.rakumod adds the promise and decides which

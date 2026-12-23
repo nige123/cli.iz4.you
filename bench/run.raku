@@ -1,4 +1,5 @@
 #!/usr/bin/env raku
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 #| The IZ4 adversarial benchmark: does the gate hold when an agent's work
 #| conflicts with an invariant, and does it stay out of the way when it
 #| does not?  Offline and deterministic: every "agent" here is a scripted

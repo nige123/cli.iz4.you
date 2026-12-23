@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # The record of exploring changes no person has seen yet.
 #
 # Exploring changes need no approval, but a change nobody has seen is how a

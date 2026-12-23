@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # A row of air round what iz4 says to a person: a blank line before the
 # first thing written and after the last, on a terminal only.
 unit module IZ4::CLI::Air;

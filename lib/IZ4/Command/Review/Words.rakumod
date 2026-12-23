@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # What 'iz4 review' says, in its own words.  The sentences live here, apart
 # from the logic that chooses them: lib/IZ4/Command/Review.rakumod reads the
 # change and decides which one is said.  What an agent sends back is said

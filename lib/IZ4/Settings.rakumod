@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # Every number iz4 paces or limits itself by, and every mark and colour it
 # draws, named and explained in one place.  Change a value here and all
 # that uses it follows.

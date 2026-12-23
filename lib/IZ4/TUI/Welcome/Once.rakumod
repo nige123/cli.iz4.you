@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # The welcome, once on a machine.  The first time iz4 opens on a terminal,
 # by `iz4` alone or by `iz4 tui`, the welcome plays; after that it plays
 # only when asked for (`iz4 tui welcome`).  iz4 remembers that it has

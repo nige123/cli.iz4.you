@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # A change of intent, drawn while a person reads it: the title, how much
 # there is to read and how far they are, the one item in front of them in
 # approve's own words, its question, and the choices.  At the end the

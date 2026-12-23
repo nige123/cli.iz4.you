@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # A new promise, drawn while the coach asks for it: the card's three
 # parts and how far the asking has come, what was said so far, the one
 # question, and the line the person types their answer on.

@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 unit module IZ4Test;
 
 # A hermetic Git for every test: the machine's own global configuration,

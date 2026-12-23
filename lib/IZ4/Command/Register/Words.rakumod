@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # What 'iz4 register', 'iz4 report' and 'iz4 badge' say, in their own words.
 # The sentences live here, apart from the logic that chooses them:
 # lib/IZ4/Command/Register.rakumod reaches the register and decides which

@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # What 'iz4 suggest' says, in its own words.  The sentences live here, apart
 # from the logic that chooses them: lib/IZ4/Command/Suggest.rakumod asks an
 # agent, or reads a pack, and decides which one is said.  A sentence with

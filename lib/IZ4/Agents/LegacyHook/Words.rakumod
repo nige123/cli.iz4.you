@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # What the IZ4 wiring an earlier iz4 wrote says, in its own words: the
 # packet it delivers, the edit it refuses once, and how it is described to
 # a person.  The sentences live here, apart from the logic that chooses

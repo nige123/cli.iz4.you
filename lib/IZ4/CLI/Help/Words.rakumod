@@ -1,3 +1,4 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
 # What 'iz4 help' says: every command's topic (the words that name it, the
 # group it is listed under, what it is for, how to call it, a little more
 # and one example) and the fixed lines of the help screens.  The sentences
