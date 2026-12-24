@@ -8,6 +8,7 @@ unit module IZ4::TUI::Choices;
 
 use IZ4::TUI::Home;
 use IZ4::TUI::Change::Words;
+use IZ4::Words;
 
 class Choice is export {
     has Int $.number;
@@ -31,7 +32,7 @@ sub choices-for(Home $home --> List) is export {
 #| The box's title: the name of what the choices are about.
 sub choices-title(Home $home --> Str) is export {
     return 'the demo' if $home.demo;
-    return THIS-CHANGE if $home.change-comes-first;
+    return phrase('tui-change.this-change') if $home.change-comes-first;
     ($home.lensed // return 'a first promise').name;
 }
 
@@ -72,20 +73,20 @@ sub no-promise-choices(--> List) {
 #| A staged change of intent, waiting for the person's yes or signed and
 #| ready to commit.
 sub change-choices(Str $change --> List) {
-    my @first = $change eq 'signed' ?? (COMMIT-THE-CHANGE, 'commit', 'commit-the-change')
-                                    !! (READ-THIS-CHANGE,  'yes',    'read-the-change');
+    my @first = $change eq 'signed' ?? (phrase('tui-change.commit-the-change'), 'commit', 'commit-the-change')
+                                    !! (phrase('tui-change.read-this-change'),  'yes',    'read-the-change');
     numbered(@first,
-             ($change eq 'signed' ?? SEE-WHAT-CHANGED !! SEE-THE-WHOLE-DIFF, 'diff', 'see-the-staged-diff'),
-             (RUN-ALL-THE-TESTS, 'all',   'run-all-tests'),
-             (NOT-NOW,           'later', 'look-around'));
+             ($change eq 'signed' ?? phrase('tui-change.see-what-changed') !! phrase('tui-change.see-the-whole-diff'), 'diff', 'see-the-staged-diff'),
+             (phrase('tui-change.run-all-the-tests'), 'all',   'run-all-tests'),
+             (phrase('tui-change.not-now'),           'later', 'look-around'));
 }
 
 #| While a change is read, one item at a time.
 sub walk-choices(--> List) is export {
-    numbered((YES-THAT-IS-RIGHT,  '',      'yes-to-this'),
-             (SEE-THE-WHOLE-DIFF, 'diff',  'see-this-diff'),
-             (OPEN-IN-THE-EDITOR, 'edit',  'edit-this'),
-             (NOT-YET-LEAVE-IT,   'later', 'not-yet'));
+    numbered((phrase('tui-change.yes-that-is-right'),  '',      'yes-to-this'),
+             (phrase('tui-change.see-the-whole-diff'), 'diff',  'see-this-diff'),
+             (phrase('tui-change.open-in-the-editor'), 'edit',  'edit-this'),
+             (phrase('tui-change.not-yet-leave-it'),   'later', 'not-yet'));
 }
 
 sub demo-choices(Bool $paused --> List) {

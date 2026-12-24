@@ -13,6 +13,7 @@ use IZ4::Agents::Launcher;
 use IZ4::Agents::Assist;
 use IZ4::CLI::Talk;
 use IZ4::Command::Settle::Words;
+use IZ4::Words;
 
 #| An invariant's test fails: the software and the IZ4 disagree, and only
 #| the person knows which is right.  One invariant at a time, one question
@@ -49,7 +50,7 @@ sub settle-one-invariant(IO::Path $root, $doc, %check, Str $id --> Bool) {
         when 'i' { bring-the-promise-up-to-date($root, $doc, %check, $id) }
         when 'w' { withdraw-the-promise($root, $doc, $id) }
         when 's' { keep-the-promise(%check, $id) }
-        default  { say NO-ANSWER; False }
+        default  { say phrase('settle.no-answer'); False }
     }
 }
 
@@ -57,11 +58,11 @@ sub settle-one-invariant(IO::Path $root, $doc, %check, Str $id --> Bool) {
 
 sub show-the-disagreement(IO::Path $path, %check, Str $id) {
     say '';
-    say pretty(they-disagree($id));
+    say pretty(phrase('settle.they-disagree', id => $id));
     say '';
     print pretty(the-promise-as-its-card-says-it($path, $id).join("\n") ~ "\n");
     say '';
-    say pretty(it-fails(%check<file>));
+    say pretty(phrase('settle.it-fails', file => %check<file>));
     say "    $_" for what-the-test-said(%check).head(TEST-LINES-SHOWN);
     say '';
 }
@@ -91,14 +92,14 @@ sub what-the-test-said(%check --> List) {
 
 #| s, i or w; anything else after three tries is no answer.
 sub which-is-right(--> Str) {
-    .say for WHICH-IS-RIGHT;
+    .say for settle-which-is-right();
     my $answer = '';
     for ^3 {
-        my $said = ask(S-I-OR-W);
+        my $said = ask(phrase('settle.s-i-or-w'));
         last without $said;
         $answer = $said.trim.lc.substr(0, 1);
         last if $answer eq any(<s i w>);
-        say TYPE-S-I-OR-W;
+        say phrase('settle.type-s-i-or-w');
     }
     $answer;
 }
@@ -109,8 +110,8 @@ sub which-is-right(--> Str) {
 #| software has not caught up yet.
 sub keep-the-promise(%check, Str $id --> Bool) {
     say '';
-    say pretty(you-kept($id));
-    say fix-it(%check<file>);
+    say pretty(phrase('settle.you-kept', id => $id));
+    say phrase('settle.fix-it', file => %check<file>);
     False;
 }
 
@@ -121,7 +122,7 @@ sub withdraw-the-promise(IO::Path $root, $doc, Str $id --> Bool) {
     git($path, 'add', '--', ROOT-NAME);
     for remove-tests($root, %tests<remove>) {
         git($path, 'add', '-A', '--', $_);
-        say removed($_);
+        say phrase('settle.removed', file => $_);
     }
     say '';
     say pretty(withdrawn($id));
@@ -135,20 +136,20 @@ sub bring-the-promise-up-to-date(IO::Path $root, $doc, %check, Str $id --> Bool)
     my $draft = what-an-agent-would-say($root, $doc.invariant($id), %check, $id);
     say '';
     if $draft.defined {
-        say IT-COULD-SAY;
+        say phrase('settle.it-could-say');
         say "  $draft";
     }
-    my $said = ask($draft.defined ?? ENTER-KEEPS-THAT !! WHAT-SHOULD-IT-SAY);
+    my $said = ask($draft.defined ?? phrase('settle.enter-keeps-that') !! phrase('settle.what-should-it-say'));
     return False without $said;
     my $words = $said.trim eq '' ?? ($draft // '') !! $said.trim;
     if $words eq '' {
-        say NO-WORDS;
+        say phrase('settle.no-words');
         return False;
     }
     revise-invariant($path, $id, $words);
     git($path, 'add', '--', ROOT-NAME);
     say '';
-    say pretty(now-says($id, $words));
+    say pretty(phrase('settle.now-says', id => $id, words => $words));
     offer-to-take-out-its-old-test($root, $doc, %check, $id);
     True;
 }
@@ -158,7 +159,7 @@ sub bring-the-promise-up-to-date(IO::Path $root, $doc, %check, Str $id --> Bool)
 sub what-an-agent-would-say(IO::Path $root, $promise, %check, Str $id) {
     return Str unless agent-reachable();
     try {
-        say asking-what-is-true(agent-label());
+        say phrase('settle.asking-what-is-true', agent => agent-label());
         agent-reword($root, :$id, text => $promise.text, because => ($promise.because // ''), failure => (%check<detail> // ''))
     }
 }
@@ -169,7 +170,7 @@ sub offer-to-take-out-its-old-test(IO::Path $root, $doc, %check, Str $id) {
     my $file = %check<file>;
     my $names-another = so $doc.invariants.grep({ .id.defined && .id ne $id && names-identity(($root.add($file).slurp), .id) });
     return if $names-another;
-    return unless yes-no(ask(take-out-the-old-test($file)), :default);
+    return unless yes-no(ask(phrase('settle.take-out-the-old-test', file => $file)), :default);
     git($root.add(ROOT-NAME), 'rm', '-q', '-f', '--', $file);
-    say removed($file);
+    say phrase('settle.removed', file => $file);
 }

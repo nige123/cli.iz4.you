@@ -1,0 +1,205 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
+# The dictionary: what iz4 says to a person is asked for by a dotted key
+# and said in their language.  A catalogue holds a template for each key,
+# with named slots the code fills.  These tests read it three ways: the
+# parts on their own, a dictionary given a few sentences of the test's
+# own, and the catalogues iz4 carries held against the code that asks.
+use lib $?FILE.IO.parent.add('lib').Str;
+use Test;
+use IZ4Test;
+use IZ4::Words;
+use IZ4::Words::Template;
+use IZ4::Words::Locale;
+use IZ4::Words::Dictionary;
+use IZ4::Words::Catalogues;
+
+subtest 'a template: a sentence with named slots' => {
+    is fill('there is no {word} here', %( word => 'frob' )), 'there is no frob here', 'a slot is filled by its name';
+    is fill('{b} then {a}', %( a => 1, b => 2 )), '2 then 1', 'in whatever order the sentence says them';
+    is fill('{id}', %( id => 'x', spare => 'y' )), 'x', 'a value the sentence has no slot for is left out';
+    is fill('{said}', %( said => '{id} and {said}', id => 'secret' )), '{id} and {said}',
+        'a value is put in as it is: what a person typed is never read for slots';
+    is-deeply slots-of('{name}: {why}, {why}'), ('name', 'why'), 'the slots of a sentence, each once';
+    throws-like { fill('{word}', %(), key => 'a.b') }, X::IZ4::Words::Unfilled,
+        message => /'a.b' .* '{word}'/, 'a slot given no value is said plainly, with the key it is under';
+};
+
+subtest 'a locale: the language a person is spoken to in' => {
+    is locale-of(%( LANG => 'en_GB.UTF-8' )), 'en-gb', 'what the terminal says, as iz4 names it';
+    is locale-of(%( LANG => 'en_GB.UTF-8', LC_ALL => 'fr_CA.UTF-8' )), 'fr-ca', 'LC_ALL before LANG';
+    is locale-of(%( LANG => 'en_GB.UTF-8', IZ4_LANG => 'de' )), 'de', 'and what the person set for iz4 before either';
+    is locale-of(%( LANG => 'C.UTF-8' )), 'en', 'a terminal that names no language is spoken to in English';
+    is locale-of(%()), 'en', 'and so is one that says nothing';
+    is-deeply looked-up-in('fr-ca'), ('fr-ca', 'fr', 'en'), 'words are looked for in the place, the language, then English';
+    is counted-as('en', 0), 'other', 'English says no files, one file, two files';
+    is counted-as('en', 1), 'one', 'one being the only one';
+};
+
+# A few sentences of the test's own, in three locales.
+my %shelf =
+    'en/greeting'    => %(
+        'greeting.hello'  => 'Hello, {name}.',
+        'greeting.colour' => 'the color {shade}',
+        'greeting.runs'   => %( one => '{n} promise held', other => '{n} promises held' ),
+        'greeting.lines'  => ('iz4 {word}', '', 'and no more'),
+    ),
+    'en-gb/greeting' => %( 'greeting.colour' => 'the colour {shade}' ),
+    'fr/greeting'    => %( 'greeting.hello' => 'Bonjour, {name}.' );
+
+my @read;
+sub speaking(Str $locale) {
+    IZ4::Words::Dictionary::Dictionary.new(:$locale, catalogue => -> $language, $part {
+        @read.push("$language/$part");
+        %shelf{"$language/$part"} // %();
+    });
+}
+
+subtest 'a dictionary: a key, said in the language asked for' => {
+    is speaking('en').phrase('greeting.hello', %( name => 'Ada' )), 'Hello, Ada.', 'a sentence by its key';
+    is speaking('fr').phrase('greeting.hello', %( name => 'Ada' )), 'Bonjour, Ada.', 'the same key in another language';
+    is speaking('en-gb').phrase('greeting.colour', %( shade => 'red' )), 'the colour red', 'a place says a sentence its own way';
+    is speaking('fr').phrase('greeting.colour', %( shade => 'red' )), 'the color red', 'a sentence nobody has translated is said in English';
+    is speaking('en').phrase('greeting.runs', %( n => 1 )), '1 promise held', 'a counted sentence: one';
+    is speaking('en').phrase('greeting.runs', %( n => 0 )), '0 promises held', 'and none, as English counts';
+    is-deeply speaking('en').phrases('greeting.lines', %( word => 'tui' )), ('iz4 tui', '', 'and no more'), 'lines said together';
+    ok speaking('fr').knows('greeting.colour'), 'a key is known where a fallback has it';
+    nok speaking('fr').knows('greeting.goodbye'), 'and not where none does';
+    throws-like { speaking('en').phrase('greeting.goodbye') }, X::IZ4::Words::Missing,
+        message => /'greeting.goodbye'/, 'a key with no words in any language is said plainly';
+    @read = ();
+    my $one = speaking('fr');
+    $one.phrase('greeting.hello', %( name => $_ )) for <Ada Bea Cal>;
+    is-deeply @read, ['fr/greeting'], 'a catalogue is read once, and a fallback only when it is needed';
+};
+
+subtest 'phrase: what the code calls' => {
+    speak-from(speaking('fr'));
+    is phrase('greeting.hello', name => 'Ada'), 'Bonjour, Ada.', 'the sentence, its slots named at the call';
+    speak-from(Nil);
+    is the-dictionary().locale, locale-of(%*ENV), 'left alone, iz4 speaks in the language of the person at the terminal';
+    is phrase('gate.cannot-read-tree', tree => 'abc', why => 'gone'), 'cannot read tree abc: gone', 'from the catalogues it carries';
+};
+
+# ------------------------------------------------- the catalogues iz4 carries
+
+my $root    = $?FILE.IO.parent.parent.resolve;
+my $english = IZ4::Words::Dictionary::Dictionary.new(locale => 'en', catalogue => &catalogue-for);
+
+#| Every file of code that may ask the dictionary for words.
+sub code-files(--> List) {
+    my @files;
+    my sub walk(IO::Path $d) {
+        for $d.dir.sort -> $e {
+            if $e.d { walk($e) unless $e.basename eq '.precomp'; next }
+            @files.push($e) if $e.extension eq 'rakumod';
+        }
+    }
+    walk($root.add('lib'));
+    @files.push($root.add('bin/iz4'));
+    @files.grep({ not .relative($root).starts-with('lib/IZ4/Words') }).List;
+}
+
+#| The text of a call from just after its opening bracket to the bracket
+#| that closes it; quoted text is stepped over.
+sub the-call-from(Str $source, Int $from --> Str) {
+    my $depth = 1;
+    my $quote = '';
+    my $at    = $from;
+    while $at < $source.chars and $depth > 0 {
+        my $c = $source.substr($at, 1);
+        if $quote ne ''       { $quote = '' if $c eq $quote }
+        elsif $c eq "'" | '"' { $quote = $c }
+        elsif $c eq '('       { $depth++ }
+        elsif $c eq ')'       { $depth-- }
+        $at++;
+    }
+    $source.substr($from, $at - $from - 1);
+}
+
+#| The first thing a call gives is its key: what follows the first comma
+#| outside brackets and quotes is the values.
+sub the-key-asked-for(Str $call --> Str) {
+    my $depth = 0;
+    my $quote = '';
+    for ^$call.chars -> $at {
+        my $c = $call.substr($at, 1);
+        if $quote ne ''             { $quote = '' if $c eq $quote }
+        elsif $c eq "'" | '"'       { $quote = $c }
+        elsif $c eq '(' | '[' | '{' { $depth++ }
+        elsif $c eq ')' | ']' | '}' { $depth-- }
+        elsif $c eq ',' and $depth == 0 { return $call.substr(0, $at) }
+    }
+    $call;
+}
+
+#| Each place the code asks the dictionary for words: the file, the keys
+#| it may ask for, and the names of the values it gives.
+sub what-the-code-asks(--> List) {
+    my @asked;
+    for code-files() -> $file {
+        my $source = $file.slurp;
+        for $source.match(/ <!after <[\w-]>> 'phrase' 's'? '(' /, :g) -> $call {
+            my $text  = the-call-from($source, $call.to);
+            my @keys  = the-key-asked-for($text).match(/ "'" ( <[a..z]> <[a..z 0..9 -]>* [ '.' <[a..z 0..9 -]>+ ]+ ) "'" /, :g).map({ ~.[0] });
+            my @given = $text.match(/ [ ':' '$'? ( <[a..z]> <[a..z 0..9 -]>* ) ] | [ ( <[a..z]> <[a..z 0..9 -]>* ) \s* '=>' ] /, :g).map({ ~(.[0] // .[1]) });
+            @asked.push(%( file => $file.relative($root), :@keys, :@given ));
+        }
+    }
+    @asked.List;
+}
+
+#| Each catalogue module under lib/IZ4/Words: its language, and its part
+#| as the keys inside it name it.
+sub the-catalogues(--> List) {
+    $root.add('lib/IZ4/Words').dir.grep(*.d).sort.map(-> $language {
+        |$language.dir.grep(*.basename.ends-with('.rakumod')).sort.map({
+            my $part = .slurp.match(/ 'sub ' (<[a..z -]>+) '-in-' /)[0];
+            %( language => $language.basename.lc, part => ~($part // ''), file => .relative($root) )
+        })
+    }).List;
+}
+
+subtest 'the code asks only for words a catalogue has, and fills every slot' => {
+    my @asked = what-the-code-asks();
+    ok @asked.elems, "the code asks the dictionary for words ({@asked.elems} places)";
+    my @unknown = @asked.map(-> %a { |%a<keys>.grep({ not $english.knows($_) }).map({ "$_ in %a<file>" }) });
+    is-deeply @unknown, [], 'every key the code asks for is in the English catalogue';
+    my @unfilled = @asked.map(-> %a {
+        |%a<keys>.grep({ $english.knows($_) }).map(-> $key {
+            |$english.slots-at($key).grep({ $_ ne any(%a<given>) }).map({ "\{$_\} of $key in %a<file>" })
+        })
+    });
+    is-deeply @unfilled, [], 'and every slot of its sentence is given a value where it is asked';
+};
+
+subtest 'each catalogue is one iz4 reads, of words the code asks for' => {
+    my @catalogues = the-catalogues();
+    ok @catalogues.elems, "iz4 carries catalogues ({@catalogues.elems})";
+    my %asked = what-the-code-asks().map({ |.<keys> }).map({ $_ => True });
+    for @catalogues -> %c {
+        my %words = catalogue-for(%c<language>, %c<part>);
+        ok %words.elems, "%c<file> is read for %c<language>/%c<part>: it has its line in Catalogues";
+        is-deeply %words.keys.grep({ not .starts-with(%c<part> ~ '.') }).sort.List, (), "its keys begin with its part, '{%c<part>}.'";
+        is-deeply %words.keys.grep({ not %asked{$_} }).sort.List, (), 'and each is one the code asks for: no words lie unused';
+    }
+};
+
+subtest 'what a program reads is said in English, whoever is at the terminal' => {
+    use IZ4::Settings;
+    ok 'gate' eq any(WORDS-PROGRAMS-READ), "the gate's document";
+    ok 'machine' eq any(WORDS-PROGRAMS-READ), 'and what a driver is answered';
+    for WORDS-PROGRAMS-READ -> $part {
+        ok catalogue-for('en', $part).elems, "'$part' has its words in English";
+        is-deeply catalogue-for('fr', $part), %(), 'and in no other language, so a translation can never change them';
+    }
+};
+
+subtest 'at the shell: the words are the ones iz4 said before' => {
+    my $dir = temp-dir();
+    my ($rc, $out, $err) = iz4($dir, 'check');
+    ok $rc != 0 && "$out$err".contains('No IZ4 found in this directory or its parents.'), 'a sentence from the core' or diag "$out$err";
+    ($rc, $out, $err) = iz4($dir, 'check', env => %( IZ4_LANG => 'fr_FR.UTF-8' ));
+    ok "$out$err".contains('No IZ4 found'), 'and in a language nobody has written yet, English' or diag "$out$err";
+};
+
+done-testing;

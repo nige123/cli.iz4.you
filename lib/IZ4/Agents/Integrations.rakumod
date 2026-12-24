@@ -14,6 +14,7 @@ use IZ4;
 use IZ4::Intent::Document;
 use IZ4::Agents::Packet;
 use IZ4::Agents::Words;
+use IZ4::Words;
 
 constant STATUS-SCHEMA   is export = 'iz4-agent-status/4';
 constant SECTION-VERSION is export = 8;
@@ -81,7 +82,7 @@ my sub marker-lines(@lines) {
 my sub refuse-unsafe(IO::Path $target, IO::Path $root) {
     return unless $target.l;
     my $real = $target.resolve.Str;
-    agent-error(a-symlink-outside($target.basename, $real))
+    agent-error(phrase('agents.a-symlink-outside', name => $target.basename, real => $real))
         unless $real.starts-with($root.resolve.Str ~ '/');
 }
 
@@ -104,7 +105,7 @@ sub install-agent-section(IO::Path $target, IO::Path :$root! --> Str) is export 
         $target.spurt($text ~ $sep ~ $block ~ "\n");
         return 'installed';
     }
-    agent-error(malformed-markers($target.basename, MARK-TAG, +@s, +@e))
+    agent-error(phrase('agents.malformed-markers', name => $target.basename, tag => MARK-TAG, starts => +@s, ends => +@e))
         unless the-markers-pair-up(@s, @e);
     my @current = @lines[@s[0] .. @e[0]];
     return 'unchanged' if @current.join("\n") eq $block;
@@ -249,7 +250,7 @@ sub agent-status(IO::Path $iz4, IO::Path :$root! --> Hash) is export {
             'CLAUDE.md'  => section-status($root.add('CLAUDE.md')),
             (SKILL-PATH) => skill-status(:$root),
         ),
-        note         => FILE-STATE-ONLY,
+        note         => phrase('agents.file-state-only'),
     );
 }
 
@@ -265,9 +266,9 @@ sub expected-integrations(IO::Path :$root! --> List) is export {
 #| The command that installs or refreshes one integration.
 sub install-hint(Str $name --> Str) is export {
     given $name {
-        when 'CLAUDE.md' { INSTALL-CLAUDE }
-        when SKILL-PATH  { INSTALL-SKILL }
-        default          { INSTALL }
+        when 'CLAUDE.md' { phrase('agents.install-claude') }
+        when SKILL-PATH  { phrase('agents.install-skill') }
+        default          { phrase('agents.install') }
     }
 }
 
@@ -276,7 +277,7 @@ sub install-hint(Str $name --> Str) is export {
 sub integration-next(Str $name, Str $status --> Str) is export {
     my $cmd = install-hint($name).subst(/^ 'run ' \' (.*) \' $/, { ~$0 });
     $status eq 'malformed'
-        ?? fix-the-markers-then($name, $cmd)
+        ?? phrase('agents.fix-the-markers-then', name => $name, command => $cmd)
         !! $cmd;
 }
 
@@ -287,13 +288,13 @@ sub integration-next(Str $name, Str $status --> Str) is export {
 #| already current, and enforcement comes from hooks, not from this text.
 sub stale-reason(IO::Path $target --> Str) is export {
     return '' unless $target.e;
-    my $cannot-tell = CANNOT-TELL-WHY;
+    my $cannot-tell = phrase('agents.cannot-tell-why');
     my $start   = $target.slurp.lines.first({ .contains(MARK-TAG) && .contains('START') }) // return $cannot-tell;
     my $marked  = $start.match(/ 'v' (\d+) ' START' /) // return $cannot-tell;
     my $version = +$marked[0];
     $version < SECTION-VERSION
-        ?? from-an-earlier-iz4($version, SECTION-VERSION)
-        !! EDITED-BY-HAND;
+        ?? phrase('agents.from-an-earlier-iz4', version => $version, current => SECTION-VERSION)
+        !! phrase('agents.edited-by-hand');
 }
 
 #| One human line per integration, worded so it claims nothing more;
@@ -301,10 +302,10 @@ sub stale-reason(IO::Path $target --> Str) is export {
 #| why, and that the refresh changes wording, not what is enforced.
 sub integration-line(Str $name, Str $status, Str :$reason = '' --> Str) is export {
     given $status {
-        when 'current'   { integration-current($name) }
+        when 'current'   { phrase('agents.integration-current', name => $name) }
         when 'stale'     { integration-stale($name, $reason, install-hint($name)) }
-        when 'malformed' { integration-malformed($name, install-hint($name)) }
-        when 'absent'    { integration-absent($name, install-hint($name)) }
-        default          { integration-no-file($name, install-hint($name)) }
+        when 'malformed' { phrase('agents.integration-malformed', name => $name, hint => install-hint($name)) }
+        when 'absent'    { phrase('agents.integration-absent', name => $name, hint => install-hint($name)) }
+        default          { phrase('agents.integration-no-file', name => $name, hint => install-hint($name)) }
     }
 }

@@ -8,6 +8,7 @@ use IZ4::CLI::Help;
 use IZ4::Agents::Launcher;
 use IZ4::CLI::Talk;
 use IZ4::Command::Upgrade::Words;
+use IZ4::Words;
 
 sub upgrade-command(Bool :$check = False) is export {
     head('upgrade', what-upgrade-does(:$check));
@@ -19,7 +20,7 @@ sub upgrade-command(Bool :$check = False) is export {
 sub say-what-became-of-iz4(%update --> Int) {
     my $commits = counted(%update<n> // 0, 'commit');
     do given %update<state> {
-        when 'current' { say pretty(up-to-date(VERSION, %update<from>)); 0 }
+        when 'current' { say pretty(phrase('upgrade.up-to-date', version => VERSION, from => %update<from>)); 0 }
         when 'behind'  { say-it-is-behind(%update, $commits); 0 }
         when 'updated' { say-it-was-upgraded(%update, $commits); 0 }
         when 'managed' { say %update<note>; 0 }
@@ -34,17 +35,17 @@ sub list-the-commits(%update) {
 }
 
 sub say-it-is-behind(%update, Str $commits) {
-    say behind-by($commits);
+    say phrase('upgrade.behind-by', commits => $commits);
     list-the-commits(%update);
     say '';
     say next-line('iz4 upgrade');
 }
 
 sub say-it-was-upgraded(%update, Str $commits) {
-    say pretty(upgraded(%update<from>, %update<to>, $commits));
+    say pretty(phrase('upgrade.upgraded', from => %update<from>, to => %update<to>, commits => $commits));
     list-the-commits(%update);
-    say the-old-one-is-kept(%update<kept>) if %update<kept>;
-    say THE-DOWNLOAD-IS-WHOLE if %update<sha256>;
+    say phrase('upgrade.the-old-one-is-kept', kept => %update<kept>) if %update<kept>;
+    say phrase('upgrade.the-download-is-whole') if %update<sha256>;
 }
 
 #| 321, when iz4 installed it, is kept current too; one someone else

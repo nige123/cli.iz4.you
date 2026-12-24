@@ -10,6 +10,7 @@ use IZ4::CLI::Talk;
 use IZ4::CLI::Progress;
 use IZ4::Command::Test::Drafts;
 use IZ4::Command::Test::Words;
+use IZ4::Words;
 
 sub test-command(*@which, Str :$file, Str :$lang, Bool :$list = False, Bool :$draft = True) is export {
     my $path = resolve-target($file);
@@ -49,9 +50,9 @@ sub list-the-evidence(IZ4::Intent::Document $doc, IO::Path $path --> Int) {
     });
     my $some-have-none = so @own.grep({ %evidence<state>{.id} eq 'none' });
     answer('test list', display-name($path),
-        @own ?? [@rows] !! [NO-INVARIANTS-YET],
-        [|WHAT-THE-STATES-MEAN.map({ |para($_) })],
-        [$some-have-none ?? next-line('iz4 test', A-TEST-FOR-EACH) !! next-line(NOTHING-WAITS-ON-YOU)]);
+        @own ?? [@rows] !! [phrase('test.no-invariants-yet')],
+        [|what-the-states-mean().map({ |para($_) })],
+        [$some-have-none ?? next-line('iz4 test', phrase('test.a-test-for-each')) !! next-line(phrase('test.nothing-waits-on-you'))]);
     0;
 }
 
@@ -60,8 +61,8 @@ sub list-the-evidence(IZ4::Intent::Document $doc, IO::Path $path --> Int) {
 #| The invariants named on the command line, by their full names.
 sub those-asked-for(IZ4::Intent::Document $doc, IO::Path $path, @which --> List) {
     my $name = display-name($path);
-    my @only = @which.map({ resolve-identity($doc, $_) // user-error(no-invariant-to-test($_, $name)) });
-    for @only { user-error(not-its-own($_, $name)) unless $doc.invariant($_) }
+    my @only = @which.map({ resolve-identity($doc, $_) // user-error(phrase('test.no-invariant-to-test', which => $_, name => $name)) });
+    for @only { user-error(phrase('test.not-its-own', id => $_, name => $name)) unless $doc.invariant($_) }
     @only.List;
 }
 
@@ -77,26 +78,26 @@ sub say-what-was-drafted(Chunks $chunks, @drafted, Str $language, $seconds) {
     $chunks.next;
     say drafted(+@drafted, $language, clock($seconds.Int));
     say "    $_[0]  ($_[1])" for @drafted;
-    say A-DRAFT-IS-NOT-EVIDENCE;
+    say phrase('test.a-draft-is-not-evidence');
 }
 
 sub say-what-was-scaffolded(Chunks $chunks, @scaffolded, Str $language, Bool :$asking) {
     $chunks.next;
     say scaffolded(+@scaffolded, $language);
     say "    $_[0]  ($_[1])" for @scaffolded;
-    say A-SCAFFOLD-IS-NOT-EVIDENCE;
-    say AN-AGENT-COULD-DRAFT unless $asking;
+    say phrase('test.a-scaffold-is-not-evidence');
+    say phrase('test.an-agent-could-draft') unless $asking;
 }
 
 sub say-nothing-was-written(Chunks $chunks, @only) {
     $chunks.next;
-    return say NOTHING-TO-WRITE unless @only;
+    return say phrase('test.nothing-to-write') unless @only;
     say already-has-a-test(@only);
 }
 
 #| The first file that still needs its assertion, or a draft to read.
 sub the-one-next-step(@drafted, @scaffolded --> Str) {
-    return next-line(read-it(@drafted[0][0]), RUN-IT-SEE-IT-FAIL)                     if @drafted;
-    return next-line(write-the-assertion-in(@scaffolded[0][0]), IT-FAILS-ON-PURPOSE) if @scaffolded;
+    return next-line(phrase('test.read-it', file => @drafted[0][0]), phrase('test.run-it-see-it-fail'))                     if @drafted;
+    return next-line(phrase('test.write-the-assertion-in', file => @scaffolded[0][0]), phrase('test.it-fails-on-purpose')) if @scaffolded;
     next-line('iz4 status');
 }

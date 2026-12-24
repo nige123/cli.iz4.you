@@ -5,6 +5,7 @@ use IZ4::Settings;
 use IZ4;
 use IZ4::Intent::Document;
 use IZ4::Git;
+use IZ4::Core::Words;
 use IZ4::Words;
 
 #| Client for the IZ4 register (iz4.you): the two commands
@@ -79,9 +80,9 @@ sub token-for(Str $url --> Str) is export {
 #| nothing the card cannot back.
 sub badge-info(IO::Path $iz4 --> Hash) is export {
     my $url = register-url($iz4)
-        // register-error(NOT-CONNECTED);
+        // register-error(phrase('core.not-connected'));
     $url ~~ m{^ (\w+ '://' <-[/]>+) '/api/' .* '/projects/' (<-[/]>+) '/reports' $}
-        or register-error(no-address-from-the-reports-url('card', $url));
+        or register-error(phrase('core.no-address-from-the-reports-url', what => 'card', url => $url));
     my $card = "$0/p/$1";
     %(
         card     => $card,
@@ -128,8 +129,8 @@ sub github-workflow(--> Str) is export {
 
 sub repo-root(IO::Path $iz4 --> IO::Path) {
     my ($rc, $out, $) = git($iz4, 'rev-parse', '--show-toplevel');
-    register-error(NO-REPOSITORY-FOR-GITHUB) unless $rc == 0;
-    register-error(NO-REPOSITORY-FOR-GITHUB) if $out.trim eq '';
+    register-error(phrase('core.no-repository-for-github')) unless $rc == 0;
+    register-error(phrase('core.no-repository-for-github')) if $out.trim eq '';
     $out.trim.IO;
 }
 
@@ -141,7 +142,7 @@ sub install-github-workflow(IO::Path $iz4, Bool :$force = False --> Str) is expo
     my $txt = github-workflow();
     if $wf.f {
         return 'unchanged' if $wf.slurp eq $txt;
-        register-error(THE-WORKFLOW-DIFFERS)
+        register-error(phrase('core.the-workflow-differs'))
             unless $force;
     }
     $wf.parent.mkdir;
@@ -177,8 +178,8 @@ sub register-error(Str $message) { X::IZ4.new(:$message).throw }
 sub collect-report(IO::Path $iz4, Str :$release, Str :$run-id --> Hash) is export {
     my ($rc, $out, $) = git($iz4, 'rev-parse', 'HEAD');
     my $revision = $out.trim;
-    register-error(EVIDENCE-NEEDS-A-REVISION) unless $rc == 0;
-    register-error(EVIDENCE-NEEDS-A-REVISION) unless $revision ~~ /^ <[0..9 a..f]> ** 40 $/;
+    register-error(phrase('core.evidence-needs-a-revision')) unless $rc == 0;
+    register-error(phrase('core.evidence-needs-a-revision')) unless $revision ~~ /^ <[0..9 a..f]> ** 40 $/;
 
     my %declaration = present => $iz4.f;
     my %checks;
@@ -236,7 +237,7 @@ sub json-str(Str $s --> Str) {
 #| The registrations endpoint beside a project's reports URL.
 sub registrations-url(Str $reports-url --> Str) is export {
     $reports-url ~~ m{^ (.*) '/reports' $}
-        or register-error(no-address-from-the-reports-url('registrations', $reports-url));
+        or register-error(phrase('core.no-address-from-the-reports-url', what => 'registrations', url => $reports-url));
     "$0/registrations";
 }
 
@@ -279,7 +280,7 @@ sub submit-report(Str $url, Str $token, Str $body --> List) is export {
         '-H', 'Content-Type: application/json',
         '-H', '@' ~ $hdr.Str,
         '--data-binary', '@-', $url, :in, :out, :err;
-    return (0, CURL-IS-NEEDED) without $p;
+    return (0, phrase('core.curl-is-needed')) without $p;
     $p.in.print($body);
     my $ = try $p.in.close;        # same: never let a failed curl throw past the advisory path
     my $out = $p.out.slurp(:close);

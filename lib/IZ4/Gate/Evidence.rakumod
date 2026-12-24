@@ -26,6 +26,7 @@ unit module IZ4::Gate::Evidence;
 use IZ4::Settings;
 use IZ4::Intent::Document;
 use IZ4::Gate::Words;
+use IZ4::Words;
 
 #| The phrase a scaffold carries until it is written; its presence marks
 #| a file as scaffolded rather than as evidence.
@@ -349,16 +350,16 @@ sub write-scaffolds(IZ4::Intent::Document $doc, IO::Path $root, Str :$lang = det
 #| It must refuse rather than fake: a test that cannot fail is worse than
 #| none.
 sub draft-prompt($doc, $inv, Str :$lang!, Str :$path!, Str :$example = '', Str :$layout = '' --> Str) is export {
-    my $because = $inv.because // NOT-SAID-WHAT-IT-PROTECTS;
+    my $because = $inv.because // phrase('gate.not-said-what-it-protects');
     my ($heading, $label) = $inv.kind, 'PROTECTS';
     my $promise = "$heading {$inv.id}\nWHEN {$inv.reach // ''}\nALWAYS {$inv.text}\nPROTECTS $because\n\n";
-    ASK-FOR-A-TEST
+    ask-for-a-test()
     ~ how-the-test-is-found($heading, $label)
-    ~ the-language-and-file($lang, $path)
-    ~ what-it-is-for($doc.for-what // '', $doc.for-who // '')
+    ~ phrase('gate.the-language-and-file', lang => $lang, path => $path)
+    ~ phrase('gate.what-it-is-for', for-what => $doc.for-what // '', for-who => $doc.for-who // '')
     ~ $promise
-    ~ ($example ?? an-example-test($example) !! '')
-    ~ ($layout  ?? the-file-layout($layout) !! '');
+    ~ ($example ?? phrase('gate.an-example-test', example => $example) !! '')
+    ~ ($layout  ?? phrase('gate.the-file-layout', layout => $layout) !! '');
 }
 
 #| Read the agent's reply: a refusal ('CANNOT: ...'), or the file text
@@ -374,8 +375,8 @@ sub parse-draft(Str $reply --> Hash) is export {
         @lines.pop if @lines and @lines[*-1].starts-with('```');
     }
     my $text = @lines.join("\n").trim;
-    return %( cannot => NOTHING-USABLE ) unless $text;
-    return %( cannot => THE-PLACEHOLDER-IS-IN ) if $text.contains(PLACEHOLDER);
+    return %( cannot => phrase('gate.nothing-usable') ) unless $text;
+    return %( cannot => phrase('gate.the-placeholder-is-in') ) if $text.contains(PLACEHOLDER);
     %( text => $text ~ "\n" );
 }
 

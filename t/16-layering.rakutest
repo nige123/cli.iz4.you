@@ -21,20 +21,23 @@ my $lib  = $root.add('lib');
 
 # ---- every module is in exactly one layer --------------------------------
 my @CORE        = <IZ4 IZ4::Intent::CardGrammar IZ4::Intent::Document IZ4::Intent::Words IZ4::Git IZ4::Gate::Evidence IZ4::Gate::Review IZ4::Gate::Words IZ4::Gate
-                   IZ4::Agents::Machine IZ4::Agents::Machine::Words IZ4::Agents::Packet IZ4::Register IZ4::Intent::Coach IZ4::Intent::Coach::Words IZ4::Intent::Pack IZ4::Settings IZ4::Words>;
-my @CONVENIENCE = <IZ4::Agents::Launcher IZ4::Agents::Assist IZ4::Agents::Integrations IZ4::Agents::Words IZ4::CLI::Help IZ4::CLI::Help::Words IZ4::CLI::Screen>;
-my @LEGACY      = <IZ4::Agents::LegacyHook IZ4::Agents::LegacyHook::Words>;
+                   IZ4::Agents::Machine IZ4::Agents::Machine::Words IZ4::Agents::Packet IZ4::Register IZ4::Intent::Coach IZ4::Intent::Coach::Words IZ4::Intent::Pack IZ4::Settings IZ4::Core::Words
+                   IZ4::Words IZ4::Words::Template IZ4::Words::Locale IZ4::Words::Dictionary IZ4::Words::Catalogues IZ4::Words::EN::Coach IZ4::Words::EN::Core IZ4::Words::EN::Gate IZ4::Words::EN::Intent IZ4::Words::EN::Machine>;
+my @CONVENIENCE = <IZ4::Agents::Launcher IZ4::Agents::Assist IZ4::Agents::Integrations IZ4::Agents::Words IZ4::CLI::Help IZ4::CLI::Help::Words IZ4::CLI::Screen
+                   IZ4::Words::EN::Agents IZ4::Words::EN::Help>;
+my @LEGACY      = <IZ4::Agents::LegacyHook IZ4::Agents::LegacyHook::Words IZ4::Words::EN::LegacyHook>;
 # the command line itself: the table of commands, what the commands share, and one module for each
 # command or family of them.  Together they bring every layer together, as bin/iz4 did
 my @COMMANDS    = <IZ4::CLI IZ4::CLI::Air IZ4::CLI::Attempt IZ4::CLI::Marks IZ4::CLI::Naming IZ4::CLI::Progress
                    IZ4::CLI::Repository IZ4::CLI::Talk IZ4::CLI::Unseen IZ4::CLI::Words
                    IZ4::Command::Add IZ4::Command::Add::Words IZ4::Command::Agents IZ4::Command::Agents::Words IZ4::Command::Agents::Wiring IZ4::Command::Approve IZ4::Command::Approve::Words IZ4::Command::Check IZ4::Command::Check::Words IZ4::Command::Gate
                    IZ4::Command::Gate::Screens IZ4::Command::Gate::Words IZ4::Command::Init IZ4::Command::Init::Words IZ4::Command::Machine IZ4::Command::Promise IZ4::Command::Promise::Words
-                   IZ4::Command::Read IZ4::Command::Read::Words IZ4::Command::Register IZ4::Command::Register::Words IZ4::Command::Review IZ4::Command::Review::Words IZ4::Command::Seen IZ4::Command::Seen::Words IZ4::Command::Settle IZ4::Command::Settle::Words
+                   IZ4::Command::Read IZ4::Command::Read::Words IZ4::Command::Register IZ4::Command::Register::Words IZ4::Command::Review IZ4::Command::Review::Words IZ4::Command::Seen IZ4::Command::Settle IZ4::Command::Settle::Words
                    IZ4::Command::Status IZ4::Command::Status::Standing IZ4::Command::Status::Words
                    IZ4::TUI::Term IZ4::TUI::Palette IZ4::TUI::Mark IZ4::TUI::Words IZ4::TUI::Home IZ4::TUI::Choices IZ4::TUI::Draw IZ4::TUI::Welcome IZ4::TUI::Welcome::Once IZ4::TUI::Reading IZ4::TUI::Demo IZ4::TUI::HandOver IZ4::TUI::Session IZ4::Command::TUI
                    IZ4::TUI::Change::Words IZ4::TUI::Change::Walk IZ4::TUI::Change::Draw IZ4::TUI::Asking::Words IZ4::TUI::Asking::Conversation IZ4::TUI::Asking::Draw
-                   IZ4::Command::Suggest IZ4::Command::Suggest::Words IZ4::Command::Test IZ4::Command::Test::Words IZ4::Command::Test::Drafts IZ4::Command::Upgrade IZ4::Command::Upgrade::Words>;
+                   IZ4::Command::Suggest IZ4::Command::Suggest::Words IZ4::Command::Test IZ4::Command::Test::Words IZ4::Command::Test::Drafts IZ4::Command::Upgrade IZ4::Command::Upgrade::Words
+                   IZ4::Words::EN::Add IZ4::Words::EN::Agent IZ4::Words::EN::Approve IZ4::Words::EN::Check IZ4::Words::EN::CLI IZ4::Words::EN::GateScreen IZ4::Words::EN::Init IZ4::Words::EN::Promise IZ4::Words::EN::Read IZ4::Words::EN::Register IZ4::Words::EN::Review IZ4::Words::EN::Seen IZ4::Words::EN::Settle IZ4::Words::EN::Status IZ4::Words::EN::Suggest IZ4::Words::EN::Test IZ4::Words::EN::TUI IZ4::Words::EN::TUIAsking IZ4::Words::EN::TUIChange IZ4::Words::EN::Upgrade>;
 
 sub file-of(Str $module --> IO::Path) { $lib.add($module.subst('::', '/', :g) ~ '.rakumod') }
 sub modules-on-disk(--> List) {

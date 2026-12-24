@@ -2,6 +2,7 @@
 unit module IZ4::CLI::Help;
 use IZ4::Settings;
 use IZ4::CLI::Help::Words;
+use IZ4::Words;
 
 #| Help a person can hold in their head.
 #|
@@ -95,18 +96,18 @@ my sub utf8-terminal(--> Bool) { so ((%*ENV<LC_ALL> // %*ENV<LC_CTYPE> // %*ENV<
 #| The mark in text, one line: the icon, then the name and what it is for.
 #| A line of air above and below, so the first screen opens calmly.
 sub text-logo(--> List) is export {
-    (the-logo-line(diamond()),);
+    (phrase('help.the-logo-line', mark => diamond()),);
 }
 
 sub help-index(--> Str) is export {
     my @l = '', |text-logo(), '';
-    for (EVERY-DAY, CHANGE) -> $g {
+    for (phrase('help.every-day'), phrase('help.change')) -> $g {
         @l.push: $g;
         @l.push: sprintf('  iz4 %-10s %s', .name, .summary) for topics().grep({ .group eq $g });
         @l.push: '';
     }
-    @l.push: MORE-ON-ONE-COMMAND;
-    @l.push: THE-REST;
+    @l.push: phrase('help.more-on-one-command');
+    @l.push: phrase('help.the-rest');
     @l.push: '';
     @l.join("\n") ~ "\n";
 }
@@ -114,24 +115,24 @@ sub help-index(--> Str) is export {
 #| Everything not on the first screen, in small groups.  The commands a
 #| tool calls are left to 'iz4 help machine'.
 sub help-more(--> Str) is export {
-    my @l = '', help-more-title(diamond()), '';
-    for topics().map(*.group).unique.grep({ $_ ne EVERY-DAY && $_ ne CHANGE && $_ ne 'For tools' }) -> $g {
+    my @l = '', phrase('help.help-more-title', mark => diamond()), '';
+    for topics().map(*.group).unique.grep({ $_ ne phrase('help.every-day') && $_ ne phrase('help.change') && $_ ne 'For tools' }) -> $g {
         @l.push: $g;
         @l.push: sprintf('  iz4 %-14s %s', .name, .summary) for topics().grep({ .group eq $g });
         @l.push: '';
     }
-    @l.push: MORE-ON-ONE-COMMAND;
-    @l.push: THE-TOOLS-CALL;
+    @l.push: phrase('help.more-on-one-command');
+    @l.push: phrase('help.the-tools-call');
     @l.push: '';
-    @l.push: HIGHLIGHTS;
+    @l.push: phrase('help.highlights');
     @l.push: '';
     @l.join("\n") ~ "\n";
 }
 
 sub help-machine(--> Str) is export {
-    my @l = '', help-machine-title(diamond()), '';
+    my @l = '', phrase('help.help-machine-title', mark => diamond()), '';
     @l.push: sprintf('  iz4 %-14s %s', .name, .summary) for topics().grep({ .group eq 'For tools' });
-    @l.append: THE-MACHINE-CONTRACT;
+    @l.append: the-machine-contract();
     @l.join("\n") ~ "\n";
 }
 
@@ -151,7 +152,7 @@ sub help-topic(Topic $t --> Str) is export {
     my @l = '', "{diamond()} iz4 {$t.name}: {$t.summary}", '';
     @l.push: "  $_" for $t.usage;
     if $t.more ne '' { @l.push: ''; @l.append: wrap-at($t.more, HELP-WIDTH) }
-    if $t.example ne '' { @l.push: '', FOR-EXAMPLE, "  {$t.example}" }
+    if $t.example ne '' { @l.push: '', phrase('help.for-example'), "  {$t.example}" }
     @l.push: '';
     @l.join("\n") ~ "\n";
 }
@@ -231,7 +232,7 @@ sub mark-shown(Str $name, Bool :$on = pretty-on() --> Str) is export {
 #| The marks and what each means, one line, as this terminal draws them.
 sub marks-legend(--> Str) is export {
     my $i = utf8-terminal() ?? 0 !! 1;
-    the-marks-legend(STATE-MARKS<held>[$i], STATE-MARKS<promised>[$i], STATE-MARKS<broken>[$i], STATE-MARKS<unknown>[$i]);
+    phrase('help.the-marks-legend', held => STATE-MARKS<held>[$i], promised => STATE-MARKS<promised>[$i], broken => STATE-MARKS<broken>[$i], unknown => STATE-MARKS<unknown>[$i]);
 }
 
 #| Text as a person sees it on a terminal: a promise's name under a
@@ -303,7 +304,7 @@ sub help-for(@words, Bool :$command = False --> List) is export {
     # 'check' is two commands for tools as well as one for people: show the one asked for, then name the others
     my @under = topics().grep({ .name.starts-with("$asked ") });
     if @under {
-        my @l = has-more-than-one-form($asked), '';
+        my @l = phrase('help.has-more-than-one-form', asked => $asked), '';
         @l.push: sprintf('  iz4 %-14s %s', .name, .summary) for @under;
         return (@l.join("\n") ~ "\n", True);
     }
@@ -312,9 +313,9 @@ sub help-for(@words, Bool :$command = False --> List) is export {
     # a mistyped command is offered the command; a mistyped 'iz4 help X' the help
     my $hint = @near ?? did-you-mean(@near.map({ ($command ?? 'iz4 ' !! 'iz4 help ') ~ .name })) !! '';
     # a command that took a new word: one line, with the word it has now
-    return (UPDATE-IS-NOW, False) if $asked eq 'update' | 'update check';
+    return (phrase('help.update-is-now'), False) if $asked eq 'update' | 'update check';
     # the commands that moved a file between forms went with those forms
-    return (NO-MORE-MIGRATE, False) if $asked eq 'migrate';
+    return (phrase('help.no-more-migrate'), False) if $asked eq 'migrate';
     # one thing to read, not the whole list again
-    (no-such-command($asked, $hint), False);
+    (phrase('help.no-such-command', asked => $asked, hint => $hint), False);
 }

@@ -14,6 +14,7 @@ use IZ4::Agents::LegacyHook;
 use IZ4::CLI::Talk;
 use IZ4::Command::Agents::Wiring;
 use IZ4::Command::Agents::Words;
+use IZ4::Words;
 
 sub agent-command(Bool :$json = False, Str :$file) is export {
     my %packet = agent-packet(resolve-target($file));
@@ -58,7 +59,7 @@ sub hook-command(Str $event, Str :$file) is export {
 sub agent-install-command(Bool :$claude = False, Bool :$skill = False, Bool :$hooks,
                           Bool :$strict = False, Str :$file) is export {
     my $root = resolve-target($file).parent;
-    head('agent install', TELL-AGENTS-HERE);
+    head('agent install', phrase('agent.tell-agents-here'));
     write-the-entry-points($root, :$claude, :$skill);
     fetch-a-driver-if-missing() if ($hooks // False) or $strict;
 
@@ -66,7 +67,7 @@ sub agent-install-command(Bool :$claude = False, Bool :$skill = False, Bool :$ho
     my $unwired    = a-harness-waits-unwired($driver, $root);
     my $by-default = !$hooks.defined && !$strict && $unwired;
     my $wire-hooks = $hooks // ($strict || $by-default);
-    say ADVISORY-BY-DEFAULT if $by-default;
+    say phrase('agent.advisory-by-default') if $by-default;
 
     say-whose-job-hooks-are($root) if none($wire-hooks, $hooks.defined, $driver.defined);
     my $wired = $wire-hooks ?? wire-the-hooks($driver, $root, :$strict) !! True;
@@ -81,7 +82,7 @@ sub write-the-entry-points(IO::Path $root, Bool :$claude, Bool :$skill) {
 }
 
 sub say-where-it-landed(Str $what, Str $state) {
-    say pretty(where-it-landed($state eq 'unchanged' ?? UNCHANGED-MARK !! DONE-MARK, $what, $state));
+    say pretty(phrase('agent.where-it-landed', mark => $state eq 'unchanged' ?? UNCHANGED-MARK !! DONE-MARK, what => $what, state => $state));
 }
 
 #| Asked for hooks outright, iz4 first makes sure its environment driver
@@ -90,9 +91,9 @@ sub fetch-a-driver-if-missing() {
     return if driver-binary().defined;
     my %fetched = ensure-driver();
     given %fetched<state> {
-        when 'installed' { say driver-installed(%fetched<version>, %fetched<path>) }
-        when 'updated'   { say driver-updated(%fetched<from>, %fetched<version>, %fetched<path>) }
-        when 'failed' | 'too-old' | 'foreign' { note driver-note(%fetched<note>) }
+        when 'installed' { say phrase('agent.driver-installed', version => %fetched<version>, path => %fetched<path>) }
+        when 'updated'   { say phrase('agent.driver-updated', from => %fetched<from>, version => %fetched<version>, path => %fetched<path>) }
+        when 'failed' | 'too-old' | 'foreign' { note phrase('agent.driver-note', note => %fetched<note>) }
     }
 }
 
@@ -109,7 +110,7 @@ sub a-harness-waits-unwired($driver, IO::Path $root --> Bool) {
 sub say-whose-job-hooks-are(IO::Path $root) {
     my @legacy = legacy-hooks(:$root);
     return say earlier-hooks-untouched(@legacy) if @legacy;
-    say HOOKS-ARE-THE-DRIVERS-JOB if expected-integrations(:$root).elems > 1;
+    say hooks-are-the-drivers-job() if expected-integrations(:$root).elems > 1;
 }
 
 #| Ask the driver to wire every harness it knows.  False when it could not.
@@ -121,7 +122,7 @@ sub wire-the-hooks($driver, IO::Path $root, Bool :$strict --> Bool) {
         return !$strict;
     }
     my %wired = driver($driver, 'install', :$root, :advisory(!$strict));
-    say hooks-via(launcher-version($driver));
+    say phrase('agent.hooks-via', version => launcher-version($driver));
     say "  $_" for driver-lines(%wired);
     not @(%wired<harnesses> // []).grep({ (.<action> // '') eq 'failed' });
 }

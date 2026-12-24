@@ -233,3 +233,11 @@ constant MARK-AIR   is export = 3;
 #| In the demo, seconds a scene is shown before the story moves on by
 #| itself (0 moves it on at once; paused, it waits).
 constant DEMO-SCENE-SECS is export = 6;
+
+# ------------------------------------------------------------ the words
+
+#| The parts whose words a program reads: the gate's iz4-gate/1 document,
+#| and what a driver is answered.  A CI job or an agent matches those
+#| sentences byte for byte, so they are said in English whatever language
+#| the person at the terminal speaks.
+constant WORDS-PROGRAMS-READ is export = <gate machine>;

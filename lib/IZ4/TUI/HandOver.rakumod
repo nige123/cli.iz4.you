@@ -7,6 +7,7 @@ unit module IZ4::TUI::HandOver;
 
 use IZ4;
 use IZ4::TUI::Words;
+use IZ4::Words;
 
 #| The person's editor, opened at a line of a file.
 sub edit-at(IO::Path $file, Int $line = 1) is export {
@@ -58,7 +59,7 @@ sub commit-with-git(IO::Path $root) is export {
 
 sub wait-for-enter() is export {
     say '';
-    say PRESS-TO-RETURN;
+    say phrase('tui.press-to-return');
     $*IN.get;
 }
 

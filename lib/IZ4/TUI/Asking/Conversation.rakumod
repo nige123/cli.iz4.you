@@ -15,6 +15,7 @@ use IZ4::CLI::Talk;
 use IZ4::CLI::Naming;
 use IZ4::CLI::Words;
 use IZ4::TUI::Asking::Words;
+use IZ4::Words;
 
 #| What the screen sends the coach when the person leaves the promise out:
 #| the coach stops where it is, and nothing is added.
@@ -88,7 +89,7 @@ class Conversation is export {
 
     #| The person leaves the promise out, whatever is being asked.
     method leave() {
-        return self!over(NOTHING-ADDED-HERE) if $!stage eq 'name' or not $!coaching;
+        return self!over(phrase('tui-asking.nothing-added-here')) if $!stage eq 'name' or not $!coaching;
         $!answers.send(X::Left.new);
     }
 
@@ -96,9 +97,9 @@ class Conversation is export {
 
     method !hear(Str $text) {
         @!told.push: ['coach', $_] for $text.lines.grep(*.trim ne '');
-        $!stage = 'when'     if $text.contains(WHICH-SITUATIONS-EXACTLY);
+        $!stage = 'when'     if $text.contains(phrase('coach.which-situations-exactly'));
         $!stage = 'always'   if $text.starts-with('When ') and $text.contains('what must remain true');
-        $!stage = 'protects' if $text.contains(THAT-RESTATES-ALWAYS) or $text.starts-with(NOTHING-PROTECTED);
+        $!stage = 'protects' if $text.contains(phrase('coach.that-restates-always')) or $text.starts-with(phrase('coach.nothing-protected'));
     }
 
     #| A question.  Its words stay as the coach put them, but for the
@@ -117,7 +118,7 @@ class Conversation is export {
     method !take-the-question-from-what-was-told() {
         my @said;
         @said.unshift(@!told.pop[1]) while @!told and @!told.tail[0] eq 'coach';
-        $!question = @said.join(' ') || THINKING;
+        $!question = @said.join(' ') || phrase('tui-asking.thinking');
     }
 
     method !see-if-the-coach-is-done() {
@@ -126,13 +127,13 @@ class Conversation is export {
         return if $!asked.poll.defined;
         my $promise = $!coaching;
         $!coaching = Nil;
-        return self!over(the-asking-stopped($promise.cause.message)) if $promise.status ~~ Broken;
+        return self!over(phrase('tui-asking.the-asking-stopped', why => $promise.cause.message)) if $promise.status ~~ Broken;
         %!coached = $promise.result;
         given %!coached<outcome> {
             when 'add'         { self!ask-for-a-name }
-            when 'not-iz4'     { self!over(not-for-the-iz4(%!coached<advice>)) }
-            when 'needs-human' { self!over(left-for-you(ONLY-THE-OWNER-CAN-SAY)) }
-            default            { self!over(NOTHING-ADDED-HERE) }
+            when 'not-iz4'     { self!over(phrase('tui-asking.not-for-the-iz4', where => %!coached<advice>)) }
+            when 'needs-human' { self!over(phrase('tui-asking.left-for-you', why => phrase('coach.only-the-owner-can-say'))) }
+            default            { self!over(phrase('tui-asking.nothing-added-here')) }
         }
     }
 
@@ -140,8 +141,8 @@ class Conversation is export {
 
     method !ask-for-a-name() {
         $!stage = 'name';
-        @!told.push: ['coach', NAME-IT-WHY];
-        $!question = NAME-IT-QUESTION;
+        @!told.push: ['coach', phrase('tui-asking.name-it-why')];
+        $!question = phrase('tui-asking.name-it-question');
     }
 
     #| Add the promise under the name the person gave, or say why that name
@@ -153,12 +154,12 @@ class Conversation is export {
         my $id = try add-the-promise($!iz4, $name, %!coached, :$!domain);
         return self!ask-again($name, $!.message) without $id;
         $!added = $id;
-        self!over(promise-added($id.split('.').head));
+        self!over(phrase('tui-asking.promise-added', name => $id.split('.').head));
     }
 
     method !ask-again(Str $name, Str $why) {
-        @!told.push: ['coach', $name eq '' ?? A-NAME-LIKE !! that-name-cannot-be-used($name, $why)];
-        $!question = NAME-IT-QUESTION;
+        @!told.push: ['coach', $name eq '' ?? phrase('cli.a-name-like') !! phrase('cli.that-name-cannot-be-used', answer => $name, why => $why)];
+        $!question = phrase('tui-asking.name-it-question');
     }
 
     method !over(Str $line) { $!ended = $line; $!question = '' }
@@ -173,7 +174,7 @@ sub coached-or-left(&ask, &tell, $for-what, $for-who --> Hash) {
 #| Which part of the card a question is about.  The coach does not say,
 #| so its question is read for it; a bare prompt stays where it was.
 sub stage-of-the-question(Str $prompt, Str $was --> Str) {
-    return 'when'     if $prompt.contains(REACH-QUESTION);
+    return 'when'     if $prompt.contains(phrase('coach.reach-question'));
     return 'protects' if $prompt.starts-with('PROTECTS:');
     return 'confirm'  if $prompt.starts-with('Add it as');
     return $was       if $prompt.trim eq '>' or $was eq 'protects';
@@ -182,7 +183,7 @@ sub stage-of-the-question(Str $prompt, Str $was --> Str) {
 
 #| Why a name cannot be used, or ''.
 sub name-problem(Str $name, Str $domain --> Str) {
-    return A-NAME-LIKE if $name eq '';
+    return phrase('cli.a-name-like') if $name eq '';
     my $trial = is-identity($name) ?? $name !! $name ~ '.' ~ ($domain || 'example.com');
     identity-problem($trial);
 }

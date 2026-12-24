@@ -27,6 +27,7 @@ use IZ4::Command::Seen;
 use IZ4::Command::Gate;
 use IZ4::Command::Approve;
 use IZ4::Command::TUI;
+use IZ4::Words;
 
 #| Called once by bin/iz4 before a command runs.
 sub cli-start() is export { open-with-air() }
@@ -68,9 +69,9 @@ sub say-how-it-is-called($topic, Bool :$json) {
     my $usage = $topic.usage.join(' ');
     my @odd = @*ARGS.grep(*.starts-with('-')).map({ .subst(/ '=' .* /, '') })
                     .grep({ $_ ne '--json' && !$usage.contains(.subst(/ ^ '--' ['/' | 'no-'] /, '--')) });
-    my $what = @odd ?? did-not-understand($topic.name, @odd) !! not-given-what-it-needs($topic.name);
+    my $what = @odd ?? did-not-understand($topic.name, @odd) !! phrase('help.not-given-what-it-needs', command => $topic.name);
     return usage-as-json($what, "iz4 help {$topic.name}") if $json;
-    note here-is-how($what);
+    note phrase('help.here-is-how', what => $what);
     note help-topic($topic).trim-trailing;
 }
 

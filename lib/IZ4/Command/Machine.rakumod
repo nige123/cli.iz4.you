@@ -13,6 +13,7 @@ use IZ4::CLI::Talk;
 use IZ4::CLI::Repository;
 use IZ4::CLI::Unseen;
 use IZ4::CLI::Words;
+use IZ4::Words;
 
 sub print-as-json(%document --> Int) {
     say json-encode(%document);
@@ -87,7 +88,7 @@ sub say-check(%result, Bool $json --> Int) {
 
 sub check-action-command(Bool :$json = False, Str :$action, Str :$dir) is export {
     my $described = try Rakudo::Internals::JSON.from-json($action // $*IN.slurp);
-    user-error(ONE-JSON-ACTION) unless $described ~~ Associative;
+    user-error(phrase('cli.one-json-action')) unless $described ~~ Associative;
     say-check(check-action(%$described, :dir($dir.defined ?? $dir.IO !! $*CWD)), $json);
 }
 

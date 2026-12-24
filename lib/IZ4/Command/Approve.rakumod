@@ -14,10 +14,11 @@ use IZ4::CLI::Progress;
 use IZ4::CLI::Repository;
 use IZ4::Command::Settle;
 use IZ4::Command::Approve::Words;
+use IZ4::Words;
 
 sub approve-command(Str :$base, Str :$candidate, Str :$sign, Str :$by, Str :$out, Str :$note = '', Str :$file, Bool :$resolved = False --> Int) is export {
     my $root = gate-root($file);
-    user-error(SIGN-NEEDS-BY) if $sign.defined and not $by.defined;
+    user-error(phrase('approve.sign-needs-by')) if $sign.defined and not $by.defined;
     head('approve', what-is-approved($candidate)) unless $resolved;
 
     # the checks run here too: a person is only ever shown a proposal for a tree that is not blocked,
@@ -42,7 +43,7 @@ sub approve-command(Str :$base, Str :$candidate, Str :$sign, Str :$by, Str :$out
 
     # who signs, found for them: said outright, last time's, or the key of theirs the gate here already trusts
     my %signer = $sign.defined ?? %( key => home-path($sign), by => $by, found => 'as you said' ) !! find-signer($root);
-    user-error(no-key-at(%signer<key>)) if %signer and not %signer<key>.f;
+    user-error(phrase('approve.no-key-at', key => %signer<key>)) if %signer and not %signer<key>.f;
 
     return %EXIT-CODE<agreement-required> unless the-person-says-yes-to-each($root, %gate, @items);
     record-the-yes($root, %gate, %signer, :$by, :$out, :$note);
@@ -63,7 +64,7 @@ sub only-failing-tests-block(%gate --> Bool) is export {
 sub say-it-is-blocked(%gate --> Int) {
     say "  $_" for proposal-lines(what-is-proposed(%gate));
     say it-failed($_) for failed-checks(%gate);
-    say only-failing-tests-block(%gate) ?? AN-INVARIANT-NO-LONGER-HOLDS !! A-FINDING-IS-NOT-A-PROPOSAL;
+    say only-failing-tests-block(%gate) ?? phrase('approve.an-invariant-no-longer-holds') !! phrase('approve.a-finding-is-not-a-proposal');
     %EXIT-CODE<blocked>;
 }
 
@@ -71,7 +72,7 @@ sub say-nothing-needs-agreement(%gate --> Int) {
     say nothing-needs-agreement(%gate<candidate>);
     return 0 unless %gate<unstaged>;
     # the staged tree is what an approval binds to: an edit that is not in it was not looked at
-    say pretty(not-judged-yet(unstaged-words(%gate<unstaged>.List)));
+    say pretty(phrase('approve.not-judged-yet', unstaged => unstaged-words(%gate<unstaged>.List)));
     say '';
     say pretty(add-them-and-approve(%gate<unstaged>.list));
     0;
@@ -80,11 +81,11 @@ sub say-nothing-needs-agreement(%gate --> Int) {
 #| No person is at the terminal: the change is listed, so whoever relays
 #| the ask can say what it is, and nothing is recorded.
 sub say-it-takes-a-person(IO::Path $root, %gate, @items --> Int) {
-    say THIS-CHANGE-ALTERS;
+    say phrase('approve.this-change-alters');
     for @items -> %item { say "  $_" for approve-item-lines($root, %gate, %item) }
     say '';
-    say IT-NEEDS-A-PERSON;
-    say NOTHING-WAS-RECORDED;
+    say phrase('approve.it-needs-a-person');
+    say phrase('approve.nothing-was-recorded');
     %EXIT-CODE<agreement-required>;
 }
 
@@ -95,7 +96,7 @@ sub say-it-takes-a-person(IO::Path $root, %gate, @items --> Int) {
 #| once is one question, not one for each promise it names: the same change
 #| asked three times teaches a person to say yes without reading.
 sub approve-items(%gate --> List) is export {
-    my @items = |%gate<changes>.map({ %( changes => ($_,), protections => (), files => (ROOT-NAME,), question => IS-THAT-RIGHT ) });
+    my @items = |%gate<changes>.map({ %( changes => ($_,), protections => (), files => (ROOT-NAME,), question => phrase('approve.is-that-right') ) });
     @items.push: one-question-for($_) for changed-once(%gate<protections>);
     @items.List;
 }
@@ -119,7 +120,7 @@ sub one-question-for(@protections --> Hash) {
     %( changes     => (),
        protections => @protections.List,
        files       => (%first<files> // ()).List,
-       question    => $rewritten ?? does-it-still-protect(+@protections) !! IS-THAT-RIGHT );
+       question    => $rewritten ?? does-it-still-protect(+@protections) !! phrase('approve.is-that-right') );
 }
 
 #| One item in words, and under a changed test the lines that changed in
@@ -135,7 +136,7 @@ sub approve-item-lines(IO::Path $root, %gate, %item --> List) is export {
 sub one-test-for-several-promises(@protections --> List) {
     my %first  = @protections[0];
     my $detail = %first<detail>.subst(%first<id>, 'each of them');
-    (several-promises(+@protections, %first<kind>.subst('protection-', ''), $detail),
+    (phrase('approve.several-promises', promises => +@protections, kind => %first<kind>.subst('protection-', ''), detail => $detail),
      |@protections.map({ "  {.<id>}" })).List;
 }
 
@@ -146,7 +147,7 @@ sub what-changed-in(IO::Path $root, %gate, $file --> List) {
     return () unless @changed;
     my @shown = @changed.head(CHANGED-LINES-SHOWN);
     my $more  = @changed - @shown;
-    (what-changed-heading($file),
+    (phrase('approve.what-changed-heading', file => $file),
      |@shown.map({ '  ' ~ (.chars > CHANGED-LINE ?? .substr(0, CHANGED-LINE - 3) ~ '...' !! $_) }),
      |(and-more-lines($more) if $more)).List;
 }
@@ -159,7 +160,7 @@ sub the-person-says-yes-to-each(IO::Path $root, %gate, @items --> Bool) {
     say the-change-in-ways(+@items);
     for @items.kv -> $i, %item {
         say '';
-        say one-of($i + 1, +@items) if @items > 1;
+        say phrase('approve.one-of', i => $i + 1, items => +@items) if @items > 1;
         say "  $_" for approve-item-lines($root, %gate, %item);
         my $yes = the-answer-about($root, %gate, %item);
         next if $yes;
@@ -183,7 +184,7 @@ sub the-answer-about(IO::Path $root, %gate, %item, Int :$tries = 0) {
     return True  if $answer.starts-with(any(<y a>));
     return False if $answer.starts-with(any(<n r v>));
     return Bool  if $tries + 1 >= 3;
-    say SAY-Y-N-OR-S;
+    say phrase('approve.say-y-n-or-s');
     the-answer-about($root, %gate, %item, :tries($tries + 1));
 }
 
@@ -206,14 +207,14 @@ sub record-the-yes(IO::Path $root, %gate, %signer, Str :$by, Str :$out, Str :$no
     my $ref = store-approval($root, %approval);
     if $out.defined {
         $out.IO.spurt(json-encode(%approval) ~ "\n");
-        say written-to($out);
+        say phrase('approve.written-to', out => $out);
     }
     say '';
     say pretty(%signer
-        ?? the-yes-is-recorded($who, %signer<key>.subst($*HOME.Str, '~'), how-the-key-was-found(%signer<found>))
-        !! recorded-unsigned($who));
-    say IT-COVERS-THIS-CHANGE;
-    say kept-in-git($ref);
+        ?? phrase('approve.the-yes-is-recorded', who => $who, key => %signer<key>.subst($*HOME.Str, '~'), how-found => how-the-key-was-found(%signer<found>))
+        !! phrase('approve.recorded-unsigned', who => $who));
+    say phrase('approve.it-covers-this-change');
+    say phrase('approve.kept-in-git', ref => $ref);
     $*IZ4-INTENT-CHANGED = True;      # a person agreed to a change of intent: enforcement is made sure of
     return say-how-to-sign() unless %signer;
 
@@ -224,12 +225,12 @@ sub record-the-yes(IO::Path $root, %gate, %signer, Str :$by, Str :$out, Str :$no
 
 sub the-person-at-this-terminal(IO::Path $root --> Str) {
     my ($rc, $email, $) = git($root.add(ROOT-NAME), 'config', 'user.email');
-    $rc == 0 && $email.trim ne '' ?? $email.trim !! (%*ENV<USER> // SOMEONE-AT-THIS-TERMINAL);
+    $rc == 0 && $email.trim ne '' ?? $email.trim !! (%*ENV<USER> // phrase('approve.someone-at-this-terminal'));
 }
 
 sub say-how-to-sign(--> Int) {
     say '';
-    .say for HOW-TO-SIGN;
+    .say for how-to-sign();
     0;
 }
 
@@ -258,13 +259,13 @@ sub send-approval(IO::Path $root, Str $ref) {
     return unless @remotes;                       # nowhere to send it: the local gate has it already
     my $remote = @remotes.first('origin') // @remotes[0];
     say '';
-    my $said = ask(send-it-to($remote));
+    my $said = ask(phrase('approve.send-it-to', remote => $remote));
     if not $said.defined or $said.trim.lc.starts-with('n') {
-        say not-sent($remote, $ref);
+        say phrase('approve.not-sent', remote => $remote, ref => $ref);
         return;
     }
     my ($pushed, $, $why-not) = git($anchor, 'push', $remote, $ref);
     say $pushed == 0
-        ?? pretty(sent-to($remote))
-        !! could-not-send($why-not.trim.lines.tail // 'git push failed', $remote, $ref);
+        ?? pretty(phrase('approve.sent-to', remote => $remote))
+        !! phrase('approve.could-not-send', why => $why-not.trim.lines.tail // 'git push failed', remote => $remote, ref => $ref);
 }

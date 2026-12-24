@@ -12,6 +12,7 @@ use IZ4::Gate;
 use IZ4::CLI::Repository;
 use IZ4::Command::Approve;
 use IZ4::TUI::Change::Words;
+use IZ4::Words;
 
 #| One walk through one staged change.
 class ChangeWalk is export {
@@ -115,9 +116,9 @@ sub approvers-the-gate-uses(--> IO::Path) is export {
 sub why-there-is-no-walk(%gate --> Str) {
     if %gate<outcome> eq 'blocked' {
         my $failed = failed-checks(%gate).head;
-        return $failed && only-failing-tests-block(%gate) ?? the-change-is-held($failed<file>) !! THE-CHANGE-IS-HELD-ANOTHER-WAY;
+        return $failed && only-failing-tests-block(%gate) ?? phrase('tui-change.the-change-is-held', test => $failed<file>) !! phrase('tui-change.the-change-is-held-another-way');
     }
-    return NOTHING-TO-AGREE unless needs-agreement(what-is-proposed(%gate));
-    return ALREADY-SIGNED if (%gate<approval><status> // '') eq 'valid';
+    return phrase('tui-change.nothing-to-agree') unless needs-agreement(what-is-proposed(%gate));
+    return phrase('tui-change.already-signed') if (%gate<approval><status> // '') eq 'valid';
     Str;
 }

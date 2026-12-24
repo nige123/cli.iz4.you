@@ -1,30 +1,26 @@
 # Copyright Nige Ltd. Author: Nigel Hamilton.
-# What the IZ4 wiring an earlier iz4 wrote says, in its own words: the
-# packet it delivers, the edit it refuses once, and how it is described to
-# a person.  The sentences live here, apart from the logic that chooses
-# them: lib/IZ4/Agents/LegacyHook.rakumod.  This module uses nothing of
-# iz4's own.
+# Choosing what the wiring an earlier iz4 wrote says: the packet it
+# delivers, the edit it refuses once, how it is described: which sentence
+# is said, and what goes in it.  The sentences themselves are in
+# lib/IZ4/Words/EN/LegacyHook.rakumod, each under a key that begins
+# 'legacy-hook.', so they can be read, rewritten and translated as
+# writing.
 unit module IZ4::Agents::LegacyHook::Words;
 
-sub the-hook-failed($why --> Str) is export { "iz4: $why\n" }
+use IZ4::Words;
 
 sub the-packet-at-session-start($packet --> Str) is export {
-    "The IZ4 packet for this repository, loaded by the session-start hook. "
-    ~ "Read it before planning or changing anything; it is delivered again after a compaction.\n\n"
+    phrase('legacy-hook.the-packet-at-session-start')
     ~ $packet;
 }
 
 sub the-packet-was-not-delivered($packet --> Str) is export {
-    "iz4: this repository keeps an IZ4, and the packet had not been delivered to this session. "
-    ~ "Here it is; read it, then make the change.\n\n$packet";
+    phrase('legacy-hook.the-packet-was-not-delivered', packet => $packet);
 }
 
-constant DELIVERED-AT-SESSION-START is export = 'the packet is delivered at session start';
-constant ONE-EDIT-IS-REFUSED        is export = 'one edit made before it is refused';
-
 sub the-legacy-hooks(@events, $settings, @does, $migration --> List) is export {
-    ("Claude Code hooks: active ({@events.join(', ')})",
-     "  Managed by: legacy IZ4 wiring ($settings, written by an earlier iz4; left exactly as it is)",
-     "  Enforcement: AWARE ({@does.join('; ')}; no action and no change is checked)",
-     "  Migration: $migration").List;
+    (phrase('legacy-hook.the-legacy-hooks.claude-code-hooks-active', events => @events.join(', ')),
+     phrase('legacy-hook.the-legacy-hooks.managed-by-legacy-iz', settings => $settings),
+     phrase('legacy-hook.the-legacy-hooks.enforcement-aware-no-action', does => @does.join('; ')),
+     phrase('legacy-hook.the-legacy-hooks.migration', migration => $migration)).List;
 }

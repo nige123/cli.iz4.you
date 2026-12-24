@@ -12,6 +12,7 @@ use IZ4::Agents::Assist;
 use IZ4::CLI::Talk;
 use IZ4::CLI::Progress;
 use IZ4::Command::Test::Words;
+use IZ4::Words;
 
 #| What 'iz4 test' says comes in chunks, with a blank line between two.
 class Chunks is export {
@@ -45,7 +46,7 @@ class Drafts is export {
 
     method !say-there-is-no-agent() {
         $!chunks.next;
-        say NO-AGENT-TO-DRAFT-WITH;
+        say phrase('test.no-agent-to-draft-with');
     }
 
     method !those-without-a-test(--> List) {
@@ -88,12 +89,12 @@ sub draft-from-the-agent(IZ4::Intent::Document $doc, $inv, IO::Path $root, Str :
     my $reply = try while-waiting("your agent ({agent-short()}) is drafting $file$place",
         { agent-draft($doc, $inv, $root, :lang($language), :path($file), :$layout) });
     without $reply {
-        say no-draft($!.message.lines.head);
+        say phrase('test.no-draft', why => $!.message.lines.head);
         return Str;
     }
     with $reply<cannot> {
-        say the-agent-declined($_);
-        say A-SCAFFOLD-INSTEAD;
+        say phrase('test.the-agent-declined', why => $_);
+        say phrase('test.a-scaffold-instead');
         return Str;
     }
     $reply<text>;

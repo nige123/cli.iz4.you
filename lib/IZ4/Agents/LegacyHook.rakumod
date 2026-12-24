@@ -25,6 +25,7 @@ use IZ4::Agents::Packet;
 use IZ4::Git;
 use IZ4::Register;
 use IZ4::Agents::LegacyHook::Words;
+use IZ4::Words;
 
 #| Exit codes the harness contract uses: 0 allow, 2 refuse with the
 #| reason on standard error.
@@ -69,7 +70,7 @@ sub read-input(Str $text --> Hash) is export {
 sub on-session-start(IO::Path $iz4, %input --> List) is export {
     my $packet = try packet-text(agent-packet($iz4));
     without $packet {
-        return (ALLOW, '', the-hook-failed($!.message.lines.head));
+        return (ALLOW, '', phrase('legacy-hook.the-hook-failed', why => $!.message.lines.head));
     }
     mark(%input, 'packet');
     (ALLOW, the-packet-at-session-start($packet), '');
@@ -84,7 +85,7 @@ sub on-pre-edit(IO::Path $iz4, %input --> List) is export {
     return (ALLOW, '', '') if $file and $file.IO.basename ~~ /:i ^ [readme|changelog|changes|license|licence|notes?] [\.\w+]? $ | \.md $ | \.txt $ /;
     my $packet = try packet-text(agent-packet($iz4));
     without $packet {
-        return (ALLOW, '', the-hook-failed($!.message.lines.head));
+        return (ALLOW, '', phrase('legacy-hook.the-hook-failed', why => $!.message.lines.head));
     }
     mark(%input, 'packet');
     (REFUSE, '', the-packet-was-not-delivered($packet));
@@ -154,7 +155,7 @@ sub runs-the-hook(Str $command, Str $event --> Bool) {
 #| more: it delivers the packet and looks for a report, and puts neither
 #| an action nor the change to a check.
 sub legacy-hooks-lines(@events, Str :$migration! --> List) is export {
-    my @does = DELIVERED-AT-SESSION-START;
-    @does.push(ONE-EDIT-IS-REFUSED) if @events.grep('pre-edit');
+    my @does = phrase('legacy-hook.delivered-at-session-start');
+    @does.push(phrase('legacy-hook.one-edit-is-refused')) if @events.grep('pre-edit');
     the-legacy-hooks(@events, LEGACY-SETTINGS, @does, $migration);
 }

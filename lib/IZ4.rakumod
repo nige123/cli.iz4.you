@@ -2,11 +2,12 @@
 unit module IZ4;
 
 use IZ4::Settings;
-use IZ4::Words;
+use IZ4::Core::Words;
 use IZ4::Intent::Document;
 use IZ4::Git;
 use IZ4::Gate::Evidence;
 use IZ4::Intent::Coach;
+use IZ4::Words;
 
 constant VERSION is export = '0.47.0';
 
@@ -31,7 +32,7 @@ sub sha256-file(IO::Path $f --> Str) is export {
         };
         return $hex.lc if $hex.defined and $hex ~~ /^ <[0..9 A..F a..f]> ** 64 $/;
     }
-    user-error(NO-SHA256-TOOL);
+    user-error(phrase('core.no-sha256-tool'));
 }
 
 #| sha256 of a string's UTF-8 bytes.
@@ -133,10 +134,10 @@ sub looks-like-file(Str $arg --> Bool) is export {
 sub resolve-target(Str $file?, IO::Path :$cwd = $*CWD --> IO::Path) is export {
     with $file {
         my $path = $file.IO.is-absolute ?? $file.IO !! $cwd.add($file);
-        user-error(no-such-file($file)) unless $path.f;
+        user-error(phrase('core.no-such-file', file => $file)) unless $path.f;
         return $path;
     }
-    find-root($cwd) // user-error(NO-IZ4-IN-OR-ABOVE);
+    find-root($cwd) // user-error(phrase('core.no-iz4-in-or-above'));
 }
 
 #| How a path is shown in messages: relative to the working directory.
@@ -331,11 +332,11 @@ sub it-reads-back($got, Str $id, $change --> Bool) {
 #| commit time, like any other; this only writes the words.
 sub set-governance(IO::Path $path, Str $id, Str $stage where 'exploring' | 'established' --> Str) is export {
     my $doc = check-doc($path);
-    my $inv = $doc.invariant($id) // user-error(no-promise-named-in($id, $path.basename));
+    my $inv = $doc.invariant($id) // user-error(phrase('core.no-promise-named-in', id => $id, file => $path.basename));
     my $change = $stage eq 'exploring' ?? CHANGE-FREE !! CHANGE-SIGNED;
     return 'unchanged' if ($inv.change // '') eq $change;
     my @lines = $path.lines;
-    my $ch = $doc.blocks.first({ .kind eq 'CHANGES REQUIRE' && .line > $inv.line && .line <= $inv.last-line }) // user-error(no-line-to-rewrite($id, 'CHANGES REQUIRE'));
+    my $ch = $doc.blocks.first({ .kind eq 'CHANGES REQUIRE' && .line > $inv.line && .line <= $inv.last-line }) // user-error(phrase('core.no-line-to-rewrite', id => $id, label => 'CHANGES REQUIRE'));
     my $ck = $doc.blocks.first({ .kind eq 'CHECKED WITH' && .line > $inv.line && .line <= $inv.last-line });
     # the later span first, so line numbers above it stay true
     my @edits;
@@ -351,7 +352,7 @@ sub set-governance(IO::Path $path, Str $id, Str $stage where 'exploring' | 'esta
     my $got = cards-of($path);
     unless it-reads-back($got, $id, $change) {
         $path.spurt($was);
-        user-error(governance-would-not-read-back($id));
+        user-error(phrase('core.governance-would-not-read-back', id => $id));
     }
     $stage;
 }
@@ -383,10 +384,10 @@ sub purpose-lines(Str $label, Str $text --> List) is export {
 #| never asks for: it always has one, because the header names it.
 sub init(IO::Path :$dir = $*CWD, Str :$for-what!, Str :$for-who!, Str :$namespace! --> IO::Path) is export {
     my $path = $dir.add(ROOT-NAME);
-    user-error(already-exists-here(ROOT-NAME)) if $path.e;
-    user-error(FOR-WHAT-IS-EMPTY) if $for-what.trim eq '';
-    user-error(FOR-WHO-IS-EMPTY)  if $for-who.trim eq '';
-    with namespace-problem($namespace) -> $why { user-error(not-this-projects-domain($namespace, $why)) if $why }
+    user-error(phrase('core.already-exists-here', name => ROOT-NAME)) if $path.e;
+    user-error(phrase('core.for-what-is-empty')) if $for-what.trim eq '';
+    user-error(phrase('core.for-who-is-empty'))  if $for-who.trim eq '';
+    with namespace-problem($namespace) -> $why { user-error(phrase('core.not-this-projects-domain', domain => $namespace, why => $why)) if $why }
     $path.spurt(template(:$for-what, :$for-who, :$namespace));
     $path;
 }
@@ -401,16 +402,16 @@ sub show-text(IO::Path $path, Str $part? is copy --> Str) is export {
     $part = $part.lc;
     given $part {
         when 'for-what' | 'what' | 'is-for-what' {
-            return ($doc.for-what // user-error(no-for-what-in($path.basename))) ~ "\n";
+            return ($doc.for-what // user-error(phrase('core.no-for-what-in', file => $path.basename))) ~ "\n";
         }
         when 'for-who' | 'who' | 'is-for-who' {
-            return ($doc.for-who // user-error(no-for-who-in($path.basename))) ~ "\n";
+            return ($doc.for-who // user-error(phrase('core.no-for-who-in', file => $path.basename))) ~ "\n";
         }
         when 'invariants' | 'invariant' {
             return project-invariants-text($doc);
         }
     }
-    user-error(unknown-part($part));
+    user-error(phrase('core.unknown-part', part => $part));
 }
 
 #| One promise as a reader sees it: its card.
@@ -419,7 +420,7 @@ sub invariant-block(Str $label, :$reach, :@always, :@protects, Str :$change --> 
 }
 
 sub project-invariants-text(IZ4::Intent::Document $doc --> Str) {
-    return NO-PROMISES-YET unless $doc.invariants;
+    return phrase('core.no-promises-yet') unless $doc.invariants;
     $doc.invariants.map({
         invariant-block(.id, :reach(.reach), :always(.always-items), :protects(.protects-items), :change(.change))
     }).join("\n");
@@ -462,13 +463,13 @@ sub resolve-identity(IZ4::Intent::Document $doc, Str $ref, :@also --> Str) is ex
 
 sub own-names(IZ4::Intent::Document $doc --> Str) {
     my @ids = $doc.invariants.map(*.id).grep(*.defined);
-    @ids ?? its-own-are(@ids) !! HAS-NONE-OF-ITS-OWN;
+    @ids ?? its-own-are(@ids) !! phrase('core.has-none-of-its-own');
 }
 
 #| One invariant by name.  The foundation's names always answer.
 sub invariant-text(IO::Path $path, Str $ref --> Str) is export {
     my $doc = cards-of($path);
-    user-error(named-not-numbered($ref)) if $ref.trim ~~ /:i^ ['invariant' \s+]? \d+ ':'? $/ and $ref.trim !~~ /:i^ ['invariant' \s+]? <[0..4]> ':'? $/;
+    user-error(phrase('core.named-not-numbered', ref => $ref)) if $ref.trim ~~ /:i^ ['invariant' \s+]? \d+ ':'? $/ and $ref.trim !~~ /:i^ ['invariant' \s+]? <[0..4]> ':'? $/;
     my $id = resolve-identity($doc, $ref)
         // user-error(no-invariant-by-that-name($ref, $path.basename, own-names($doc), foundation-ids()));
     with FOUNDATION-CARD.first({ .<id> eq $id }) -> %f {
@@ -478,7 +479,7 @@ sub invariant-text(IO::Path $path, Str $ref --> Str) is export {
     with withdrawn-in($path, $id) -> $when {
         return withdrawn-in-commit($id, $when);
     }
-    withdrawn-some-time($id);
+    phrase('core.withdrawn-some-time', id => $id);
 }
 
 # ------------------------------------------------------------- withdraw
@@ -494,12 +495,12 @@ sub invariant-text(IO::Path $path, Str $ref --> Str) is export {
 sub withdraw-invariant(IO::Path $path, Str $ref --> IZ4::Intent::Document::Invariant) is export {
     my $doc = cards-of($path);
     my $id = resolve-identity($doc, $ref) // $ref;
-    user-error(the-foundation-cannot-be-withdrawn($id)) if is-foundation-id($id);
+    user-error(phrase('core.the-foundation-cannot-be-withdrawn', id => $id)) if is-foundation-id($id);
     my $inv = $doc.invariant($id);
     without $inv {
-        with withdrawn-in($path, $id) -> $when { user-error(already-withdrawn-in($id, $when)) }
-        user-error(already-withdrawn($id)) if $doc.retired.first(* eq $id).defined;
-        user-error(nothing-of-its-own-named($ref, $path.basename));
+        with withdrawn-in($path, $id) -> $when { user-error(phrase('core.already-withdrawn-in', id => $id, when => $when)) }
+        user-error(phrase('core.already-withdrawn', id => $id)) if $doc.retired.first(* eq $id).defined;
+        user-error(phrase('core.nothing-of-its-own-named', ref => $ref, file => $path.basename));
     }
     my @lines = $doc.lines;
     my $from  = $inv.line - 1;
@@ -602,26 +603,26 @@ sub check-doc(IO::Path $path --> IZ4::Intent::Document) is export {
 #| untouched, because nothing here can read them.
 sub cards-of(IO::Path $path --> IZ4::Intent::Document) is export {
     my $doc = IZ4::Intent::Document.load($path);
-    user-error(what-the-parser-said($path.basename, $doc.errors[0].message)) if $doc.form eq 'earlier';
+    user-error(phrase('core.what-the-parser-said', file => $path.basename, said => $doc.errors[0].message)) if $doc.form eq 'earlier';
     $doc;
 }
 
 # ---------------------------------------------------------------- add
 
 #| Why a kind the old format accepted no longer has a place in IZ4: the
-#| words are in IZ4::Words.
+#| words are in its catalogue, under the key 'core'.
 constant %ELSEWHERE-FOR is export = %KEPT-ELSEWHERE;
 
 #| Set IS FOR WHAT or IS FOR WHO.  An existing answer needs :replace.
 sub set-is-for(IO::Path $path, Str $which where 'IS FOR WHAT' | 'IS FOR WHO', Str $text,
                Bool :$replace = False --> Str) is export {
     my $value = $text.trim;
-    user-error(THE-ANSWER-IS-EMPTY) if $value eq '';
+    user-error(phrase('core.the-answer-is-empty')) if $value eq '';
     my $doc   = cards-of($path);
     my @lines = $doc.lines;
     my @new = purpose-lines("$which?", $value);
     with $doc.blocks.first(*.kind eq $which) -> $b {
-        user-error(already-set($which)) if $b.text ne '' and not $replace;
+        user-error(phrase('core.already-set', which => $which)) if $b.text ne '' and not $replace;
         @lines.splice($b.line - 1, $b.last-line - $b.line + 1, @new);
     }
     else {
@@ -690,12 +691,12 @@ sub full-identity(Str $name, Str $namespace? --> Str) is export {
 #| Refuse a name no new invariant in $path may take.
 sub check-new-name(IO::Path $path, IZ4::Intent::Document $doc, Str $id) is export {
     with identity-problem($id) -> $why {
-        user-error(not-a-name-an-invariant-can-have($id, $why)) if $why;
+        user-error(phrase('core.not-a-name-an-invariant-can-have', id => $id, why => $why)) if $why;
     }
-    user-error(the-foundation-cannot-be-redefined($id)) if is-foundation-id($id);
-    user-error(a-name-only-the-foundation-uses($id, FOUNDATION-NAMESPACE)) if reserved-identity($id);
-    user-error(already-in-the-file($id, $path.basename)) if $doc.invariant($id).defined;
-    user-error(used-before-in($id, $path.basename)) if names-ever-used($path).first(* eq $id).defined;
+    user-error(phrase('core.the-foundation-cannot-be-redefined', id => $id)) if is-foundation-id($id);
+    user-error(phrase('core.a-name-only-the-foundation-uses', id => $id, namespace => FOUNDATION-NAMESPACE)) if reserved-identity($id);
+    user-error(phrase('core.already-in-the-file', id => $id, file => $path.basename)) if $doc.invariant($id).defined;
+    user-error(phrase('core.used-before-in', id => $id, file => $path.basename)) if names-ever-used($path).first(* eq $id).defined;
 }
 
 #| Add one of the project's own promises under the name $name: $text is
@@ -710,13 +711,13 @@ sub add-invariant(IO::Path $path, Str $text, Str :$name!, Str :$because, Str :$r
     my @a = @always.map(*.trim).grep(* ne '');
     my @p = @protects.map(*.trim).grep(* ne '');
     my $value = @a ?? @a.join('; ') !! $text.trim;
-    user-error(NOTHING-TO-ADD) if $value eq '';
+    user-error(phrase('core.nothing-to-add')) if $value eq '';
     my $doc = cards-of($path);
     check-new-name($path, $doc, $name);
     my $reason = @p ?? @p.join('; ') !! ($because // '').trim;
     my $r = ($reach // '').trim;
-    user-error(A-PROMISE-NEEDS-A-WHEN)     if $r eq '';
-    user-error(A-PROMISE-NEEDS-A-PROTECTS) if $reason eq '';
+    user-error(phrase('core.a-promise-needs-a-when'))     if $r eq '';
+    user-error(a-promise-needs-a-protects()) if $reason eq '';
     my @lines = $doc.lines;
     my @block = card-lines('PROMISE', $name, $r, (@a || ($value,)), (@p || ($reason,)), ($established ?? CHANGE-SIGNED !! CHANGE-FREE));
     # the project's own come before the foundation, which is read last
@@ -747,7 +748,7 @@ sub written-as-meant(IO::Path $path, Str $id, Str :$text!, Str :$because = '', S
         && (!$reach.defined || normalised($got.reach // '') eq normalised($reach));
     return if $ok;
     $path.spurt($was);
-    user-error(would-not-read-back($id));
+    user-error(phrase('core.would-not-read-back', id => $id));
 }
 
 # --------------------------------------------------------------- protects
@@ -755,18 +756,18 @@ sub written-as-meant(IO::Path $path, Str $id, Str :$text!, Str :$because = '', S
 #| Set the PROTECTS of one of the project's own promises.  An existing one needs :replace.  Returns its name.
 sub set-because(IO::Path $path, Str $ref, Str $text, Bool :$replace = False --> Str) is export {
     my $reason = $text.trim;
-    user-error(THE-REASON-IS-EMPTY) if $reason eq '';
+    user-error(phrase('core.the-reason-is-empty')) if $reason eq '';
     my $doc = cards-of($path);
     my $inv = invariant-or-die($doc, $path, $ref);
-    user-error(already-protects($inv.id)) if ($inv.because // '').trim and not $replace;
+    user-error(phrase('core.already-protects', id => $inv.id)) if ($inv.because // '').trim and not $replace;
     rewrite-invariant($path, $doc, $inv, $inv.text, $reason);
     $inv.id;
 }
 
 sub invariant-or-die(IZ4::Intent::Document $doc, IO::Path $path, Str $ref) {
     my $id = resolve-identity($doc, $ref) // $ref;
-    user-error(the-foundation-is-not-yours-to-change($id)) if is-foundation-id($id);
-    $doc.invariant($id) // user-error(no-invariant-of-its-own($ref, $path.basename, own-names($doc)));
+    user-error(phrase('core.the-foundation-is-not-yours-to-change', id => $id)) if is-foundation-id($id);
+    $doc.invariant($id) // user-error(phrase('core.no-invariant-of-its-own', ref => $ref, file => $path.basename, own => own-names($doc)));
 }
 
 #| Give one promise new words: its ALWAYS and PROTECTS.  Everything
@@ -776,7 +777,7 @@ sub rewrite-invariant(IO::Path $path, IZ4::Intent::Document $doc, $inv, Str $cla
     # only ALWAYS and PROTECTS are replaced; the heading, WHEN and the governance stay as written
     my %part;
     for $doc.blocks.grep({ .line > $inv.line && .line <= $inv.last-line && .kind eq any(<ALWAYS PROTECTS>) }) { %part{.kind} //= $_ }
-    user-error(no-line-to-rewrite($inv.id, 'ALWAYS')) unless %part<ALWAYS>.defined;
+    user-error(phrase('core.no-line-to-rewrite', id => $inv.id, label => 'ALWAYS')) unless %part<ALWAYS>.defined;
     my @edits;
     @edits.push: (%part<ALWAYS>.line, %part<ALWAYS>.last-line, card-field-lines('ALWAYS', ($claim,)));
     if $reason.trim ne '' {
@@ -807,7 +808,7 @@ sub wrap(Str $text, Int $width) is export {
 #| Set the WHEN of one of the project's own promises.  Returns its name.
 sub set-reach(IO::Path $path, Str $ref, Str $text --> Str) is export {
     my $reach = $text.trim;
-    user-error(THE-WHEN-IS-EMPTY) if $reach eq '';
+    user-error(phrase('core.the-when-is-empty')) if $reach eq '';
     my $doc = cards-of($path);
     my $inv = invariant-or-die($doc, $path, $ref);
     my @lines = $doc.lines;
@@ -834,7 +835,7 @@ sub brevity-rule(--> Str) is export { the-brevity-rule(DRAFT-WORDS, DRAFT-BECAUS
 #| The prompt that asks for drafts to be said again, shorter.  Each item
 #| is a pair of the words and the most they may run to.
 sub shorten-prompt(@items --> Str) is export {
-    ASK-TO-SHORTEN ~ @items.kv.map(-> $i, $item { a-line-to-shorten($i + 1, $item[1], $item[0]) }).join("\n") ~ "\n";
+    ask-to-shorten() ~ @items.kv.map(-> $i, $item { a-line-to-shorten($i + 1, $item[1], $item[0]) }).join("\n") ~ "\n";
 }
 
 #| The shorter words out of a reply, by their number.  A line that is
@@ -855,7 +856,7 @@ sub parse-shorter(Str $reply, @items --> Hash) is export {
 
 #| The prompt for a first draft of what a system is for and who it is
 #| for, read off the repository.  The reply is two lines.
-sub purpose-prompt(Str :$evidence = '' --> Str) is export { ASK-FOR-THE-PURPOSE ~ $evidence ~ "\n" }
+sub purpose-prompt(Str :$evidence = '' --> Str) is export { ask-for-the-purpose() ~ $evidence ~ "\n" }
 
 #| The two answers out of a reply, or an empty hash when either is missing.
 sub parse-purpose(Str $reply --> Hash) is export {
@@ -881,14 +882,14 @@ sub parse-reword(Str $reply --> Str) is export {
 sub revise-invariant(IO::Path $path, Str $ref, Str $text --> Str) is export {
     my $doc = check-doc($path);
     my $inv = invariant-or-die($doc, $path, $ref);
-    user-error(AN-INVARIANT-NEEDS-WORDS) if $text.trim eq '';
+    user-error(phrase('core.an-invariant-needs-words')) if $text.trim eq '';
     rewrite-invariant($path, $doc, $inv, $text.trim, $inv.because // '');
     $inv.id;
 }
 
 #| The prompt for repository analysis.  Its job is to keep IZ4 small.
 sub suggest-prompt(Str :$current = '', Str :$evidence = '' --> Str) is export {
-    ASK-FOR-SUGGESTIONS.subst('BREVITY-RULE', brevity-rule().chomp) ~ ($current.trim || NONE-YET) ~ EVIDENCE-FROM-THE-CODEBASE ~ $evidence ~ "\n";
+    ask-for-suggestions().subst('BREVITY-RULE', brevity-rule().chomp) ~ ($current.trim || NONE-YET) ~ phrase('core.evidence-from-the-codebase') ~ $evidence ~ "\n";
 }
 
 #| Read the agent's classified reply.  Unknown lines are ignored; strong
@@ -1030,8 +1031,8 @@ sub fetch(Str $url, IO::Path $to --> Bool) {
 #| Update a standalone iz4 in place from the published files.
 sub binary-update(Bool :$check = False --> Hash) is export {
     my sub failed(Str $note --> Hash) { %( state => 'failed', :$note ) }
-    my $asset = own-asset() // return failed(no-published-iz4-for($*KERNEL.name, $*KERNEL.hardware));
-    my $tag   = latest-tag() // return failed(no-latest-release-at(RELEASES));
+    my $asset = own-asset() // return failed(phrase('core.no-published-iz4-for', system => $*KERNEL.name, hardware => $*KERNEL.hardware));
+    my $tag   = latest-tag() // return failed(phrase('core.no-latest-release-at', where => RELEASES));
     my $from  = "v{VERSION}";
     return %( state => 'current', :$from, n => 0 ) if $tag eq $from;
     return %( state => 'behind', :$from, n => 1, commits => ("release $tag",) ) if $check;
@@ -1040,18 +1041,18 @@ sub binary-update(Bool :$check = False --> Hash) is export {
     $tmp.mkdir;
     my $new = $tmp.add($asset);
     fetch("{release-base($tag)}/$asset", $new) && fetch("{release-base($tag)}/$asset.sha256", $tmp.add("$asset.sha256"))
-        or return failed(could-not-download($asset, $tag, release-base($tag)));
+        or return failed(phrase('core.could-not-download', asset => $asset, tag => $tag, from => release-base($tag)));
     my $expected = $tmp.add("$asset.sha256").slurp.lc.match(/ <[0..9a..f]> ** 64 /);
     my $sha256   = sha256-file($new);
-    return failed(checksum-mismatch($asset, $tag)) unless $expected;
-    return failed(checksum-mismatch($asset, $tag)) unless ~$expected eq $sha256;
+    return failed(phrase('core.checksum-mismatch', asset => $asset, tag => $tag)) unless $expected;
+    return failed(phrase('core.checksum-mismatch', asset => $asset, tag => $tag)) unless ~$expected eq $sha256;
     $new.chmod(0o755);
     my $why-not = why-it-cannot-take-over($new, $asset, $tag);
     return failed($why-not) if $why-not;
 
     my $self = $*PROGRAM.resolve;
     my $kept = keep-the-one-being-replaced($self);
-    $new.rename($self) or return failed(could-not-replace($self));
+    $new.rename($self) or return failed(phrase('core.could-not-replace', self => $self));
     %( state   => 'updated',
        :$from,
        to      => $tag,
@@ -1068,10 +1069,10 @@ sub why-it-cannot-take-over(IO::Path $new, Str $asset, Str $tag --> Str) {
     my $probe = run $new.Str, 'version', :out, :err;
     my $said  = $probe.out.slurp(:close).trim;
     $probe.err.slurp(:close);
-    return does-not-run-here($asset) if $probe.exitcode != 0;
+    return phrase('core.does-not-run-here', asset => $asset) if $probe.exitcode != 0;
     my $want = 'iz4 ' ~ $tag.subst(/^ 'v'/, '');
     return '' if $said eq $want or $said.starts-with("$want ");
-    says-it-is-another($asset, $said.lines.head // '', $want);
+    phrase('core.says-it-is-another', asset => $asset, said => $said.lines.head // '', want => $want);
 }
 
 #| The one being replaced is kept beside it, so going back is one copy.
@@ -1110,22 +1111,22 @@ sub self-update(Bool :$check = False --> Hash) is export {
     # update is and touch nothing.
     return %( state => 'managed',
               from  => VERSION,
-              note  => installed-as-a-distribution(package-update-command()) )
+              note  => phrase('core.installed-as-a-distribution', command => package-update-command()) )
         if not own-checkout().defined and not program-is-binary();
     my $root = own-checkout() // return binary-update(:$check);
     my $marker = $root.add('bin').add('iz4');
     my sub g(*@a) { git($marker, |@a) }
 
     my ($rc, $dirty, $) = g('status', '--porcelain', '--untracked-files=no');
-    return %( state => 'dirty', note => a-developer-checkout($root) )
+    return %( state => 'dirty', note => phrase('core.a-developer-checkout', root => $root) )
         if $rc == 0 and $dirty.trim;
 
     my ($rf, $, $ferr) = g('fetch', '--quiet');
-    return %( state => 'failed', note => could-not-reach-the-source($ferr.trim.lines.head // 'git fetch failed') ) if $rf != 0;
+    return %( state => 'failed', note => phrase('core.could-not-reach-the-source', why => $ferr.trim.lines.head // 'git fetch failed') ) if $rf != 0;
 
     my ($, $from, $) = g('rev-parse', '--short', 'HEAD');
     my ($rb, $behind, $) = g('rev-list', '--count', 'HEAD..@{u}');
-    return %( state => 'failed', note => NO-UPSTREAM ) if $rb != 0;
+    return %( state => 'failed', note => phrase('core.no-upstream') ) if $rb != 0;
     my $n = +$behind.trim;
     my ($, $log, $) = g('log', '--format=%s', 'HEAD..@{u}');
     my @commits = $log.lines;
@@ -1133,19 +1134,19 @@ sub self-update(Bool :$check = False --> Hash) is export {
     return %( state => 'behind', from => $from.trim, :$n, :@commits ) if $check;
 
     my ($rp, $, $perr) = g('pull', '--ff-only', '--quiet');
-    return %( state => 'failed', note => the-update-failed($perr.trim.lines.head // 'git pull failed') ) if $rp != 0;
+    return %( state => 'failed', note => phrase('core.the-update-failed', why => $perr.trim.lines.head // 'git pull failed') ) if $rp != 0;
     my ($, $to, $) = g('rev-parse', '--short', 'HEAD');
     # prove the updated copy still runs before claiming success
     my $probe = run $*EXECUTABLE, '-I', $root.add('lib').Str, $marker.Str, 'version', :out, :err;
     $probe.out.slurp(:close); $probe.err.slurp(:close);
-    return %( state => 'failed', note => no-longer-runs($to.trim) ) if $probe.exitcode != 0;
+    return %( state => 'failed', note => phrase('core.no-longer-runs', to => $to.trim) ) if $probe.exitcode != 0;
     %( state => 'updated', from => $from.trim, to => $to.trim, :$n, :@commits );
 }
 
 # ---------------------------------------------------------------- log / diff
 
 sub log-text(IO::Path $path --> Str) is export {
-    git-log($path) // no-git-history($path.basename);
+    git-log($path) // phrase('core.no-git-history', file => $path.basename);
 }
 
 #| Returns (exit-code, stdout, stderr) from Git.

@@ -7,6 +7,7 @@ use IZ4;
 use IZ4::Agents::Launcher;
 use IZ4::CLI::Talk;
 use IZ4::CLI::Words;
+use IZ4::Words;
 
 #| Whether a command that may change the intent did change it.
 sub the-intent-changed(Str $before, Bool :$intent --> Bool) {
@@ -69,7 +70,7 @@ sub what-became-of-the-iz4(Str $before --> Str) {
 #| that was just made: it is said, and the command still succeeds.
 sub make-sure-of-enforcement() {
     activate-enforcement();
-    CATCH { default { note "enforcement: {.message.lines.head}"; note ENFORCEMENT-INACTIVE } }
+    CATCH { default { note "enforcement: {.message.lines.head}"; note phrase('cli.enforcement-inactive') } }
 }
 
 #| After a successful change of intent: make sure the environment driver
@@ -86,26 +87,26 @@ sub activate-enforcement() {
     my %driver = %result<driver>;
     say-what-became-of-the-driver(%driver);
     return say-inactive(why-no-driver(%driver<state>, %driver<note>)) if %driver<state> eq any(<failed too-old foreign>);
-    return say-inactive(could-not-activate(%driver<version>, $_)) with %result<error>;
-    return say no-harness-here(%driver<version>) unless %result<detected>;
+    return say-inactive(phrase('cli.could-not-activate', version => %driver<version>, why => $_)) with %result<error>;
+    return say phrase('cli.no-harness-here', version => %driver<version>) unless %result<detected>;
     return if nothing-new-was-wired(%result);
 
     say '';
-    say as-wired-and-read-back(%driver<version>);
+    say phrase('cli.as-wired-and-read-back', version => %driver<version>);
     say "  $_" for driver-lines(%result<report>);
-    note ENFORCEMENT-INACTIVE if not %result<active>;
+    note phrase('cli.enforcement-inactive') if not %result<active>;
 }
 
 sub say-what-became-of-the-driver(%driver) {
     given %driver<state> {
-        when 'installed' { say driver-installed-for-enforcement(%driver<version>, %driver<path>) }
-        when 'updated'   { say driver-updated-from(%driver<from>, %driver<version>, %driver<path>) }
+        when 'installed' { say phrase('cli.driver-installed-for-enforcement', version => %driver<version>, path => %driver<path>) }
+        when 'updated'   { say phrase('cli.driver-updated-from', from => %driver<from>, version => %driver<version>, path => %driver<path>) }
     }
 }
 
 sub say-inactive(Str $why) {
     quiet($why);
-    quiet(ENFORCEMENT-INACTIVE);
+    quiet(phrase('cli.enforcement-inactive'));
 }
 
 #| Wiring that was already in place and stayed so is nothing to tell a person.

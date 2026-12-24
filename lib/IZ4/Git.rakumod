@@ -1,6 +1,7 @@
 # Copyright Nige Ltd. Author: Nigel Hamilton.
 unit module IZ4::Git;
 
+use IZ4::Core::Words;
 use IZ4::Words;
 
 #| Run git in the directory of $file.  Returns (exit-code, stdout, stderr).
@@ -8,7 +9,7 @@ use IZ4::Words;
 sub git(IO::Path $file, *@args) is export {
     my $proc = try run 'git', '-C', $file.parent.Str, |@args, :out, :err;
     without $proc {
-        return 127, '', GIT-CANNOT-RUN;
+        return 127, '', phrase('core.git-cannot-run');
     }
     my $out = $proc.out.slurp(:close);
     my $err = $proc.err.slurp(:close);
@@ -34,7 +35,7 @@ sub git-log(IO::Path $file --> Str) is export {
 #| with the last commit (or the index when there is no commit yet).
 #| Returns (exit-code, stdout, stderr); exit-code 127 means no Git.
 sub git-diff(IO::Path $file, *@revs) is export {
-    return 127, '', no-history-for($file.basename) unless git-tracked($file);
+    return 127, '', phrase('core.no-history-for', name => $file.basename) unless git-tracked($file);
     my @spec = @revs;
     if not @spec {
         my ($rc, $, $) = git($file, 'rev-parse', '--verify', '--quiet', 'HEAD');

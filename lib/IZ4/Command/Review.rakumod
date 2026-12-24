@@ -10,6 +10,7 @@ use IZ4::CLI::Talk;
 use IZ4::CLI::Progress;
 use IZ4::Command::Add;
 use IZ4::Command::Review::Words;
+use IZ4::Words;
 
 sub review-command(*@range, Str :$file, Bool :$staged = False, Bool :$for-push = False,
                    Bool :$offline = False, Bool :$strict = False, Bool :$install-hook = False, Bool :$force = False) is export {
@@ -17,14 +18,14 @@ sub review-command(*@range, Str :$file, Bool :$staged = False, Bool :$for-push =
     return install-the-push-hook($path, :$force) if $install-hook;
 
     my $doc = check-doc($path);
-    user-error(FIX-THE-ERRORS-FIRST) if $doc.errors;
+    user-error(phrase('review.fix-the-errors-first')) if $doc.errors;
     my ($diff, $what) = change-diff($path, |($for-push ?? (push-range($path),) !! @range), :$staged);
     head('review', $what);
     say "  $_" for offline-report($doc, $diff, :$what);
     return 0 unless $diff.trim;
     return 0 if $offline;
 
-    my $review = try while-waiting(agent-is-reviewing(agent-short(), $what), { agent-review($path, :$diff, :$what) });
+    my $review = try while-waiting(phrase('review.agent-is-reviewing', agent => agent-short(), what => $what), { agent-review($path, :$diff, :$what) });
     return say-no-agent-reviewed-it($!.message.lines.head) without $review;
     say '';
     .say for assessment-lines($review, $doc);
@@ -37,7 +38,7 @@ sub review-command(*@range, Str :$file, Bool :$staged = False, Bool :$for-push =
 }
 
 sub install-the-push-hook(IO::Path $path, Bool :$force --> Int) {
-    say push-hook-installed(install-hook($path, :$force));
+    say phrase('review.push-hook-installed', state => install-hook($path, :$force));
     0;
 }
 
@@ -45,9 +46,9 @@ sub install-the-push-hook(IO::Path $path, Bool :$force --> Int) {
 #| no agent read it too, and that nothing waits.
 sub say-no-agent-reviewed-it(Str $why --> Int) {
     say '';
-    say no-agent-review($why);
+    say phrase('review.no-agent-review', why => $why);
     say '';
-    say next-line(NOTHING-WAITS, THE-TOUCHES-ARE-YOURS);
+    say next-line(phrase('review.nothing-waits'), phrase('review.the-touches-are-yours'));
     0;
 }
 
@@ -57,15 +58,15 @@ sub say-no-agent-reviewed-it(Str $why --> Int) {
 sub consider-the-candidates(IO::Path $path, @candidates) {
     for @candidates -> %candidate {
         say '';
-        say candidate-invariant(%candidate<class>.lc, %candidate<text>);
-        say it-would-protect(%candidate<because>) if %candidate<because>;
-        say evidence-that-would-show(%candidate<evidence>) if %candidate<evidence>;
+        say phrase('review.candidate-invariant', class => %candidate<class>.lc, text => %candidate<text>);
+        say phrase('review.it-would-protect', because => %candidate<because>) if %candidate<because>;
+        say phrase('review.evidence-that-would-show', evidence => %candidate<evidence>) if %candidate<evidence>;
         next unless interactive();
 
-        my $answer = yes-no-or-quit(CONSIDER-THE-CANDIDATE);
+        my $answer = yes-no-or-quit(phrase('review.consider-the-candidate'));
         last if $answer eq 'quit';
         next if $answer eq 'no';
         coach-into($path, :candidate(%candidate<text>), :suggested-because(%candidate<because>));
     }
-    say NOTHING-WAS-ADDED unless interactive();
+    say phrase('review.nothing-was-added') unless interactive();
 }

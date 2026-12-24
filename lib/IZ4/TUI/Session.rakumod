@@ -24,6 +24,7 @@ use IZ4::TUI::Change::Draw;
 use IZ4::TUI::Change::Words;
 use IZ4::TUI::Asking::Conversation;
 use IZ4::TUI::Asking::Draw;
+use IZ4::Words;
 
 class Session is export {
     has IO::Path $.iz4;                  # the project's IZ4; none in the demo
@@ -119,7 +120,7 @@ class Session is export {
 
     method !say-too-small(Canvas $cv) {
         $cv.clear;
-        $cv.put(0, 0, fit(TOO-SMALL, $cv.cols));
+        $cv.put(0, 0, fit(phrase('tui.too-small'), $cv.cols));
         $!term.draw($cv);
     }
 
@@ -172,7 +173,7 @@ class Session is export {
 
     method !do-the-word() {
         $!home.mode = 'home';
-        my $choice = choice-for-word($!home, $!home.word) // return $!home.say(NOT-A-WORD);
+        my $choice = choice-for-word($!home, $!home.word) // return $!home.say(phrase('tui.not-a-word'));
         self!do($choice);
     }
 
@@ -212,7 +213,7 @@ class Session is export {
         $!term.enter;
         $!term.listen($!keys);
         $!home = self!read-home;
-        $!home.say(back-from($what));
+        $!home.say(phrase('tui.back-from', what => $what));
     }
 
     method !show(Str $text) { self!hand-over('reading', { read-in-the-pager($text) }) }
@@ -242,7 +243,7 @@ class Session is export {
         return self!confirm-key($key) if $!walk.confirming;
         given $key.name {
             when 'enter' { self!do-in-the-walk((walk-choices()[$!walk.choice] // return).action) }
-            when 'esc'   { self!leave-the-walk(CHANGE-NOT-READ) unless $!walk.back }
+            when 'esc'   { self!leave-the-walk(phrase('tui-change.change-not-read')) unless $!walk.back }
             when 'char'  { $!walk.choice = +$key.text if $key.text ~~ /^ <[0..3]> $/ }
         }
     }
@@ -261,7 +262,7 @@ class Session is export {
             when 'yes-to-this'   { $!walk.yes-to-this }
             when 'see-this-diff' { self!show($!walk.whole-diff) }
             when 'edit-this'     { self!edit-what-is-read }
-            when 'not-yet'       { self!leave-the-walk(CHANGE-NOT-READ) }
+            when 'not-yet'       { self!leave-the-walk(phrase('tui-change.change-not-read')) }
         }
     }
 
@@ -269,7 +270,7 @@ class Session is export {
     #| exact change, so after an edit the walk ends, to be read again.
     method !edit-what-is-read() {
         my $file = $!walk.file;
-        self!leave-the-walk(EDITED-READ-AGAIN, :hand-over({ edit-at($file) }));
+        self!leave-the-walk(phrase('tui-change.edited-read-again'), :hand-over({ edit-at($file) }));
     }
 
     #| Sign, with the terminal handed to approve's own way of recording a
@@ -277,7 +278,7 @@ class Session is export {
     method !sign() {
         my $walk = $!walk;
         self!leave-the-walk('', :hand-over({ sign-in-the-terminal($walk) }));
-        $!home.say($!home.change eq 'signed' ?? SIGNED-COMMIT-IT !! CHANGE-NOT-READ);
+        $!home.say($!home.change eq 'signed' ?? phrase('tui-change.signed-commit-it') !! phrase('tui-change.change-not-read'));
     }
 
     method !leave-the-walk(Str $said, :&hand-over) {
@@ -319,7 +320,7 @@ class Session is export {
     #| Run one promise's tests, or every test, in the background.
     method !run-tests(ShownPromise $p) {
         return if $!work;
-        return $!home.say(NO-TEST-TO-RUN) if $p.defined and not $p.has-test;
+        return $!home.say(phrase('tui.no-test-to-run')) if $p.defined and not $p.has-test;
         my $iz4 = $!iz4;
         $!work-on = $p.defined ?? $p.name !! '*';
         $!home.running = $p.defined ?? $p.test !! '*';
@@ -379,11 +380,11 @@ sub sign-in-the-terminal(ChangeWalk $walk) {
 sub what-the-run-showed(Home $home, Str $about, @checks --> Str) {
     return all-held(+$home.promises, :just-now) if $home.all-held and @checks;
     my $p = $home.promises.first(*.name eq $about) // return n-checked(@checks);
-    my %check = @checks.first({ .<file> eq $p.test }) // return not-assessed($p.name, 'its test did not run');
+    my %check = @checks.first({ .<file> eq $p.test }) // return phrase('tui.not-assessed', name => $p.name, detail => 'its test did not run');
     given %check<outcome> {
-        when 'passed' { it-held($p.name, $p.test) }
-        when 'failed' { it-broke($p.name, $p.test) }
-        default       { not-assessed($p.name, %check<detail> // %check<outcome>) }
+        when 'passed' { phrase('tui.it-held', name => $p.name, test => $p.test) }
+        when 'failed' { phrase('tui.it-broke', name => $p.name, test => $p.test) }
+        default       { phrase('tui.not-assessed', name => $p.name, detail => %check<detail> // %check<outcome>) }
     }
 }
 

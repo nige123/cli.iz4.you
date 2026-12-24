@@ -8,6 +8,7 @@ use IZ4;
 use IZ4::CLI::Help;
 use IZ4::CLI::Screen;
 use IZ4::CLI::Words;
+use IZ4::Words;
 
 #| Stop the command with a mistake a person can put right: said in one
 #| line, with exit code 1, by whatever is running the command.
@@ -18,7 +19,7 @@ sub user-error(Str $message) is export { X::IZ4.new(:$message).throw }
 #| colour or next; a failure is one line on stderr and the exit code.
 sub brief-wanted(Bool $flag --> Bool) is export { $flag || (%*ENV<IZ4_BRIEF> // '') eq '1' }
 sub brief-mode(--> Bool) is export { brief-wanted(so @*ARGS.grep('--brief')) }
-sub two-machine-forms() is export { note TWO-MACHINE-FORMS; exit 2 }
+sub two-machine-forms() is export { note phrase('cli.two-machine-forms'); exit 2 }
 
 #| Coaching needs a person: a terminal on both ends, or IZ4_INTERACTIVE=1
 #| (tests script the answers).  Scripts and CI never get a question.
@@ -117,11 +118,11 @@ sub keep-or-type(Str $lead, Str $draft, Str $what --> Str) is export {
 #| Ask until there is an answer, three times at most.
 sub ask-required(Str $prompt, Str $what --> Str) is export {
     for ^3 {
-        my $answer = (ask($prompt) // user-error(no-answer($what))).trim;
+        my $answer = (ask($prompt) // user-error(phrase('cli.no-answer', what => $what))).trim;
         return $answer if $answer ne '';
-        say ONE-PLAIN-SENTENCE;
+        say phrase('cli.one-plain-sentence');
     }
-    user-error(no-answer($what));
+    user-error(phrase('cli.no-answer', what => $what));
 }
 
 #| The numbered next steps that clear what a command found, and the one

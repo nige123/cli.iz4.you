@@ -22,6 +22,7 @@ use IZ4::CLI::Repository;
 use IZ4::CLI::Marks;
 use IZ4::CLI::Unseen;
 use IZ4::Command::Status::Words;
+use IZ4::Words;
 
 
 class Standing is export {
@@ -261,19 +262,19 @@ class Standing is export {
         $sc.record('unseen', $_) for @!unseen;
         $sc.record('next', @next[0]) if @next;
 
-        $sc.rows(['foundation' => $!doc.foundation-intact ?? FOUNDATION-HELD !! foundation-changed($!doc.foundation-status)]);
+        $sc.rows(['foundation' => $!doc.foundation-intact ?? phrase('status.foundation-held') !! phrase('status.foundation-changed', status => $!doc.foundation-status)]);
         self!say-the-invariants($sc, @invariants);
         $sc.rows(['unseen' => unseen-changes(+@!unseen)]) if @!unseen;
         $sc.table(self!work-table);
-        $sc.note(NEVER-SAID-TO-BE-SAFE);
+        $sc.note(phrase('status.never-said-to-be-safe'));
         $sc.next(@next);
         $sc.note(all-of-them-held(+self.own, :$!ran)) if self!all-held;
     }
 
     method !say-the-invariants(Screen $sc, @invariants) {
         my @own = self.own;
-        return $sc.rows(['file' => file-errors(+$!doc.errors)]) unless $!doc.ok;
-        return $sc.rows(['invariants' => NONE-OF-YOUR-OWN]) unless @own;
+        return $sc.rows(['file' => phrase('status.file-errors', errors => +$!doc.errors)]) unless $!doc.ok;
+        return $sc.rows(['invariants' => phrase('status.none-of-your-own')]) unless @own;
 
         my $domain  = $!doc.domain;
         my %count   = self.counts;
@@ -317,7 +318,7 @@ class Standing is export {
 
     #| What is actually enforced at a commit, as a fact about the hook Git would run.
     method !commits-rows(--> List) {
-        my $row = COMMITS-ROW{$!hook // ''};
+        my $row = commits-row(){$!hook // ''};
         $row ?? ($row.Array,) !! ();
     }
 

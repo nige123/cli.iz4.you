@@ -1,33 +1,32 @@
 # Copyright Nige Ltd. Author: Nigel Hamilton.
-# What 'iz4 status' says, in its own words.  The sentences live here, apart
-# from the logic that chooses them, so they can be read and rewritten as
-# writing: lib/IZ4/Command/Status/Standing.rakumod finds out where things
-# stand and decides which one is said.  A sentence with something in it is
-# a sub named for the moment it is said; a sentence that never changes is a
-# constant.
+# Choosing what `iz4 status` says: which sentence is said, and what goes
+# in it.  The sentences themselves are in lib/IZ4/Words/EN/Status.rakumod,
+# each under a key that begins 'status.', so they can be read, rewritten
+# and translated as writing.
 unit module IZ4::Command::Status::Words;
 
 use IZ4::CLI::Talk;
+use IZ4::Words;
 
 # ------------------------------------------------------------ when, and how settled
 
 #| How long ago, in a person's words.
 sub ago(Str $iso --> Str) is export {
     my $then = try DateTime.new($iso);
-    return 'earlier' without $then;
+    return phrase('status.earlier') without $then;
     my $seconds = (DateTime.now - $then).Int;
-    return counted($seconds, 'second') ~ ' ago'              if $seconds < 60;
-    return counted(($seconds / 60).Int, 'minute') ~ ' ago'   if $seconds < 3600;
-    return counted(($seconds / 3600).Int, 'hour') ~ ' ago'   if $seconds < 86400;
-    counted(($seconds / 86400).Int, 'day') ~ ' ago';
+    return phrase('status.seconds-ago', n => $seconds)              if $seconds < 60;
+    return phrase('status.minutes-ago', n => ($seconds / 60).Int)   if $seconds < 3600;
+    return phrase('status.hours-ago', n => ($seconds / 3600).Int)   if $seconds < 86400;
+    phrase('status.days-ago', n => ($seconds / 86400).Int);
 }
 
 #| How settled a project's promises are, in a word or two.
 sub how-settled(Int $own, Int $exploring --> Str) is export {
-    return 'no promises of its own yet' unless $own;
+    return phrase('status.how-settled.no-promises-of-its') unless $own;
     return 'exploring'   if $exploring == $own;
     return 'established' unless $exploring;
-    "{$own - $exploring} of $own established";
+    phrase('status.how-settled.of-established', own => $own - $exploring, own-b => $own);
 }
 
 # ------------------------------------------------------------ what shows each invariant
@@ -35,15 +34,15 @@ sub how-settled(Int $own, Int $exploring --> Str) is export {
 #| What one run of a test showed, as the row beside an invariant says it.
 sub outcome-in-words(%check --> Str) is export {
     given %check<outcome> {
-        when 'passed' { (%check<alongside> // '') eq 'failed' ?? 'passed alone, failed beside the others' !! 'passed' }
+        when 'passed' { (%check<alongside> // '') eq 'failed' ?? phrase('status.outcome-in-words.passed-alone-failed-beside') !! 'passed' }
         when 'failed' { 'FAILED' }
-        default       { "not run ($_)" }
+        default       { phrase('status.outcome-in-words.not-run', outcome => $_) }
     }
 }
 
 #| What a change to this invariant requires, where that is worth a word.
 sub how-it-is-governed($inv --> Str) is export {
-    return $inv.exploring ?? '; exploring' !! '' if $inv.card;
+    return $inv.exploring ?? phrase('status.how-it-is-governed') !! '' if $inv.card;
     $inv.protection ?? "; {$inv.protection}" !! '';      # a file in an earlier form
 }
 
@@ -55,9 +54,9 @@ sub tests-in-words(@tests --> Str) is export {
 #| What stands behind an invariant when none of its tests ran.
 sub evidence-without-a-run(Str $state, Str $files, Bool :$checks-wanted --> Str) is export {
     given $state {
-        when 'named' { ($checks-wanted ?? 'named by ' !! 'not checked; named by ') ~ $files }
-        when 'none'  { 'no test yet' }
-        default      { "a $_ test, not yet real" }
+        when 'named' { ($checks-wanted ?? phrase('status.evidence-without-a-run.named-by') !! phrase('status.evidence-without-a-run.not-checked-named-by')) ~ $files }
+        when 'none'  { phrase('status.evidence-without-a-run.no-test-yet') }
+        default      { phrase('status.evidence-without-a-run.a-test-not-yet', kind => $_) }
     }
 }
 
@@ -66,94 +65,78 @@ sub evidence-without-a-run(Str $state, Str $files, Bool :$checks-wanted --> Str)
 #| A failing test is never a reason to send anyone to approve: the promise
 #| stands as written until a person changes it.
 sub make-it-pass(%check --> Str) is export {
-    "make {%check<file>} pass   ({%check<invariants>.join(', ')} is broken; the promise stands as written)";
+    phrase('status.make-it-pass', check => %check<file>, check-b => %check<invariants>.join(', '));
 }
 
 sub run-them-one-at-a-time(Int $collided --> Str) is export {
-    "git config iz4.jobs 1   ({counted($collided, 'test')} failed beside the others and passed alone: run them one at a time)";
+    phrase('status.run-them-one-at-a-time', collided => counted($collided, 'test'));
 }
 
 # ------------------------------------------------------------ the screen
 
-constant FOUNDATION-HELD       is export = 'held, word for word';
-constant NONE-OF-YOUR-OWN      is export = 'none of your own yet';
-constant NEVER-SAID-TO-BE-SAFE is export = 'file facts and test results, never that the software is safe';
-
-sub foundation-changed(Str $status --> Str) is export {
-    "CHANGED: $status; iz4 foundation restore puts it back";
-}
-
-sub file-errors(Int $errors --> Str) is export { "$errors errors; iz4 check lists them" }
-
 sub unseen-changes(Int $unseen --> Str) is export {
-    "$unseen exploring change{s-for($unseen)} no person has seen yet";
+    phrase('status.unseen-changes', unseen => $unseen, unseen-b => s-for($unseen));
 }
 
 #| The heading row over the invariants: how many, and how many held.
 sub invariants-summary(Int $own, Int $percent, Int $held, %count --> Str) is export {
     my $others = <promised broken unknown>.grep({ %count{$_} }).map({ ", {%count{$_}} $_" }).join;
-    "$own of your own: $percent% held ($held)" ~ $others;
+    phrase('status.invariants-summary', own => $own, percent => $percent, held => $held) ~ $others;
 }
 
 #| When every one of them held, it is said plainly, last.
 sub all-of-them-held(Int $own, Bool :$ran --> Str) is export {
-    "All held: $own of $own invariants by their tests"
-        ~ ($ran ?? ' just now' !! ' at the last run') ~ ', and the foundation word for word.';
+    phrase('status.all-of-them-held.all-held-of-invariants', own => $own)
+        ~ ($ran ?? phrase('status.all-of-them-held.just-now') !! phrase('status.all-of-them-held.at-the-last-run')) ~ phrase('status.all-of-them-held.and-the-foundation-word');
 }
 
 # ------------------------------------------------------------ the table of the work
 
 sub staged-files(Int $staged --> Str) is export {
-    $staged ?? "{counted($staged, 'file')} staged" !! 'nothing staged';
+    $staged ?? "{counted($staged, 'file')} staged" !! phrase('status.staged-files');
 }
 
 sub not-staged-row(@unstaged --> Array) is export {
-    ['not staged', "{@unstaged.join(', ')} edited", "no part of this change yet: git add {@unstaged.join(' ')}"];
+    [phrase('status.not-staged-row.not-staged'), "{@unstaged.join(', ')} edited", phrase('status.not-staged-row.no-part-of-this', unstaged => @unstaged.join(' '))];
 }
 
 #| A change to what the software promises, said with the gate's verdict.
 sub changes-a-commitment(Int $changes, Int $protections, Str $outcome --> Str) is export {
-    "{counted($changes, 'change')} to what it promises, $protections to a protection: $outcome";
+    phrase('status.changes-a-commitment', changes => counted($changes, 'change'), protections => $protections, outcome => $outcome);
 }
 
 #| A change that leaves every commitment alone, and what it touches: by
 #| name when a few, else how many (iz4 review --offline --staged lists them).
 sub no-commitment-changed(@touched --> Str) is export {
-    'no commitment changed' ~ do given +@touched {
+    phrase('status.no-commitment-changed.no-commitment-changed') ~ do given +@touched {
         when 0    { '' }
-        when 1..3 { "; touches {@touched.join(', ')}" }
-        default   { "; touches $_ by their words" }
+        when 1..3 { phrase('status.no-commitment-changed.touches', touched => @touched.join(', ')) }
+        default   { phrase('status.no-commitment-changed.touches-by-their-words', names => $_) }
     };
 }
 
 #| What is actually enforced at a commit, for each state of the hook.
 #| They are Lists, so a screen that pads its rows works on a copy.
-constant COMMITS-ROW is export = %(
-    enforce  => ('commits', 'checked', 'the commit hook asks you before a promise changes'),
-    advisory => ('commits', 'reported, not held', 'iz4 gate install --enforce makes the hook wait for you'),
-    none     => ('commits', 'not checked', 'no commit hook runs the gate here: iz4 gate install --enforce'),
-);
+sub commits-row() is export { %(
+    enforce  => ('commits', 'checked', phrase('status.commits-row.the-commit-hook-asks')),
+    advisory => ('commits', phrase('status.commits-row.reported-not-held'), phrase('status.commits-row.iz-gate-install-enforce')),
+    none     => ('commits', phrase('status.commits-row.not-checked'), phrase('status.commits-row.no-commit-hook-runs')),
+) }
 
 sub nothing-wired(Str $version, Bool :$installed --> Array) is export {
-    ['agents', 'nothing wired', $installed ?? "321 $version is installed: 321 iz4 install" !! '321 is not installed'];
+    ['agents', phrase('status.nothing-wired.nothing-wired'), $installed ?? phrase('status.nothing-wired.is-installed-iz-install', version => $version) !! phrase('status.nothing-wired.is-not-installed')];
 }
 
 sub agents-wired(Str $level, $version --> Array) is export {
-    ['agents', $level ~ ($version ?? ", via 321 $version" !! ', hooks an earlier iz4 wrote'), 'iz4 agent status has the detail'];
+    ['agents', $level ~ ($version ?? phrase('status.agents-wired.via', version => $version) !! phrase('status.agents-wired.hooks-an-earlier-iz')), phrase('status.agents-wired.iz-agent-status-has')];
 }
 
 sub checked-just-now(Int $tests, $seconds --> Array) is export {
-    ['checked', "{counted($tests, 'test')} just now, {$seconds}s", ''];
+    ['checked', phrase('status.checked-just-now', tests => counted($tests, 'test'), seconds => $seconds), ''];
 }
 
 sub checked-earlier(Int $tests, Str $when --> Array) is export {
-    ['checked', "{counted($tests, 'test')}, $when", 'nothing has changed since; --recheck runs them again'];
+    ['checked', "{counted($tests, 'test')}, $when", phrase('status.checked-earlier')];
 }
 
-sub nothing-ran(--> Array) is export { ['checked', 'nothing ran', '--no-checks'] }
-
-# ------------------------------------------------------------ no IZ4 here
-
-constant NO-IZ4-ON-BRIEF is export = "iz4 status: no IZ4 here; 'iz4 init' starts one";
-constant NO-IZ4-HERE     is export = 'No IZ4 here';
-constant NOTHING-SAYS    is export = 'Nothing in this directory or its parents says what the software is for.';
+sub nothing-ran(--> Array) is export { ['checked', phrase('status.nothing-ran'), '--no-checks'] }

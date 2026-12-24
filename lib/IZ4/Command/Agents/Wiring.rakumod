@@ -12,12 +12,13 @@ use IZ4::Agents::Integrations;
 use IZ4::Agents::LegacyHook;
 use IZ4::CLI::Talk;
 use IZ4::Command::Agents::Words;
+use IZ4::Words;
 
 #| How the hooks an earlier iz4 wrote can be handed to a driver, given
 #| what is installed here.
 sub legacy-migration(--> Str) {
     my $launcher = launcher-binary();
-    return can-adopt-now(launcher-version(driver-binary())) if driver-binary().defined;
+    return phrase('agent.can-adopt-now', version => launcher-version(driver-binary())) if driver-binary().defined;
     can-adopt-later($launcher.defined ?? launcher-version($launcher) !! Str);
 }
 
@@ -82,7 +83,7 @@ class Wiring is export {
 
     method !say-the-iz4() {
         my %iz4 = %!status<iz4>;
-        return say NO-IZ4-FOUND unless %iz4<present>;
+        return say phrase('agent.no-iz4-found') unless %iz4<present>;
         say the-iz4-is(display-name($!path), :valid(so %iz4<valid>), :errors(%iz4<errors>));
         say "  {%iz4<binding>}";
     }
@@ -100,7 +101,7 @@ class Wiring is export {
         my $version = %!status<launcher><version>;
         my $driver  = $!driver;
         return self!say-what-is-wired($version) if %!enforcement;
-        return say status-failed($driver) if $driver.defined;
+        return say phrase('agent.status-failed', driver => $driver) if $driver.defined;
         return say too-old-to-wire($version, :legacy(so @!legacy)) if $!launcher.defined;
 
         my $own-agent = %*ENV<IZ4_AGENT_CMD>;

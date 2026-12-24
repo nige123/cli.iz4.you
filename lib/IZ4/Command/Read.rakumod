@@ -11,6 +11,7 @@ use IZ4::CLI::Screen;
 use IZ4::CLI::Talk;
 use IZ4::CLI::Marks;
 use IZ4::Command::Read::Words;
+use IZ4::Words;
 
 # ------------------------------------------------------------ the foundation
 
@@ -19,17 +20,17 @@ use IZ4::Command::Read::Words;
 sub foundation-command(Str $file?, Bool :$restore = False) is export {
     return restore-the-foundation(resolve-target($file)) if $restore;
 
-    head('foundation', THE-WORDS-EVERY-IZ4-CARRIES) if pretty-on();
+    head('foundation', phrase('read.the-words-every-iz4-carries')) if pretty-on();
     mark-solid(%( |FOUNDATION-CARD.map({ .<id> => 'held' }) ));   # the foundation is always held: a closed diamond, never the title's mark
-    say THE-FOUNDATION;
+    say phrase('read.the-foundation');
     for (FOUNDATION-CARD) -> %card {
-        my $is-zero = %card<id> eq INVARIANT-ZERO ?? INVARIANT-ZERO-IS !! '';
+        my $is-zero = %card<id> eq INVARIANT-ZERO ?? phrase('read.invariant-zero-is') !! '';
         say sprintf('  %d  %-26s%s', %card<legacy>, %card<id>, $is-zero).trim-trailing;
     }
     say '';
     print pretty(foundation-block());
     say '';
-    say the-foundation-digest(FOUNDATION-CARD-DIGEST.substr(0, SHORT-ID));
+    say phrase('read.the-foundation-digest', digest => FOUNDATION-CARD-DIGEST.substr(0, SHORT-ID));
     0;
 }
 
@@ -37,8 +38,8 @@ sub restore-the-foundation(IO::Path $path --> Int) {
     my $name = display-name($path);
     my $what = restored(restore-foundation($path), $name);
     my $doc = check-doc($path);
-    answer('foundation restore', $name, [pretty($what), now-it-is($doc.foundation-status)],
-           [$doc.foundation-intact ?? pretty(THE-FOUNDATION-HOLDS) !! next-line('iz4 check')]);
+    answer('foundation restore', $name, [pretty($what), phrase('read.now-it-is', status => $doc.foundation-status)],
+           [$doc.foundation-intact ?? pretty(phrase('read.the-foundation-holds')) !! next-line('iz4 check')]);
     $doc.foundation-intact ?? 0 !! 1;
 }
 
@@ -109,20 +110,20 @@ sub log-command(Str $file?, Bool :brief($brief-flag) = False) is export {
     # the pipeline form: date, revision, subject, tab-separated
     if brief-wanted($brief-flag) { print $text.lines.map({ .split('  ', 3).join("\t") ~ "\n" }).join; return 0 }
 
-    head('log', THE-HISTORY) if pretty-on();
+    head('log', phrase('read.the-history')) if pretty-on();
     print $text;
     0;
 }
 
 sub diff-command(*@args) is export {
     my $file = @args && looks-like-file(@args[0]) ?? @args.shift !! Str;
-    user-error(AT-MOST-TWO) if @args > 2;
+    user-error(phrase('read.at-most-two')) if @args > 2;
     my ($rc, $out, $err) = diff-result(resolve-target($file), |@args);
     if $rc == 127 { say $err.trim; return 0 }      # no Git: informational, like log
     # a revision Git does not know is said in iz4's words, with where to find one
     user-error(not-a-revision(@args)) if $rc == 128;
 
-    head('diff', WHAT-CHANGED) if pretty-on();
+    head('diff', phrase('read.what-changed')) if pretty-on();
     print $out;
     note $err.trim if $err.trim ne '';
     $rc;

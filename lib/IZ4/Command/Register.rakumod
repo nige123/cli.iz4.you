@@ -8,15 +8,16 @@ use IZ4::Register;
 use IZ4::Git;
 use IZ4::CLI::Help;
 use IZ4::CLI::Talk;
-use IZ4::Words;
+use IZ4::Core::Words;
 use IZ4::Command::Register::Words;
+use IZ4::Words;
 
 # ------------------------------------------------------------ iz4 register
 
 sub register-command(Str :$url, Str :$token, Str :$file,
                      Bool :$github = False, Bool :$force = False) is export {
     my $path = resolve-target($file);
-    head('register', CONNECT-TO-IZ4-YOU);
+    head('register', phrase('register.connect-to-iz4-you'));
     save-the-url($path, $url)              if $url.defined;
     save-the-token($path, $token)          if $token.defined;
     set-up-github($path, :$token, :$force) if $github;
@@ -29,31 +30,31 @@ sub register-command(Str :$url, Str :$token, Str :$file,
 }
 
 sub save-the-url(IO::Path $path, Str $url) {
-    say url-saved(display-name(save-register-url($path, $url)));
+    say phrase('register.url-saved', file => display-name(save-register-url($path, $url)));
 }
 
 sub save-the-token(IO::Path $path, Str $token) {
     my $url = register-url($path)
-        // user-error(SAVE-THE-URL-FIRST);
+        // user-error(phrase('register.save-the-url-first'));
     save-token($url, $token);
-    say token-saved(token-store());
+    say phrase('register.token-saved', store => token-store());
 }
 
 #| The GitHub Actions workflow that reports on every push, and the token
 #| it needs as a repository secret.
 sub set-up-github(IO::Path $path, Str :$token, Bool :$force) {
     my $url = register-url($path)
-        // user-error(SAVE-THE-URL-FIRST-GITHUB);
-    say install-github-workflow($path, :$force) eq 'unchanged' ?? WORKFLOW-ALREADY-SET-UP !! WORKFLOW-WRITTEN;
+        // user-error(phrase('register.save-the-url-first-github'));
+    say install-github-workflow($path, :$force) eq 'unchanged' ?? phrase('register.workflow-already-set-up') !! phrase('register.workflow-written');
 
     my $secret = $token // token-for($url);
-    return say NO-TOKEN-FOR-GITHUB without $secret;
+    return say phrase('register.no-token-for-github') without $secret;
     given set-github-secret($path, $secret) {
-        when 'set'   { say SECRET-STORED }
-        when 'no-gh' { say NO-GITHUB-CLI }
-        default      { user-error(secret-not-set($_)) }
+        when 'set'   { say phrase('register.secret-stored') }
+        when 'no-gh' { say phrase('register.no-github-cli') }
+        default      { user-error(phrase('register.secret-not-set', why => $_)) }
     }
-    say commit-and-push(display-name(register-file($path)));
+    say phrase('register.commit-and-push', file => display-name(register-file($path)));
 }
 
 #| Plain 'iz4 register': connected and with a token, it records a
@@ -63,10 +64,10 @@ sub checkpoint-or-how-to-connect(IO::Path $path --> Int) {
     my $url  = register-url($path);
     return say-how-to-connect($name) without $url;
 
-    say reports-to($name, $url);
+    say phrase('register.reports-to', name => $name, url => $url);
     my $token = token-for($url);
     return record-checkpoint($path, $url, $token) with $token;
-    say NO-TOKEN-YET;
+    say phrase('register.no-token-yet');
     0;
 }
 
@@ -86,7 +87,7 @@ sub record-checkpoint(IO::Path $path, Str $url, Str $token --> Int) {
     my $name = display-name($path);
     my ($dirty, $, $) = git($path, 'diff', '--quiet', 'HEAD', '--', $path.basename);
     if $dirty == 1 {
-        note commit-it-first($name);
+        note phrase('register.commit-it-first', name => $name);
         return 1;
     }
     my %report = collect-report($path);
@@ -103,11 +104,11 @@ sub record-checkpoint(IO::Path $path, Str $url, Str $token --> Int) {
 sub the-evidence-went-first(Str $url, Str $token, %report, Str :$name!, Str :$rev! --> Bool) {
     my ($code, $reply) = submit-report($url, $token, json-encode(%report));
     if 200 <= $code < 300 {
-        say submitted(%report<report_id>, $name, $rev);
+        say phrase('register.submitted', report => %report<report_id>, name => $name, rev => $rev);
         return True;
     }
-    note $code == 0 ?? unreachable($reply) !! answered-to-the-report($code, $reply.substr(0, REGISTER-REPLY));
-    note EVIDENCE-FIRST;
+    note $code == 0 ?? phrase('register.unreachable', reply => $reply) !! phrase('register.answered-to-the-report', code => $code, reply => $reply.substr(0, REGISTER-REPLY));
+    note phrase('register.evidence-first');
     False;
 }
 
@@ -120,18 +121,18 @@ sub say-it-is-recorded(Str $reply, Str $rev --> Int) {
 }
 
 sub say-it-was-already-recorded(Str $reply --> Int) {
-    say already-registered(json-field($reply, 'sequence'));
+    say phrase('register.already-registered', sequence => json-field($reply, 'sequence'));
     say-the-card($reply);
     0;
 }
 
 sub say-the-card(Str $reply) {
-    say the-card($_) with json-field($reply, 'card');
+    say phrase('register.the-card', card => $_) with json-field($reply, 'card');
 }
 
 sub say-the-checkpoint-did-not-reach(Str $reply --> Int) {
-    note unreachable($reply);
-    note DID-NOT-REACH;
+    note phrase('register.unreachable', reply => $reply);
+    note phrase('register.did-not-reach');
     1;
 }
 
@@ -148,17 +149,17 @@ sub say-why-it-was-turned-down($code, Str $reply, Str :$name!, Str :$rev! --> In
 
 sub badge-command(Str :$file) is export {
     my %badge = badge-info(resolve-target($file));
-    head('badge', THE-BADGE-FOR-YOUR-README);
+    head('badge', phrase('register.the-badge-for-your-readme'));
     say "card:  {%badge<card>}";
     say "badge: {%badge<badge>}";
     say '';
-    say PASTE-INTO-README;
+    say phrase('register.paste-into-readme');
     say %badge<markdown>;
     say '';
     say 'HTML:';
     say %badge<html>;
     say '';
-    .say for THE-BADGE-IS-LIVE;
+    .say for the-badge-is-live();
     0;
 }
 
@@ -173,16 +174,16 @@ sub report-command(Str :$file, Str :$release, Str :$run-id,
     return preview-the-report(%report, $body, :$name, :$json) if $dry-run;
 
     my $url = register-url($path)
-        // user-error(NOT-CONNECTED);
+        // user-error(phrase('core.not-connected'));
     my $token = token-for($url)
-        // user-error(NO-TOKEN);
+        // user-error(phrase('register.no-token'));
 
     my ($code, $reply) = submit-report($url, $token, $body);
     if 200 <= $code < 300 {
-        say submitted(%report<report_id>, $name, %report<revision>.substr(0, SHORT-ID));
+        say phrase('register.submitted', report => %report<report_id>, name => $name, rev => %report<revision>.substr(0, SHORT-ID));
         return 0;
     }
-    note $code == 0 ?? unreachable($reply) !! answered($code, $reply.substr(0, REGISTER-REPLY));
+    note $code == 0 ?? phrase('register.unreachable', reply => $reply) !! answered($code, $reply.substr(0, REGISTER-REPLY));
     $strict ?? 1 !! 0;   # advisory by design: never blocks a pipeline
 }
 
@@ -199,7 +200,7 @@ sub preview-the-report(%report, Str $body, Str :$name!, Bool :$json --> Int) {
             row('invariants', %report<declaration><invariant_count> // 0),
             row('checks',     %report<checks>.pairs.sort.map({ "{.key} {.value<outcome>}" }).join(', ')),
             row('digest',     (%report<declaration><digest> // '').substr(0, SHORT-ID))],
-           para(EVIDENCE-ONLY),
-           [next-line('iz4 report', SENDS-IT), THE-DOCUMENT]);
+           para(phrase('register.evidence-only')),
+           [next-line('iz4 report', phrase('register.sends-it')), phrase('register.the-document')]);
     0;
 }

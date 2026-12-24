@@ -7,7 +7,7 @@ use IZ4::Register;
 use IZ4::CLI::Talk;
 use IZ4::CLI::Repository;
 use IZ4::CLI::Unseen;
-use IZ4::Command::Seen::Words;
+use IZ4::Words;
 
 sub seen-command(Bool :$json = False, Str :$file) is export {
     my $root   = gate-root($file);
@@ -16,23 +16,23 @@ sub seen-command(Bool :$json = False, Str :$file) is export {
     return print-the-document(%unseen) if $json;
     return say-all-are-seen()          unless @ids;
 
-    head('seen', NOT-YET-SEEN);
+    head('seen', phrase('seen.not-yet-seen'));
     return list-them(%unseen, @ids) unless interactive();
 
     my $marked = mark-what-the-person-has-seen(%unseen, @ids);
     keep-unseen($root, %unseen);
-    say seen-so-many($marked, +@ids - $marked);
-    say next-line("iz4 establish NAME", WHEN-AGREED) if $marked;
+    say phrase('seen.seen-so-many', marked => $marked, left => +@ids - $marked);
+    say next-line("iz4 establish NAME", phrase('seen.when-agreed')) if $marked;
     0;
 }
 
 sub print-the-document(%unseen --> Int) {
-    say json-encode(%( schema => 'iz4-unseen/1', items => %unseen<items>, note => AWARENESS-ONLY ));
+    say json-encode(%( schema => 'iz4-unseen/1', items => %unseen<items>, note => phrase('seen.awareness-only') ));
     0;
 }
 
 sub say-all-are-seen(--> Int) {
-    calm('iz4 seen', ALL-ARE-SEEN);
+    calm('iz4 seen', phrase('seen.all-are-seen'));
     0;
 }
 
@@ -42,7 +42,7 @@ sub list-them(%unseen, @ids --> Int) {
         .say for unseen-lines($id, %unseen<items>{$id});
         say '';
     }
-    say next-line('iz4 seen', IT-TAKES-A-PERSON);
+    say next-line('iz4 seen', phrase('seen.it-takes-a-person'));
     0;
 }
 
@@ -52,7 +52,7 @@ sub mark-what-the-person-has-seen(%unseen, @ids --> Int) {
     my $marked = 0;
     for @ids -> $id {
         .say for unseen-lines($id, %unseen<items>{$id});
-        my $answer = (ask(SEEN-OR-NOT) // 'q').trim.lc;
+        my $answer = (ask(phrase('seen.seen-or-not')) // 'q').trim.lc;
         say '';
         last if $answer.starts-with('q');
         next unless $answer.starts-with('y');

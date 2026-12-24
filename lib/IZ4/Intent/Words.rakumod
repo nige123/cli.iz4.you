@@ -1,215 +1,197 @@
 # Copyright Nige Ltd. Author: Nigel Hamilton.
-# What the parser says about an IZ4, in its own words: each problem it
-# can find, with the step that clears it, and why a name cannot be used.
-# The sentences live here, apart from the checks that choose them:
-# lib/IZ4/Intent/Document.rakumod.
+# Choosing what the parser says: each problem it finds in an IZ4 with the
+# step that clears it, and why a name cannot be used: which sentence is
+# said, and what goes in it.  The sentences themselves are in
+# lib/IZ4/Words/EN/Intent.rakumod, each under a key that begins 'intent.',
+# so they can be read, rewritten and translated as writing.
 #
 # A problem is a Pair: what is wrong => the fix, which is a command where
 # iz4 has one and otherwise what to change by hand.  The format's own
 # words (the values CHANGES REQUIRE and CHECKED WITH take, the foundation)
 # are the parser's, so they come in as arguments.  This module uses
-# nothing of iz4's own.
+# nothing of iz4's own but the dictionary.
 unit module IZ4::Intent::Words;
+
+use IZ4::Words;
 
 # ------------------------------------------------------------ the file as a whole
 
 sub invisible-character(Int $ord --> Pair) is export {
     my $code = $ord.base(16).fmt('%4s').subst(' ', '0', :g);
     "invisible or direction-changing character U+$code in this line: what a person reads must be what is stored"
-        => 'delete the character; retype the line if you cannot see where it is';
+        => phrase('intent.invisible-character');
 }
 
 sub in-an-earlier-form($last --> Pair) is export {
     "this IZ4 is in an earlier form, which this iz4 no longer reads. iz4 $last is the last that moves it to promise cards: its 'iz4 migrate' shows what changes first. Nothing here was changed"
-        => "run 'iz4 migrate' under iz4 $last, then come back to this version";
+        => phrase('intent.in-an-earlier-form', last => $last);
 }
 
 sub does-not-begin-as-an-iz4(Bool :$empty --> Pair) is export {
-    return "expected 'IZ4' and your domain on the first line (file is empty)" => "start over: 'iz4 init' asks what and who this is for"
+    return "expected 'IZ4' and your domain on the first line (file is empty)" => phrase('intent.does-not-begin-as-an-iz4.start-over-iz-init')
         if $empty;
-    "expected 'IZ4' and your domain on the first line" => "put 'IZ4 your.domain' alone on the first line";
+    "expected 'IZ4' and your domain on the first line" => phrase('intent.does-not-begin-as-an-iz4.put-iz-your-domain');
 }
 
 sub not-a-domain($domain, $why, $line --> Pair) is export {
     "'$domain' cannot be the project's domain: $why"
-        => "write the domain your project answers for after IZ4 on line $line, like 'IZ4 honeywillow.com'";
+        => phrase('intent.not-a-domain', line => $line);
 }
 
 sub unknown-block($words, $line, $elsewhere --> Pair) is export {
     "unknown block '$words': an IZ4 holds only IS FOR WHAT?, IS FOR WHO? and its promises - $elsewhere"
-        => "move '$words' (line $line) out of the IZ4, or rewrite it as a promise if it must remain true";
+        => phrase('intent.unknown-block', words => $words, line => $line);
 }
 
 sub a-stray-line($line --> Pair) is export {
     "this text belongs to a field (WHEN, ALWAYS, PROTECTS, CHANGES REQUIRE or CHECKED WITH) or is a stray line: a blank line ends a field"
-        => "join the text on line $line to the field above it without a blank line, or delete it";
+        => phrase('intent.a-stray-line', line => $line);
 }
 
 # ------------------------------------------------------------ the two questions
 
-constant ADDS-THE-FOR-WHAT is export = 'iz4 add for-what "what it is for"';
-constant ADDS-THE-FOR-WHO  is export = 'iz4 add for-who "who it is for"';
+sub adds-the-for-what() is export { phrase('intent.adds-the-for-what') }
+sub adds-the-for-who() is export { phrase('intent.adds-the-for-who') }
 
-constant MISSING-FOR-WHAT is export = 'missing IS FOR WHAT?: what is this system for?' => ADDS-THE-FOR-WHAT;
-constant MISSING-FOR-WHO  is export = 'missing IS FOR WHO?: who is this system for?' => ADDS-THE-FOR-WHO;
+sub missing-for-what(--> Pair) is export { phrase('intent.missing-for-what') => adds-the-for-what() }
+sub missing-for-who(--> Pair) is export  { phrase('intent.missing-for-who') => adds-the-for-who() }
 
 sub duplicate-question($kind, $line, $first --> Pair) is export {
-    "duplicate $kind (first at line $first)" => "merge the $kind? on line $line into the one on line $first, then delete it";
+    "duplicate $kind (first at line $first)" => phrase('intent.duplicate-question', kind => $kind, line => $line, first => $first);
 }
 
 sub empty-question($kind --> Pair) is export {
-    "$kind is empty" => ($kind eq 'IS FOR WHAT' ?? ADDS-THE-FOR-WHAT !! ADDS-THE-FOR-WHO);
+    phrase('intent.empty-question', :$kind) => ($kind eq 'IS FOR WHAT' ?? adds-the-for-what() !! adds-the-for-who());
 }
 
 sub question-without-its-mark($kind, $line --> Pair) is export {
-    "$kind is a question: write it as '$kind?'" => "add the ? after $kind on line $line";
+    "$kind is a question: write it as '$kind?'" => phrase('intent.question-without-its-mark', kind => $kind, line => $line);
 }
 
 # ------------------------------------------------------------ a card's fields
 
 sub a-field-without-a-heading($label, $line, $domain --> Pair) is export {
     "$label has no PROMISE heading above it"
-        => "put the promise's heading, like 'PROMISE charged-once.$domain', alone on a line above line $line";
+        => phrase('intent.a-field-without-a-heading', domain => $domain, line => $line);
 }
 
 sub duplicate-field($label, $name, $line, $first --> Pair) is export {
-    "duplicate $label in $name (first at line $first)" => "merge the $label on line $line into the one on line $first, then delete it";
+    "duplicate $label in $name (first at line $first)" => phrase('intent.duplicate-field', label => $label, line => $line, first => $first);
 }
 
 sub a-list-inside-a-list($what, $line --> Pair) is export {
     "a list inside a list, in $what: lists are flat, one item per dashed line"
-        => "make the item on line $line a dashed line at the same indent as the others, or join it to the item above";
+        => phrase('intent.a-list-inside-a-list', line => $line);
 }
 
 sub an-empty-item($what, $line --> Pair) is export {
-    "an empty item in $what" => "write the item's words after the dash on line $line, or delete the line";
+    "an empty item in $what" => phrase('intent.an-empty-item', line => $line);
 }
 
 sub words-and-a-list($label, $name, $line --> Pair) is export {
     "$label of $name has words on its line and a list below it: one or the other"
-        => "move the words on line $line into the list as its first item, or make the list one statement";
+        => phrase('intent.words-and-a-list', line => $line);
 }
 
 sub an-empty-field($label, $name, $line --> Pair) is export {
-    "$label of $name is empty" => "write the words after $label on line $line, or a dashed list under it";
+    "$label of $name is empty" => phrase('intent.an-empty-field', label => $label, line => $line);
 }
 
 sub when-is-a-list($name, $line --> Pair) is export {
     "WHEN of $name is a list: WHEN is one statement, and the situations it covers are said in the sentence"
-        => "write WHEN on line $line as one sentence, like 'a payment is attempted, whether for the first time or as a retry'";
+        => phrase('intent.when-is-a-list', line => $line);
 }
 
 sub changes-require-is-a-list($name, $line --> Pair) is export {
-    "CHANGES REQUIRE of $name is a list: it takes exactly one value" => "keep one of the values on line $line and delete the rest";
+    "CHANGES REQUIRE of $name is a list: it takes exactly one value" => phrase('intent.changes-require-is-a-list', line => $line);
 }
 
 sub fields-missing($name, @missing, $line --> Pair) is export {
-    "$name has no {@missing.join(', ')}: every promise says when it applies (WHEN), what must remain true (ALWAYS), "
+    phrase('intent.fields-missing.has-no-every-promise', name => $name, missing => @missing.join(', '))
         ~ "whose what it protects (PROTECTS), what a change to it requires (CHANGES REQUIRE) and how it is checked (CHECKED WITH)"
-        => "add {@missing.join(', ')} under $name on line $line";
+        => phrase('intent.fields-missing.add-under-on-line', missing => @missing.join(', '), name => $name, line => $line);
 }
 
 sub fields-out-of-order($name, $line --> Pair) is export {
     "the fields of $name are out of order: they are written WHEN, ALWAYS, PROTECTS, then CHANGES REQUIRE and CHECKED WITH"
-        => "reorder the fields of $name on line $line";
+        => phrase('intent.fields-out-of-order', name => $name, line => $line);
 }
 
 # ------------------------------------------------------------ the fixed values
 
 sub an-unknown-change($name, $change, $free, $signed, $foundation --> Pair) is export {
     "CHANGES REQUIRE of $name is not one of the values it can take, as written: '$change'"
-        => "write exactly one of: '$free', '$signed' (the foundation alone has '$foundation')";
+        => phrase('intent.an-unknown-change', free => $free, signed => $signed, foundation => $foundation);
 }
 
 sub an-unknown-check($name, $check, $warn, $block, $canon --> Pair) is export {
     "CHECKED WITH of $name is not one of the values it can take, as written: '$check'"
-        => "write exactly '$warn' or '$block' (the foundation alone adds '$canon')";
+        => phrase('intent.an-unknown-check', warn => $warn, block => $block, canon => $canon);
 }
 
 sub checks-do-not-follow($name, $change, @checks, $line, Bool :$free --> Pair) is export {
     my $what-follows = @checks.map({ "'$_'" }).join(' and ');
-    "CHECKED WITH of $name does not follow from its CHANGES REQUIRE: '$change' is checked with "
-        ~ $what-follows ~ ($free ?? ' (a test cannot hold what the words are free to redefine)' !! '')
-        => "write CHECKED WITH on line $line as $what-follows";
+    phrase('intent.checks-do-not-follow.checked-with-of-does', name => $name, change => $change)
+        ~ $what-follows ~ ($free ?? phrase('intent.checks-do-not-follow.a-test-cannot-hold') !! '')
+        => phrase('intent.checks-do-not-follow.write-checked-with-on', line => $line, what-follows => $what-follows);
 }
 
 sub a-change-only-the-foundation-has($name, $foundation, $signed, $free, $line --> Pair) is export {
-    "CHANGES REQUIRE of $name says '$foundation', which only the foundation carries" => "write '$signed' or '$free' on line $line";
+    "CHANGES REQUIRE of $name says '$foundation', which only the foundation carries" => phrase('intent.a-change-only-the-foundation-has', signed => $signed, free => $free, line => $line);
 }
 
 sub a-check-only-the-foundation-has($name, $canon --> Pair) is export {
     "CHECKED WITH of $name says '$canon', which only the foundation carries"
-        => "delete that line; a project promise is checked with its linked tests";
+        => phrase('intent.a-check-only-the-foundation-has');
 }
 
 # ------------------------------------------------------------ names
 
 sub not-the-whole-name($name, $kind, $domain, $line --> Pair) is export {
     "'$name' is not the whole name: a promise carries its full name, under this project's domain ($domain)"
-        => "write the heading on line $line as '$kind $name.$domain'";
+        => phrase('intent.not-the-whole-name', line => $line, kind => $kind, name => $name, domain => $domain);
 }
 
 sub not-a-name($name, $problem, $domain, $line --> Pair) is export {
     "'$name' is not a name a promise can have: $problem (a promise carries its whole name, like charged-once.{$domain // 'example.com'})"
-        => "rename the promise on line $line: lower-case words joined by hyphens, then your project's domain";
+        => phrase('intent.not-a-name', line => $line);
 }
 
 sub a-name-the-foundation-keeps($name, $namespace, @ids, $line --> Pair) is export {
     "$name: names directly under $namespace are the foundation's, and the foundation is the same in every IZ4 ({@ids.join(', ')})"
-        => "rename the promise on line $line under your project's own domain";
+        => phrase('intent.a-name-the-foundation-keeps', line => $line);
 }
 
 sub a-duplicate-promise($name, $first, $line --> Pair) is export {
-    "duplicate $name (first at line $first): a name is one promise" => "give the promise on line $line a name of its own";
+    "duplicate $name (first at line $first): a name is one promise" => phrase('intent.a-duplicate-promise', line => $line);
 }
 
 sub a-withdrawn-name($name, $line --> Pair) is export {
     "$name reuses a withdrawn name: a name once given is never used for a different promise"
-        => "give the promise on line $line a new name; if this is the withdrawn promise coming back unchanged, delete its 'was withdrawn' comment";
+        => phrase('intent.a-withdrawn-name', line => $line);
 }
-
-#| Why a name cannot be used, as identity-problem says it.
-constant NAME-IS-EMPTY          is export = 'it is empty';
-constant NAME-HAS-A-SPACE       is export = 'it has a space in it';
-constant NAMES-ARE-LOWER-CASE   is export = 'names are lower case';
-constant NAME-IS-TOO-LONG       is export = 'it is longer than 253 characters';
-constant A-DOT-NEEDS-LABELS     is export = 'a dot must have a label on both sides';
-constant A-LABEL-IS-TOO-LONG    is export = 'a label is at most 63 characters';
-constant NAME-AND-DOMAIN        is export = 'it needs a name and a domain, like owner-adjusted.honeywillow.com';
-constant ENDS-IN-A-DOMAIN       is export = 'it must end in a domain, and the last part of a domain has a letter in it';
-constant A-NUMBER-IS-NOT-A-NAME is export = 'its first part is the invariant\'s own name, and a number is not a name: use a word or two';
-
-sub a-character-names-cannot-use($char --> Str) is export { "'$char' cannot be used: a name is made of a-z, 0-9, hyphens and dots" }
-sub a-label-with-a-hyphen-at-its-end($label --> Str) is export { "a label cannot begin or end with a hyphen ('$label')" }
 
 # ------------------------------------------------------------ the foundation
 
-constant RESTORE-THE-FOUNDATION is export = 'iz4 foundation restore';
-
 sub the-foundation-is-missing(@missing --> Pair) is export {
-    "the foundation is missing: every IZ4 carries {@missing.join(', ')} word for word "
-        ~ "('iz4 foundation restore' writes {@missing == 1 ?? 'it' !! 'them'})" => RESTORE-THE-FOUNDATION;
+    phrase('intent.the-foundation-is-missing', missing => @missing.join(', '))
+        ~ "('iz4 foundation restore' writes {@missing == 1 ?? 'it' !! 'them'})" => phrase('intent.restore-the-foundation');
 }
 
 sub not-a-foundation-name($name, @ids, $line --> Pair) is export {
     "FOUNDATION is the heading of the five foundation promises ({@ids.join(', ')}); $name is not one of them"
-        => "write the heading on line $line as 'PROMISE $name', or restore the foundation with 'iz4 foundation restore'";
+        => phrase('intent.not-a-foundation-name', line => $line, name => $name);
 }
 
 sub foundation-under-a-promise-heading($name --> Pair) is export {
-    "$name is part of the foundation and is written under a FOUNDATION heading, not PROMISE ('iz4 foundation restore' puts it back)"
-        => RESTORE-THE-FOUNDATION;
+    phrase('intent.foundation-under-a-promise-heading', :$name) => phrase('intent.restore-the-foundation');
 }
 
 sub a-duplicate-foundation-card($name, $first --> Pair) is export {
-    "duplicate $name (first at line $first)" => RESTORE-THE-FOUNDATION;
+    phrase('intent.a-duplicate-foundation-card', :$name, :$first) => phrase('intent.restore-the-foundation');
 }
 
 sub the-foundation-was-edited($name --> Pair) is export {
-    "$name is part of the foundation and must read exactly as it does in every IZ4, its CHANGES REQUIRE and CHECKED WITH included; "
-        ~ "it is not yours to edit ('iz4 foundation restore' puts it back)" => RESTORE-THE-FOUNDATION;
+    phrase('intent.the-foundation-was-edited', name => $name)
+        ~ "it is not yours to edit ('iz4 foundation restore' puts it back)" => phrase('intent.restore-the-foundation');
 }
-
-sub the-foundation-word-for-word($digest --> Str) is export { "the foundation: in the file word for word (sha256 $digest)" }
-
-constant THE-FOUNDATION-IS-ALTERED is export = "the foundation is missing or altered - 'iz4 foundation restore' writes it back";

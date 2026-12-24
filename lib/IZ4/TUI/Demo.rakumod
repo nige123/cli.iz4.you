@@ -8,6 +8,7 @@ unit module IZ4::TUI::Demo;
 
 use IZ4::TUI::Home;
 use IZ4::TUI::Words;
+use IZ4::Words;
 
 constant DEMO-DOMAIN is export = 'bakery.example.com';
 
@@ -33,7 +34,7 @@ my sub baked($name, $when, $test, $always, $protects --> ShownPromise) {
 #| stands, and the line of feedback.
 my constant SCENES = (
     %( feed => ('10:02  an agent is changing the checkout',),
-       mark => 'held', invite => DEMO-INVITE ),
+       mark => 'held', invite => phrase('tui.demo-invite') ),
     %( feed => ('10:04  it asks to commit 3 files', '10:04  iz4 runs the tests of the promises they touch'),
        mark => 'held', running => True ),
     %( feed => ('10:05  t/charge.t failed: a card was charged twice', '10:05  iz4 kept the commit back, and asked a person'),
@@ -41,7 +42,7 @@ my constant SCENES = (
     %( feed => ('10:09  the agent fixed the checkout, and asks again',),
        mark => 'broken', running => True ),
     %( feed => ('10:10  t/charge.t passed: the commit went in',),
-       mark => 'held', invite => DEMO-DONE ),
+       mark => 'held', invite => phrase('tui.demo-done') ),
 );
 
 sub demo-scenes(--> Int) is export { SCENES.elems }

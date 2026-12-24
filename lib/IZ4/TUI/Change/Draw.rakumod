@@ -12,6 +12,7 @@ use IZ4::TUI::Choices;
 use IZ4::TUI::Words;
 use IZ4::TUI::Change::Walk;
 use IZ4::TUI::Change::Words;
+use IZ4::Words;
 
 constant WALK-BOX-ROWS = 4;      # the walk's choices: 0 to 3
 constant CONFIRM-WIDTH = 56;
@@ -29,16 +30,16 @@ sub draw-walk(Canvas $cv, ChangeWalk $walk, $now = now.Num) is export {
     draw-item($cv, $walk.lines, 5, $box-top - 3);
     draw-walk-feedback($cv, $walk, $box-top - 2, $now);
     $cv.put($box-top - 1, 1, fit($walk.item<question> // '', $cv.cols - 2), 'bold');
-    draw-choice-box($cv, $box-top, n-of($walk.at + 1, $walk.count), walk-choices(), $walk.choice, :rows(WALK-BOX-ROWS));
-    $cv.centre($bottom, KEYS-WALK, 'dim');
+    draw-choice-box($cv, $box-top, phrase('tui-change.n-of', k => $walk.at + 1, n => $walk.count), walk-choices(), $walk.choice, :rows(WALK-BOX-ROWS));
+    $cv.centre($bottom, phrase('tui-change.keys-walk'), 'dim');
     draw-confirm($cv, $walk) if $walk.confirming;
 }
 
 sub draw-walk-title(Canvas $cv, ChangeWalk $walk) {
     my $c = $cv.put(0, 0, '◈', 'green+bold');
     $c = $cv.put(0, $c, ' iz4  ', 'bold');
-    $cv.put(0, $c, $walk.domain ~ ' · ' ~ THIS-CHANGE);
-    $cv.put(0, $cv.cols - text-width(WAITS-ON-YOUR-YES), WAITS-ON-YOUR-YES, 'amber');
+    $cv.put(0, $c, $walk.domain ~ ' · ' ~ phrase('tui-change.this-change'));
+    $cv.put(0, $cv.cols - text-width(phrase('tui-change.waits-on-your-yes')), phrase('tui-change.waits-on-your-yes'), 'amber');
 }
 
 #| A dot for each item: filled for those read so far and the one in front
@@ -49,7 +50,7 @@ sub draw-progress(Canvas $cv, ChangeWalk $walk, Int $r) {
         my $read = $k <= $walk.at || $walk.confirming;
         $c = $cv.put($r, $c, ($read ?? '●' !! '○') ~ ' ', $read ?? 'green' !! 'dim');
     }
-    my $where = n-of($walk.at + 1, $walk.count);
+    my $where = phrase('tui-change.n-of', k => $walk.at + 1, n => $walk.count);
     $cv.put($r, $cv.cols - 1 - text-width($where), $where, 'dim');
 }
 
@@ -107,13 +108,13 @@ sub draw-confirm(Canvas $cv, ChangeWalk $walk) {
     }
     $cv.put($top + 1 + @rows, $left, '┗' ~ '━' x (CONFIRM-WIDTH - 2) ~ '┛', 'green');
     $cv.put($cv.rows - 1, 0, ' ' x $cv.cols);                  # the walk's keys give way to the confirm's
-    $cv.centre($cv.rows - 1, KEYS-CONFIRM, 'dim');
+    $cv.centre($cv.rows - 1, phrase('tui-change.keys-confirm'), 'dim');
 }
 
 #| The confirm's rows: [text, style] each.
 sub confirm-rows(ChangeWalk $walk --> List) {
-    my @signer = $walk.signer ?? signed-with($walk.key-words) !! UNSIGNED-HERE;
-    my $keys   = ' ' x ((CONFIRM-WIDTH - 6 - text-width(ENTER-SIGNS-ESC-NOT-YET)) div 2) ~ ENTER-SIGNS-ESC-NOT-YET;
+    my @signer = $walk.signer ?? signed-with($walk.key-words) !! unsigned-here();
+    my $keys   = ' ' x ((CONFIRM-WIDTH - 6 - text-width(phrase('tui-change.enter-signs-esc-not-yet'))) div 2) ~ phrase('tui-change.enter-signs-esc-not-yet');
     (['', ''],
      [sign-your-yes-to($walk.count), 'bold'],
      ['', ''],

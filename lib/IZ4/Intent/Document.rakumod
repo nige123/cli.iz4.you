@@ -28,6 +28,7 @@ unit class IZ4::Intent::Document;
 use IZ4::Settings;
 use IZ4::Intent::CardGrammar;
 use IZ4::Intent::Words;
+use IZ4::Words;
 
 #| The last iz4 that reads the earlier forms and moves them to cards.
 constant LAST-TO-MIGRATE is export = '0.37.0';
@@ -225,18 +226,18 @@ sub normalised(Str $text --> Str) is export { $text.words.join(' ') }
 #| is all: no
 #| spaces, no capitals, no underscores, no numbers standing for names.
 sub identity-problem(Str $id --> Str) is export {
-    return NAME-IS-EMPTY        if $id eq '';
-    return NAME-HAS-A-SPACE     if $id ~~ / \s /;
-    return NAMES-ARE-LOWER-CASE if $id ~~ / <[A..Z]> /;
-    return a-character-names-cannot-use(~$/) if $id ~~ / <-[a..z 0..9 . \-]> /;
-    return NAME-IS-TOO-LONG     if $id.chars > 253;
+    return phrase('intent.name-is-empty')        if $id eq '';
+    return phrase('intent.name-has-a-space')     if $id ~~ / \s /;
+    return phrase('intent.names-are-lower-case') if $id ~~ / <[A..Z]> /;
+    return phrase('intent.a-character-names-cannot-use', char => ~$/) if $id ~~ / <-[a..z 0..9 . \-]> /;
+    return phrase('intent.name-is-too-long')     if $id.chars > 253;
     my @labels = $id.split('.');
-    return A-DOT-NEEDS-LABELS   if @labels.grep(* eq '');
-    with @labels.first({ .starts-with('-') || .ends-with('-') }) { return a-label-with-a-hyphen-at-its-end($_) }
-    return A-LABEL-IS-TOO-LONG  if @labels.grep(*.chars > 63);
-    return NAME-AND-DOMAIN      if @labels < 3;
-    return ENDS-IN-A-DOMAIN     unless @labels.tail ~~ / <[a..z]> /;
-    return A-NUMBER-IS-NOT-A-NAME unless @labels.head ~~ / <[a..z]> /;
+    return phrase('intent.a-dot-needs-labels')   if @labels.grep(* eq '');
+    with @labels.first({ .starts-with('-') || .ends-with('-') }) { return phrase('intent.a-label-with-a-hyphen-at-its-end', label => $_) }
+    return phrase('intent.a-label-is-too-long')  if @labels.grep(*.chars > 63);
+    return phrase('intent.name-and-domain')      if @labels < 3;
+    return phrase('intent.ends-in-a-domain')     unless @labels.tail ~~ / <[a..z]> /;
+    return phrase('intent.a-number-is-not-a-name') unless @labels.head ~~ / <[a..z]> /;
     '';
 }
 sub is-identity(Str $id --> Bool) is export { identity-problem($id) eq '' }
@@ -512,8 +513,8 @@ method namespace(--> Str) { $!domain }
 #| One line saying what this parse established about the foundation.
 method foundation-status(--> Str) {
     $!foundation-intact
-        ?? the-foundation-word-for-word(FOUNDATION-CARD-DIGEST.substr(0, SHORT-ID))
-        !! THE-FOUNDATION-IS-ALTERED;
+        ?? phrase('intent.the-foundation-word-for-word', digest => FOUNDATION-CARD-DIGEST.substr(0, SHORT-ID))
+        !! phrase('intent.the-foundation-is-altered');
 }
 
 #| Problems sorted by line, formatted as "NAME:LINE: message".
@@ -617,8 +618,8 @@ method !validate-purpose(Part $b) {
 
 method !validate-missing-purpose() {
     my $end = @!lines.elems max 1;
-    self!found($end, MISSING-FOR-WHAT) unless %!purpose-seen{'IS FOR WHAT'}:exists;
-    self!found($end, MISSING-FOR-WHO)  unless %!purpose-seen{'IS FOR WHO'}:exists;
+    self!found($end, missing-for-what()) unless %!purpose-seen{'IS FOR WHAT'}:exists;
+    self!found($end, missing-for-who())  unless %!purpose-seen{'IS FOR WHO'}:exists;
 }
 
 # ----------------------------------------------------------------- cards

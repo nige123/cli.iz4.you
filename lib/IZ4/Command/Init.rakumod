@@ -15,20 +15,21 @@ use IZ4::CLI::Talk;
 use IZ4::Command::Add;
 use IZ4::Command::Suggest;
 use IZ4::Command::Init::Words;
+use IZ4::Words;
 
 sub init-command(Str :$for-what, Str :$for-who, Str :$namespace, Bool :$agent, Bool :$agents) is export {
-    user-error(ALREADY-AN-IZ4) if $*CWD.add('IZ4').e;
+    user-error(phrase('init.already-an-iz4')) if $*CWD.add('IZ4').e;
     say-what-init-is-for();
-    note NO-LONGER-DRAFTS if $agent === True;
+    note phrase('init.no-longer-drafts') if $agent === True;
 
     my $answers = two-answers(:$for-what, :$for-who);
-    my $domain  = init-namespace($namespace, :step(STEP-THREE));
+    my $domain  = init-namespace($namespace, :step(phrase('init.step-three')));
     my $path    = init(:for-what($answers.what), :for-who($answers.who), :namespace($domain));
     $answers.forget;
 
     # what is now in place, as a checklist, so the person sees each milestone land
     say '' if $answers.talk;
-    say pretty(created($path.basename, $domain));
+    say pretty(phrase('init.created', file => $path.basename, domain => $domain));
     install-entry-points($agents);
     install-commit-hook($path);
     say '';
@@ -36,7 +37,7 @@ sub init-command(Str :$for-what, Str :$for-who, Str :$namespace, Bool :$agent, B
 
     return 0 unless $answers.talk;
     say '';
-    return 0 unless yes-no(ask(ADD-ONE-NOW), :default);
+    return 0 unless yes-no(ask(phrase('init.add-one-now')), :default);
     # with an agent here, it reads the code for the few things worth keeping; else one question at a time
     agent-reachable() && review-suggestions($path, :quiet) ?? 0 !! coach-into($path);
 }
@@ -44,14 +45,14 @@ sub init-command(Str :$for-what, Str :$for-who, Str :$namespace, Bool :$agent, B
 #| The title first, then one breath on what is about to happen, so the
 #| questions that follow arrive with their reason.
 sub say-what-init-is-for() {
-    say pretty((pretty-on() ?? diamond() ~ ' ' !! '') ~ starting-the-iz4-for($*CWD.basename));
+    say pretty((pretty-on() ?? diamond() ~ ' ' !! '') ~ phrase('init.starting-the-iz4-for', project => $*CWD.basename));
     say '';
-    say "  $_" for wrap(WHAT-INIT-DOES, 72);
+    say "  $_" for wrap(phrase('init.what-init-does'), 72);
     say '';
 }
 
 sub say-what-every-iz4-carries() {
-    calm(WHAT-EVERY-IZ4-CARRIES, THE-FOUNDATION-FIRST, YOUR-OWN-PROMISES, :next(WHAT-COMES-NEXT.Array));
+    calm(phrase('init.what-every-iz4-carries'), phrase('init.the-foundation-first'), phrase('init.your-own-promises'), :next(what-comes-next().Array));
 }
 
 # ------------------------------------------------------------ the two answers
@@ -84,9 +85,9 @@ class Answers {
     #| Show each drafted answer that is still wanted; the person keeps it or
     #| types their own.  Nothing is written until they have seen it.
     method offer(%drafted, Str :$what-lead!, Str :$who-lead!) {
-        $!what //= keep-or-type($what-lead, %drafted<for-what>, WHAT-IT-IS-FOR) if %drafted<for-what>;
+        $!what //= keep-or-type($what-lead, %drafted<for-what>, phrase('init.what-it-is-for')) if %drafted<for-what>;
         self.keep;
-        $!who  //= keep-or-type($who-lead, %drafted<for-who>, WHO-IT-IS-FOR) if %drafted<for-who>;
+        $!who  //= keep-or-type($who-lead, %drafted<for-who>, phrase('init.who-it-is-for')) if %drafted<for-who>;
         self.keep;
     }
 }
@@ -103,12 +104,12 @@ sub init-draft-file(--> IO::Path) {
 sub two-answers(Str :$for-what, Str :$for-who --> Answers) {
     my $answers = Answers.new(:what($for-what), :who($for-who), :draft(init-draft-file()), :talk(interactive()));
     pick-up-where-stopped($answers) unless $answers.both;
-    user-error(TWO-ANSWERS-NEEDED) if not $answers.both and not $answers.talk;
+    user-error(phrase('init.two-answers-needed')) if not $answers.both and not $answers.talk;
     draft-with-an-agent($answers) unless $answers.both;
 
-    $answers.what //= ask-required(ASK-WHAT-IT-IS-FOR, WHAT-IT-IS-FOR);
+    $answers.what //= ask-required(phrase('init.ask-what-it-is-for'), phrase('init.what-it-is-for'));
     $answers.keep if $answers.talk;
-    $answers.who  //= ask-required(ASK-WHO-IT-IS-FOR, WHO-IT-IS-FOR);
+    $answers.who  //= ask-required(phrase('init.ask-who-it-is-for'), phrase('init.who-it-is-for'));
     $answers.keep if $answers.talk;
     $answers;
 }
@@ -116,8 +117,8 @@ sub two-answers(Str :$for-what, Str :$for-who --> Answers) {
 sub pick-up-where-stopped(Answers $answers) {
     my %saved = $answers.saved;
     return unless %saved;
-    say PICKING-UP;
-    $answers.offer(%saved, :what-lead(THIS-IS-FOR), :who-lead(AND-IT-IS-FOR));
+    say phrase('init.picking-up');
+    $answers.offer(%saved, :what-lead(phrase('init.this-is-for')), :who-lead(phrase('init.and-it-is-for')));
 }
 
 #| Whatever agent is on this machine drafts the answers with the person:
@@ -127,10 +128,10 @@ sub draft-with-an-agent(Answers $answers) {
     say the-driver-is-installed(%driver) if (%driver<state> // '') eq 'installed';
     return unless agent-reachable();
 
-    say reading-with(agent-label());
+    say phrase('init.reading-with', agent => agent-label());
     my %drafted = (try agent-purpose($*CWD)) // %();
-    return say NO-DRAFT unless %drafted;
-    $answers.offer(%drafted, :what-lead(LOOKS-LIKE), :who-lead(AND-IT-IS-FOR));
+    return say phrase('init.no-draft') unless %drafted;
+    $answers.offer(%drafted, :what-lead(phrase('init.looks-like')), :who-lead(phrase('init.and-it-is-for')));
 }
 
 # ------------------------------------------------------------ the domain
@@ -142,21 +143,21 @@ sub draft-with-an-agent(Answers $answers) {
 sub init-namespace(Str $given, Str :$step = '' --> Str) {
     my $domain = ($given // '').trim.lc || (%*ENV<IZ4_NAMESPACE> // '').trim.lc;
     $domain = ask-for-the-domain(:$step) if $domain eq '';
-    with namespace-problem($domain) -> $why { user-error(cannot-be-the-domain($domain, $why)) if $why }
+    with namespace-problem($domain) -> $why { user-error(phrase('init.cannot-be-the-domain', domain => $domain, why => $why)) if $why }
     $domain;
 }
 
 sub ask-for-the-domain(Str :$step --> Str) {
     my $guess = suggested-namespace($*CWD.add('IZ4'));
     user-error(the-domain-is-needed($guess)) unless interactive();
-    say which-domain-does-it-answer-for($step);
+    say phrase('init.which-domain-does-it-answer-for', step => $step);
     for ^3 {
-        my $answer = (ask(which-domain($guess)) // user-error(NO-DOMAIN-GIVEN)).trim.lc;
+        my $answer = (ask(which-domain($guess)) // user-error(phrase('init.no-domain-given'))).trim.lc;
         $answer ||= $guess // '';
         return $answer if $answer ne '' and namespace-problem($answer) eq '';
-        say $answer eq '' ?? A-DOMAIN-LIKE !! cannot-be-used($answer, namespace-problem($answer));
+        say $answer eq '' ?? phrase('init.a-domain-like') !! phrase('init.cannot-be-used', answer => $answer, why => namespace-problem($answer));
     }
-    user-error(NO-DOMAIN-GIVEN);
+    user-error(phrase('init.no-domain-given'));
 }
 
 # ------------------------------------------------------------ what installs itself
@@ -171,7 +172,7 @@ sub install-entry-points(Bool $agents) {
     my @sections  = 'AGENTS.md', |(($agents === True || $claudeish) ?? 'CLAUDE.md' !! Empty);
     say pretty(installed($_, install-agent-section($root.add($_), :$root))) for @sections;
     say pretty(installed(SKILL-PATH, install-skill(:$root))) if $agents === True or $root.add('.claude').d;
-    CATCH { when X::IZ4 { note entry-points-not-installed(.message) } }
+    CATCH { when X::IZ4 { note phrase('init.entry-points-not-installed', why => .message) } }
 }
 
 #| The commit hook installs itself too, where this is a Git repository:
@@ -182,6 +183,6 @@ sub install-commit-hook(IO::Path $path) {
     return unless git($path, 'rev-parse', '--git-dir')[0] == 0;
     my $state = try install-gate-hook($path, :enforce);
     say $state.defined
-        ?? pretty(the-commit-hook-is($state))
-        !! the-commit-hook-left-alone($!.message.lines.head);
+        ?? pretty(phrase('init.the-commit-hook-is', state => $state))
+        !! phrase('init.the-commit-hook-left-alone', why => $!.message.lines.head);
 }

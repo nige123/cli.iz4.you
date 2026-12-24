@@ -16,6 +16,7 @@ use IZ4::Gate::Evidence;
 use IZ4::Agents::Integrations;
 use IZ4::CLI::Talk;
 use IZ4::Command::Check::Words;
+use IZ4::Words;
 
 #| One line of the checklist.
 class Finding {
@@ -49,7 +50,7 @@ sub check-command(Str $file?, Bool :$strict = False, Bool :brief($brief-flag) = 
     my @findings = |facts-about-the-file($doc), named-or-not($doc), |evidence-for-each($doc, $path),
                    |agent-entry-points($path), what-no-checker-can-know($doc);
     $sc.lines(|@findings.map({ pretty(mark(.glyph) ~ ' ' ~ .line) }));   # at the margin: t/invariant-9 reads each tick as a line
-    $sc.note(FILE-FACTS-ONLY);
+    $sc.note(phrase('check.file-facts-only'));
 
     my @next = next-steps($doc, @findings);
     $sc.steps(@next, :then($strict ?? 'iz4 check --strict' !! 'iz4 check'));
@@ -72,11 +73,11 @@ sub facts-about-the-file(IZ4::Intent::Document $doc --> List) {
         ?? fault(structure-has-errors($errors))
         !! tick(structure-is-valid($warns));
     my $for-what = ($doc.for-what // '') ne ''
-        ?? tick(for-what-is(short($doc.for-what)))
-        !! fault(FOR-WHAT-MISSING, ADD-FOR-WHAT);
+        ?? tick(phrase('check.for-what-is', what => short($doc.for-what)))
+        !! fault(phrase('check.for-what-missing'), phrase('check.add-for-what'));
     my $for-who = ($doc.for-who // '') ne ''
-        ?? tick(for-who-is(short($doc.for-who)))
-        !! fault(FOR-WHO-MISSING, ADD-FOR-WHO);
+        ?? tick(phrase('check.for-who-is', who => short($doc.for-who)))
+        !! fault(phrase('check.for-who-missing'), phrase('check.add-for-who'));
     my $foundation = $doc.foundation-intact
         ?? tick($doc.foundation-status)
         !! fault($doc.foundation-status, 'iz4 foundation restore');
@@ -87,8 +88,8 @@ sub facts-about-the-file(IZ4::Intent::Document $doc --> List) {
 sub named-or-not(IZ4::Intent::Document $doc --> Finding) {
     my $count   = $doc.invariants.elems;
     my $unnamed = +$doc.unnamed-invariants;
-    return fault(some-unnamed($unnamed, $count)) if $unnamed;
-    return tick(NONE-OF-ITS-OWN) unless $count;
+    return fault(phrase('check.some-unnamed', unnamed => $unnamed, count => $count)) if $unnamed;
+    return tick(phrase('check.none-of-its-own')) unless $count;
     tick(all-named($count, $doc.namespace));
 }
 
@@ -111,7 +112,7 @@ sub evidence-for-each(IZ4::Intent::Document $doc, IO::Path $path --> List) {
     my @none       = those-with('none');
     my $named      = +%state.values.grep(* eq 'named');
     my @still-to-write = |@none, |@scaffolded, |@drafted;
-    return (tick(every-one-named($named, $count)),) unless @still-to-write;
+    return (tick(phrase('check.every-one-named', named => $named, count => $count)),) unless @still-to-write;
 
     (|(only-a-scaffold(@scaffolded, %files) if @scaffolded),
      |(only-a-draft(@drafted, %files)       if @drafted),
@@ -126,11 +127,11 @@ sub still-settling(IZ4::Intent::Document $doc, %evidence --> Finding) {
 }
 
 sub only-a-scaffold(@ids, %files --> Finding) {
-    fault(scaffold-only(@ids, %files), @ids.map({ write-the-assertion($_, %files{$_}[0]) }).join("\n"));
+    fault(scaffold-only(@ids, %files), @ids.map({ phrase('check.write-the-assertion', id => $_, file => %files{$_}[0]) }).join("\n"));
 }
 
 sub only-a-draft(@ids, %files --> Finding) {
-    fault(draft-only(@ids, %files), @ids.map({ review-the-draft($_, %files{$_}[0]) }).join("\n"));
+    fault(draft-only(@ids, %files), @ids.map({ phrase('check.review-the-draft', id => $_, file => %files{$_}[0]) }).join("\n"));
 }
 
 sub no-test-at-all(@ids --> Finding) {
@@ -178,6 +179,6 @@ sub record-the-findings(Screen $sc, @findings, @next) {
 #| The last word.  With --strict, for a gate, a cross is a failure.
 sub say-the-verdict(Screen $sc, IZ4::Intent::Document $doc, Str :$name!, Int :$crosses!, Bool :$passed!) {
     return $sc.note(checked-ok($name, $crosses)) if $passed;
-    return $sc.note(not-yet-strict($name, $crosses)) if $doc.ok;
+    return $sc.note(phrase('check.not-yet-strict', name => $name, crosses => $crosses)) if $doc.ok;
     $sc.lines(not-yet($name, +$doc.errors));
 }

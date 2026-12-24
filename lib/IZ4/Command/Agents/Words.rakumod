@@ -1,88 +1,64 @@
 # Copyright Nige Ltd. Author: Nigel Hamilton.
-# What 'iz4 agent install' and 'iz4 agent status' say, in their own words.
-# The sentences live here, apart from the logic that chooses them:
-# lib/IZ4/Command/Agents.rakumod and lib/IZ4/Command/Agents/Wiring.rakumod
-# find out what is in place and decide which one is said.  What 321
-# reports is said as it came, so these take any value.  A sentence with
-# something in it is a sub named for the moment it is said; a sentence that
-# never changes is a constant.
+# Choosing what `iz4 agent install` and `iz4 agent status` say: which
+# sentence is said, and what goes in it.  The sentences themselves are in
+# lib/IZ4/Words/EN/Agent.rakumod, each under a key that begins 'agent.',
+# so they can be read, rewritten and translated as writing.
 unit module IZ4::Command::Agents::Words;
+
+use IZ4::Words;
 
 use IZ4::Agents::Launcher;     # the oldest 321 that can drive a harness, and where to get one
 
 # ------------------------------------------------------------ agent install
 
-constant TELL-AGENTS-HERE is export = 'tell agents here about the IZ4';
-
-constant ADVISORY-BY-DEFAULT is export =
-    'hooks: installing the advisory set by default, since an agent harness is in use here (--/hooks to skip, --strict to add the gates)';
-
 sub only-encourage(Bool :$hooks-wired --> Str) is export {
-    "These integrations only encourage adherence in tools that load them"
-        ~ ($hooks-wired ?? '; a hook can prove the packet was delivered and a report written, never that an invariant was honoured.' !! '.');
+    phrase('agent.only-encourage.these-integrations-only-encourage')
+        ~ ($hooks-wired ?? phrase('agent.only-encourage.a-hook-can-prove') !! '.');
 }
-
-sub where-it-landed($mark, $what, $state --> Str) is export { "  $mark $what: $state" }
-
-sub driver-installed($version, $path --> Str) is export {
-    "321 $version installed at $path: the environment driver iz4 uses to wire a harness.";
-}
-
-sub driver-updated($from, $version, $path --> Str) is export { "321 updated from $from to $version at $path." }
-sub driver-note($note --> Str)                     is export { "321: $note" }
 
 sub earlier-hooks-untouched(@legacy --> Str) is export {
-    "hooks: the Claude Code hooks an earlier iz4 wrote ({@legacy.join(', ')}) are untouched and still active; 321 {DRIVER-MIN-VERSION} or later can adopt them (321 iz4 install)";
+    phrase('agent.earlier-hooks-untouched', legacy => @legacy.join(', '), driver-min-version => DRIVER-MIN-VERSION);
 }
 
-constant HOOKS-ARE-THE-DRIVERS-JOB is export =
-    "hooks: none installed. Driving an agent harness is 321's job: with 321 {DRIVER-MIN-VERSION} or later ({LAUNCHER-RELEASES}), run 321 iz4 install";
-
-sub hooks-via($version --> Str) is export { "hooks via 321 $version, for every harness it knows:" }
+sub hooks-are-the-drivers-job() is export { phrase('agent.hooks-are-the-drivers-job', driver-min-version => DRIVER-MIN-VERSION, launcher-releases => LAUNCHER-RELEASES) }
 
 #| What is said when hooks are asked for and nothing here knows a harness.
 sub no-driver-here($launcher-version, @legacy --> List) is export {
-    ("hooks: not installed.",
-     "  IZ4 defines the invariant checks but does not install agent-environment hooks directly.",
+    (phrase('agent.no-driver-here.hooks-not-installed'),
+     phrase('agent.no-driver-here.iz-defines-the-invariant'),
      ($launcher-version.defined
-         ?? "  No environment driver is available: the 321 here is $launcher-version, and wiring a harness needs {DRIVER-MIN-VERSION} or later."
-         !! "  No environment driver is available."),
-     "  Install 321 {DRIVER-MIN-VERSION} or later ({LAUNCHER-RELEASES}), then run: 321 iz4 install",
-     "  Any other environment can call iz4 itself: iz4 context, iz4 check action, iz4 check change, iz4 verify (docs/drivers.md).",
-     |("  The Claude Code hooks an earlier iz4 wrote here ({@legacy.join(', ')}) are untouched and still active." if @legacy)).List;
+         ?? phrase('agent.no-driver-here.no-environment-driver-is', launcher-version => $launcher-version, driver-min-version => DRIVER-MIN-VERSION)
+         !! phrase('agent.no-driver-here.no-environment-driver-is-2')),
+     phrase('agent.no-driver-here.install-or-later-then', driver-min-version => DRIVER-MIN-VERSION, launcher-releases => LAUNCHER-RELEASES),
+     phrase('agent.no-driver-here.any-other-environment-can'),
+     |(phrase('agent.no-driver-here.the-claude-code-hooks', legacy => @legacy.join(', ')) if @legacy)).List;
 }
 
 # ------------------------------------------------------------ agent status
 
-sub can-adopt-now($version --> Str) is export { "321 $version can adopt this wiring: 321 iz4 install" }
-
 sub can-adopt-later($launcher-version --> Str) is export {
-    "321 {DRIVER-MIN-VERSION} or later can adopt this wiring; "
-        ~ ($launcher-version.defined ?? "the 321 here is $launcher-version" !! 'no 321 is installed')
-        ~ ". Nothing needs doing until then.";
+    phrase('agent.can-adopt-later.or-later-can-adopt', driver-min-version => DRIVER-MIN-VERSION)
+        ~ ($launcher-version.defined ?? phrase('agent.can-adopt-later.the-here-is', launcher-version => $launcher-version) !! phrase('agent.can-adopt-later.no-is-installed'))
+        ~ phrase('agent.can-adopt-later.nothing-needs-doing-until');
 }
-
-constant NO-IZ4-FOUND is export = '  IZ4: none found in this directory or its parents';
 
 sub the-iz4-is($name, Bool :$valid, :$errors --> Str) is export {
-    "  IZ4: $name - " ~ ($valid ?? 'valid' !! "INVALID ($errors errors - run 'iz4 check')");
+    phrase('agent.the-iz4-is.iz', name => $name) ~ ($valid ?? 'valid' !! phrase('agent.the-iz4-is.invalid-errors-run-iz', errors => $errors));
 }
 
-sub status-failed($driver --> Str) is export { "321 is installed at $driver but '321 iz4 status' failed" }
-
 sub too-old-to-wire($version, Bool :$legacy --> Str) is export {
-    "321 $version is installed, but wiring a harness needs {DRIVER-MIN-VERSION} or later"
-        ~ ($legacy ?? '' !! ": iz4 finds no hooks of its own here, and wires none itself");
+    phrase('agent.too-old-to-wire.is-installed-but-wiring', version => $version, driver-min-version => DRIVER-MIN-VERSION)
+        ~ ($legacy ?? '' !! phrase('agent.too-old-to-wire.iz-finds-no-hooks'));
 }
 
 sub no-launcher($own-agent, Bool :$legacy --> Str) is export {
-    "  321, an agent launcher, is not installed: "
-        ~ ($own-agent ?? "agent prompts go to your IZ4_AGENT_CMD ($own-agent)"
-                      !! "suggest, review and test drafting need it, or your own IZ4_AGENT_CMD")
-        ~ ($legacy ?? '' !! ", and iz4 finds no hooks of its own here (iz4 leaves agent environments to a driver: docs/drivers.md)");
+    phrase('agent.no-launcher.an-agent-launcher-is')
+        ~ ($own-agent ?? phrase('agent.no-launcher.agent-prompts-go-to', own-agent => $own-agent)
+                      !! phrase('agent.no-launcher.suggest-review-and-test'))
+        ~ ($legacy ?? '' !! phrase('agent.no-launcher.and-iz-finds-no'));
 }
 
 sub what-is-wired($version --> List) is export {
-    ("321 $version, an agent launcher, is installed: agent runs, suggest, review and test drafting go through it,",
-     "and it drives iz4 in every harness it knows and says how strongly it is enforced:");
+    (phrase('agent.what-is-wired.an-agent-launcher-is', version => $version),
+     phrase('agent.what-is-wired.and-it-drives-iz'));
 }

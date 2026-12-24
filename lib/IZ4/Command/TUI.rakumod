@@ -15,12 +15,13 @@ use IZ4::TUI::Welcome;
 use IZ4::TUI::Welcome::Once;
 use IZ4::TUI::Reading;
 use IZ4::TUI::Words;
+use IZ4::Words;
 
 sub tui-command(Str :$file, Bool :$demo = False, Bool :$welcome = False) is export {
-    return refuse-plainly(NOT-HERE) unless screen-supported();
+    return refuse-plainly(phrase('tui.not-here')) unless screen-supported();
     return Session.new(:demo).run if $demo;
     my IO::Path $iz4 = (try resolve-target($file)) // IO::Path;
-    return refuse-plainly(THERE-IS-NO-IZ4-YET) without $iz4;
+    return refuse-plainly(phrase('tui.there-is-no-iz4-yet')) without $iz4;
     Session.new(:$iz4, :$welcome).run;
 }
 

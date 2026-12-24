@@ -2,6 +2,7 @@
 unit module IZ4::Agents::Launcher;
 
 use IZ4::Agents::Words;
+use IZ4::Words;
 
 #| 321.do, an agent launcher, under iz4.
 #|
@@ -100,8 +101,8 @@ sub parse-json(Str $text) { my $v = try Rakudo::Internals::JSON.from-json($text)
 sub launcher-prompt-package(Str $bin --> Str) is export {
     my @brief = version-at-least(launcher-version($bin), '0.5.0') ?? ('--brief',) !! ();
     my ($rc, $out, $err) = launcher-run($bin, |@brief, 'packages', 'builtin', 'prompt');
-    die no-prompt-package($err.trim || $out.trim) unless $rc == 0;
-    die no-prompt-package($err.trim || $out.trim) unless $out.trim;
+    die phrase('agents.no-prompt-package', said => $err.trim || $out.trim) unless $rc == 0;
+    die phrase('agents.no-prompt-package', said => $err.trim || $out.trim) unless $out.trim;
     $out.trim;
 }
 
@@ -114,13 +115,13 @@ sub ask-via-launcher(Str $bin, Str $prompt, IO::Path :$root = $*CWD --> Str) is 
     my $receipt = $out.lines.reverse.map({ parse-json($_) }).first({ $_ ~~ Associative && ($_<schema> // '') eq 'run-receipt.v1' });
     without $receipt {
         my $perr = $out.lines.map({ parse-json($_) }).first({ $_ ~~ Associative && ($_<schema> // '') eq 'protocol-error.v1' });
-        die NO-RECEIPT ~ ($perr.defined ?? ": {$perr<code>}: {$perr<message>}" !! ($err.trim ?? ": {$err.trim.lines.head}" !! ''));
+        die phrase('agents.no-receipt') ~ ($perr.defined ?? ": {$perr<code>}: {$perr<message>}" !! ($err.trim ?? ": {$err.trim.lines.head}" !! ''));
     }
     given $receipt<status> // '' {
         when 'completed' | 'no_change' { return ($receipt<summary> // '').Str }
-        when 'blocked' { die the-agent-stopped-to-ask($receipt<blockedOn> // NO-QUESTION) }
-        when 'denied'  { die the-run-was-refused($receipt<denied><reason> // NO-REASON) ~ (($receipt<denied><details> // []).elems ?? " ({$receipt<denied><details>.join('; ')})" !! '') }
-        default        { die the-agent-run-ended($receipt<status>) ~ (($receipt<evidence><errors> // []).join('; ') || $receipt<summary> // '') }
+        when 'blocked' { die phrase('agents.the-agent-stopped-to-ask', question => $receipt<blockedOn> // phrase('agents.no-question')) }
+        when 'denied'  { die phrase('agents.the-run-was-refused', reason => $receipt<denied><reason> // phrase('agents.no-reason')) ~ (($receipt<denied><details> // []).elems ?? " ({$receipt<denied><details>.join('; ')})" !! '') }
+        default        { die phrase('agents.the-agent-run-ended', status => $receipt<status>) ~ (($receipt<evidence><errors> // []).join('; ') || $receipt<summary> // '') }
     }
 }
 
@@ -300,15 +301,15 @@ sub launcher-install(IO::Path :$bin-dir!, Bool :$check = False --> Hash) is expo
     my $target = $bin-dir.add($*DISTRO.is-win ?? '321.exe' !! '321');
     my $ours = launcher-marker($bin-dir).e;
     with launcher-binary() {
-        return %( state => 'skipped', note => already-installed($_) )
+        return %( state => 'skipped', note => phrase('agents.already-installed', path => $_) )
             unless is-ours-on-path($_, $target, :$ours);
     }
     # A file named 321 that iz4 did not put there is somebody else's, even
     # when it is not a 321 this runtime can use: it is never replaced.
-    return %( state => 'skipped', note => not-our-launcher($target) )
+    return %( state => 'skipped', note => phrase('agents.not-our-launcher', path => $target) )
         if something-is-at($target) and not $ours;
-    my $asset = launcher-asset() // return %( state => 'failed', note => none-published-for($*KERNEL.name, $*KERNEL.hardware) );
-    my $tag = launcher-latest-tag() // return %( state => 'failed', note => no-latest-release(LAUNCHER-RELEASES) );
+    my $asset = launcher-asset() // return %( state => 'failed', note => phrase('agents.none-published-for', kernel => $*KERNEL.name, hardware => $*KERNEL.hardware) );
+    my $tag = launcher-latest-tag() // return %( state => 'failed', note => phrase('agents.no-latest-release', releases => LAUNCHER-RELEASES) );
     my $have = $target.e ?? launcher-version($target.Str) !! '';
     return %( state => 'current', version => $have ) if $have ne '' and $tag eq "v$have";
     return %( state => $have ne '' ?? 'behind' !! 'missing', :$tag, version => $have ) if $check;
@@ -323,11 +324,11 @@ sub launcher-install(IO::Path :$bin-dir!, Bool :$check = False --> Hash) is expo
     }
     my $exp = $tmp.add("$asset.sha256").slurp.lc.match(/ <[0..9a..f]> ** 64 /);
     my $got = digest-file($tmp.add($asset));
-    return %( state => 'failed', note => the-checksum-did-not-match($asset) ) unless $exp.defined;
-    return %( state => 'failed', note => the-checksum-did-not-match($asset) ) unless ~$exp eq $got;
+    return %( state => 'failed', note => phrase('agents.the-checksum-did-not-match', asset => $asset) ) unless $exp.defined;
+    return %( state => 'failed', note => phrase('agents.the-checksum-did-not-match', asset => $asset) ) unless ~$exp eq $got;
     $tmp.add($asset).chmod(0o755);
     my $v = launcher-version($tmp.add($asset).Str);
-    return %( state => 'failed', note => DOES-NOT-RUN-HERE ) if $v eq '';
+    return %( state => 'failed', note => phrase('agents.does-not-run-here') ) if $v eq '';
     $bin-dir.mkdir;
     $tmp.add($asset).move($target);
     launcher-marker($bin-dir).spurt("installed by iz4\n");
@@ -383,13 +384,13 @@ sub ensure-driver(--> Hash) is export {
     return %( state => 'disabled' ) if enforcement-disabled();
     with driver-binary() { return %( state => 'ready', binary => $_, version => launcher-version($_) ) }
     my $bin-dir = driver-bin-dir();
-    return %( state => 'failed', note => NOWHERE-TO-INSTALL ) without $bin-dir;
+    return %( state => 'failed', note => phrase('agents.nowhere-to-install') ) without $bin-dir;
     my %installed = try launcher-install(:$bin-dir);
     return %( state => 'failed', note => $!.message.lines.head ) if $!;
     given %installed<state> {
         when 'installed' | 'updated' | 'current' { what-the-published-one-can-do(%installed) }
         when 'skipped'                           { one-iz4-did-not-install(%installed) }
-        default { %( state => 'failed', note => (%installed<note> // COULD-NOT-BE-INSTALLED) ) }
+        default { %( state => 'failed', note => (%installed<note> // phrase('agents.could-not-be-installed')) ) }
     }
 }
 
@@ -406,14 +407,14 @@ sub what-the-published-one-can-do(%installed --> Hash) {
     %( state => 'too-old',
        :$version,
        path  => (%installed<path> // ''),
-       note  => the-newest-is-too-old($version || UNKNOWN-VERSION, DRIVER-MIN-VERSION) );
+       note  => phrase('agents.the-newest-is-too-old', version => $version || phrase('agents.unknown-version'), needed => DRIVER-MIN-VERSION) );
 }
 
 #| A 321 someone else put here is left alone, and said to be too old.
 sub one-iz4-did-not-install(%installed --> Hash) {
     my $here = launcher-binary();
     %( state => 'foreign',
-       note  => %installed<note> ~ ($here.defined ?? the-one-here-is-too-old(launcher-version($here), DRIVER-MIN-VERSION) !! '') );
+       note  => %installed<note> ~ ($here.defined ?? phrase('agents.the-one-here-is-too-old', version => launcher-version($here), needed => DRIVER-MIN-VERSION) !! '') );
 }
 
 #| The whole step: ensure the driver, then ask it to wire and verify iz4 in

@@ -20,6 +20,7 @@ use IZ4;
 use IZ4::Intent::Document;
 use IZ4::Git;
 use IZ4::Gate::Words;
+use IZ4::Words;
 
 #| The five honesty levels, from the agent protocol.
 constant @ASSESSMENTS is export =
@@ -141,12 +142,12 @@ sub touched-invariants(IZ4::Intent::Document $doc, Str $diff --> List) is export
 sub offline-report(IZ4::Intent::Document $doc, Str $diff, Str :$what --> List) is export {
     my @touched = touched-invariants($doc, $diff);
     my $files = $diff.lines.grep(*.starts-with('+++ ')).elems;
-    return (nothing-to-review($what),) unless $diff.trim;
+    return (phrase('gate.nothing-to-review', what => $what),) unless $diff.trim;
     my $own = $doc.invariants.elems;
     my @out = reviewed($what, $files, the-projects-promises($own));
     @out.append: what-it-touches($doc, @touched) if @touched;
-    @out.push: NO-PROMISE-WORDS-APPEAR unless @touched;
-    @out.push: OFFLINE-SAYS-NOTHING;
+    @out.push: phrase('gate.no-promise-words-appear') unless @touched;
+    @out.push: phrase('gate.offline-says-nothing');
     @out;
 }
 
@@ -254,7 +255,7 @@ sub candidate-on(@fields) {
 sub assessment-lines(%review, IZ4::Intent::Document $doc --> List) is export {
     my @out;
     unless %review<assessments> {
-        @out.push: THE-AGENT-NAMED-NONE;
+        @out.push: phrase('gate.the-agent-named-none');
         return @out;
     }
     @out.push: "The agent's assessment (an opinion with evidence, not a proof):";
@@ -286,7 +287,7 @@ sub hook-text(--> Str) is export {
 sub install-hook(IO::Path $iz4, Bool :$force = False, Str :$hook = 'pre-push', Str :$text = hook-text(),
                  Str :$mark = HOOK-MARK, Str :$manual = 'iz4 review --for-push' --> Str) is export {
     my ($rc, $out, $err) = git($iz4, 'rev-parse', '--git-path', "hooks/$hook");
-    X::IZ4.new(message => HOOK-NEEDS-A-REPOSITORY).throw if $rc != 0;
+    X::IZ4.new(message => phrase('gate.hook-needs-a-repository')).throw if $rc != 0;
     # With core.hooksPath set, Git runs hooks from that directory, which is
     # often shared by every repository on the machine: iz4 never writes
     # there, since a hook for this repository would then run everywhere.
@@ -299,7 +300,7 @@ sub install-hook(IO::Path $iz4, Bool :$force = False, Str :$hook = 'pre-push', S
     if $file.e {
         my $current = $file.slurp;
         return 'unchanged' if $current eq $text;
-        X::IZ4.new(message => not-the-iz4-hook($file, $manual)).throw
+        X::IZ4.new(message => phrase('gate.not-the-iz4-hook', file => $file, manual => $manual)).throw
             if not $force and not $current.contains($mark);
         $file.spurt($text);
         $file.chmod(0o755);

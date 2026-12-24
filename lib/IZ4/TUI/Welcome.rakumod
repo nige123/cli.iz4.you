@@ -19,6 +19,7 @@ use IZ4::Settings;
 use IZ4::TUI::Term;
 use IZ4::TUI::Mark;
 use IZ4::TUI::Words;
+use IZ4::Words;
 
 #| What the welcome may say: the project, the person, and what the last
 #| run of the tests showed (never more).
@@ -82,7 +83,7 @@ sub lit-or-not(Int $invariant, Int $now --> Str) {
 
 #| An invariant's number in green and its name, centred on a row.
 sub say-under-the-mark(Canvas $cv, Int $r, Int $number) {
-    my $words = FOUNDATION-WORDS[$number];
+    my $words = foundation-words()[$number];
     my $c = ($cv.cols - text-width("$number  $words")) div 2;
     $cv.put($r, $c, ~$number, 'green+bold');
     $cv.put($r, $c + 3, $words);
@@ -111,9 +112,9 @@ sub draw-brand(Canvas $cv, Greeting $g) {
     draw-mark($cv, $top, $left, $n);
     my $r = $top + mark-rows($n) + 1;
     $cv.centre($r,     'iz4', 'bold');
-    $cv.centre($r + 1, STRAPLINE);
+    $cv.centre($r + 1, phrase('tui.strapline'));
     $cv.centre($r + 3, welcome-to($g.domain, $g.person), 'dim');
-    return $cv.centre($r + 4, FIRST-PROMISE-AWAY) unless $g.held + $g.others;
+    return $cv.centre($r + 4, phrase('tui.first-promise-away')) unless $g.held + $g.others;
     draw-promise-marks($cv, $r + 4, $g);
 }
 

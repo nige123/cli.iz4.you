@@ -14,6 +14,7 @@ unit module IZ4::Intent::Coach;
 
 use IZ4::Intent::Document;
 use IZ4::Intent::Coach::Words;
+use IZ4::Words;
 
 # The questions and everything the coach says are in IZ4::Intent::Coach::Words.
 
@@ -268,16 +269,16 @@ class Coaching {
             $!reach = self.ask-when-it-applies;
             return skipped() if $!reach eq '';
         }
-        self.tell(when-it-applies-what-is-true($!reach));
+        self.tell(phrase('coach.when-it-applies-what-is-true', reach => $!reach));
         $!candidate = self.answer('> ');
         return skipped() if $!candidate eq '';
         carry-on();
     }
 
     method ask-when-it-applies(--> Str) {
-        my $reach = self.answer(REACH-QUESTION ~ "\n> ");
+        my $reach = self.answer(phrase('coach.reach-question') ~ "\n> ");
         return $reach if $reach eq '' or not vague-reach($reach);
-        self.tell(WHICH-SITUATIONS-EXACTLY);
+        self.tell(phrase('coach.which-situations-exactly'));
         my $more = self.answer('> ');
         $more ne '' ?? $more !! $reach;
     }
@@ -287,7 +288,7 @@ class Coaching {
     method take-out-a-folded-reason() {
         my ($claim, $reason) = split-reason($!candidate);
         return carry-on() without $reason;
-        self.tell(the-reason-is-in-there($claim));
+        self.tell(phrase('coach.the-reason-is-in-there', claim => $claim));
         $!candidate = $claim;
         $!suggested-because //= $reason;
         carry-on();
@@ -301,7 +302,7 @@ class Coaching {
             return $ended if $ended.defined;
             return carry-on() if $!settled;
         }
-        self.leave-it-to-the-owner(STILL-READS-LIKE-DETAIL);
+        self.leave-it-to-the-owner(phrase('coach.still-reads-like-detail'));
     }
 
     method challenge(Str $kind, $signal) {
@@ -332,65 +333,65 @@ class Coaching {
     }
 
     method ask-for-more() {
-        my $more = self.answer(SAY-A-LITTLE-MORE ~ "\n> ");
+        my $more = self.answer(phrase('coach.say-a-little-more') ~ "\n> ");
         return skipped() if $more eq '';
         self.take($more);
     }
 
     method challenge-a-mechanism($signal) {
-        self.tell(how-it-is-done-today($signal));
-        my $refined = self.answer(what-if-it-is-replaced($signal));
+        self.tell(phrase('coach.how-it-is-done-today', signal => $signal));
+        my $refined = self.answer(phrase('coach.what-if-it-is-replaced', signal => $signal));
         return self.take($refined) if $refined ne '';
-        self.tell(leave-it-to-an-adr($signal));
-        not-for-iz4(IN-AN-ADR);
+        self.tell(phrase('coach.leave-it-to-an-adr', signal => $signal));
+        not-for-iz4(phrase('coach.in-an-adr'));
     }
 
     method challenge-an-implementation($signal) {
-        self.tell(AN-IMPLEMENTATION-CHOICE);
-        my $replaceable = yes-no(self.answer(could-it-still-serve($signal)));
-        return self.leave-it-to-the-owner(ONLY-THE-OWNER-CAN-SAY) without $replaceable;
+        self.tell(phrase('coach.an-implementation-choice'));
+        my $replaceable = yes-no(self.answer(phrase('coach.could-it-still-serve', signal => $signal)));
+        return self.leave-it-to-the-owner(phrase('coach.only-the-owner-can-say')) without $replaceable;
         $replaceable ?? self.ask-what-outlives-it() !! self.ask-what-must-survive();
     }
 
     method ask-what-outlives-it() {
-        self.tell(PROBABLY-AN-ADR);
-        my $refined = self.answer(DOES-IT-PROTECT-SOMETHING);
-        return not-for-iz4(IN-AN-ADR) if $refined eq '';
+        self.tell(phrase('coach.probably-an-adr'));
+        my $refined = self.answer(phrase('coach.does-it-protect-something'));
+        return not-for-iz4(phrase('coach.in-an-adr')) if $refined eq '';
         self.take($refined);
     }
 
     method ask-what-must-survive() {
-        my $refined = self.answer(SOMETHING-MUST-SURVIVE);
+        my $refined = self.answer(phrase('coach.something-must-survive'));
         $refined eq '' ?? self.keep-it-as-written() !! self.take($refined);
     }
 
     method challenge-a-requirement() {
         my $who = $!who;
-        self.tell(A-REQUIREMENT-FOR-TODAY);
-        my $matters = yes-no(self.answer(would-they-be-let-down($who)));
-        return self.leave-it-to-the-owner(ONLY-THE-OWNER-CAN-SAY) without $matters;
+        self.tell(phrase('coach.a-requirement-for-today'));
+        my $matters = yes-no(self.answer(phrase('coach.would-they-be-let-down', who => $who)));
+        return self.leave-it-to-the-owner(phrase('coach.only-the-owner-can-say')) without $matters;
         unless $matters {
-            self.tell(PIN-IT-WITH-A-TEST);
-            return not-for-iz4(IN-TESTS-OR-CONFIG);
+            self.tell(phrase('coach.pin-it-with-a-test'));
+            return not-for-iz4(phrase('coach.in-tests-or-config'));
         }
-        my $refined = self.answer(WHAT-WOULD-LET-THEM-DOWN);
+        my $refined = self.answer(phrase('coach.what-would-let-them-down'));
         $refined eq '' ?? self.keep-it-as-written() !! self.take($refined);
     }
 
     method challenge-a-task() {
-        self.tell(WORK-TO-DO);
-        self.tell(REWRITE-TEST);
-        my $refined = self.answer(A-LASTING-TRUTH);
-        return not-for-iz4(IN-ISSUES) if $refined eq '';
+        self.tell(phrase('coach.work-to-do'));
+        self.tell(phrase('coach.rewrite-test'));
+        my $refined = self.answer(phrase('coach.a-lasting-truth'));
+        return not-for-iz4(phrase('coach.in-issues')) if $refined eq '';
         self.take($refined);
     }
 
     method put-the-golden-test() {
-        my $regret = yes-no(self.answer(GOLDEN-TEST ~ ' [y/n] '));
-        return self.leave-it-to-the-owner(ASK-THE-OWNER) without $regret;
+        my $regret = yes-no(self.answer(phrase('coach.golden-test') ~ ' [y/n] '));
+        return self.leave-it-to-the-owner(phrase('coach.ask-the-owner')) without $regret;
         return carry-on() if $regret;
-        self.tell(NOT-FOR-IZ4);
-        not-for-iz4(IN-THE-DOCS);
+        self.tell(phrase('coach.not-for-iz4'));
+        not-for-iz4(phrase('coach.in-the-docs'));
     }
 
     method ask-when-if-it-is-unsaid() {
@@ -407,9 +408,9 @@ class Coaching {
         $!because = $hint if $!because eq '' and $hint ne '';
         return self.question-a-circular-reason($hint) if assess-because($!candidate, $!because) eq 'circular';
         return carry-on() if $!because ne '';
-        self.tell(NOTHING-PROTECTED ~ SAY-WHOSE-WHAT-OR-LEAVE);
+        self.tell(phrase('coach.nothing-protected') ~ phrase('coach.say-whose-what-or-leave'));
         $!because = self.answer('> ');
-        return not-for-iz4(IN-THE-README) if $!because eq '';
+        return not-for-iz4(phrase('coach.in-the-readme')) if $!because eq '';
         carry-on();
     }
 
@@ -418,16 +419,16 @@ class Coaching {
     method question-a-circular-reason(Str $hint) {
         my $given = $!because;
         my $offer = $hint ne $given && assess-because($!candidate, $hint) eq 'ok' ?? $hint !! '';
-        self.tell(THAT-RESTATES-ALWAYS);
-        my $again = self.answer(($offer ne '' ?? use-the-suggestion($offer) !! KEEP-IT-AS-WRITTEN) ~ "\n> ");
+        self.tell(phrase('coach.that-restates-always'));
+        my $again = self.answer(($offer ne '' ?? phrase('coach.use-the-suggestion', offer => $offer) !! phrase('coach.keep-it-as-written')) ~ "\n> ");
         $!because = $again ne '' ?? $again !! $offer ne '' ?? $offer !! $given;
         carry-on();
     }
 
     method confirm(--> Hash) {
-        my $label = $!name.defined ?? the-promise-named($!name) !! A-PROMISE;
+        my $label = $!name.defined ?? phrase('coach.the-promise-named', name => $!name) !! phrase('coach.a-promise');
         self.tell($_) for the-card-to-confirm($!reach, $!candidate, $!because);
-        my $confirmed = yes-no(self.answer(add-it-as($label)), :default);
+        my $confirmed = yes-no(self.answer(phrase('coach.add-it-as', label => $label)), :default);
         return skipped() unless $confirmed;
         %( outcome => 'add', text => $!candidate, because => $!because, reach => $!reach );
     }
@@ -460,7 +461,7 @@ sub coach-invariant(
         reach             => $reach,
         suggested-because => $suggested-because,
         name              => $name,
-        who               => (in-sentence($for-who) || THE-PEOPLE-IT-IS-FOR),
+        who               => (in-sentence($for-who) || phrase('coach.the-people-it-is-for')),
     );
     $coaching.begin
         // $coaching.take-out-a-folded-reason

@@ -10,6 +10,7 @@ use IZ4::CLI::Screen;
 use IZ4::CLI::Talk;
 use IZ4::CLI::Naming;
 use IZ4::Command::Gate::Words;
+use IZ4::Words;
 
 # A protection that only gained checks, or moved, is said quietly or not
 # at all; the others are the ones a person is asked about.
@@ -68,7 +69,7 @@ sub hold-screen(%gate, $doc --> Screen) is export {
 
 sub why-it-is-blocked(%gate, $doc --> Reason) {
     my @failed = failed-checks(%gate);
-    return Reason.new(:why(THE-IZ4-NEEDS-PUTTING-RIGHT), :rows(what-changed-in-words(%gate).map({ "  $_" })))
+    return Reason.new(:why(phrase('gate-screen.the-iz4-needs-putting-right')), :rows(what-changed-in-words(%gate).map({ "  $_" })))
         unless @failed;
 
     my $domain = ($doc andthen .domain) // '';
@@ -84,7 +85,7 @@ sub why-it-is-blocked(%gate, $doc --> Reason) {
 #| what the test said.
 sub rows-for-a-failed-test(%check, $doc, Str :$domain, :$width --> List) {
     my $what-failed = ' ' x ($width + 6) ~ the-check-says(%check);
-    (%check<invariants> || [NO-INVARIANT-NAMED]).map(-> $id {
+    (%check<invariants> || [phrase('gate-screen.no-invariant-named')]).map(-> $id {
         my $promise = $doc.defined ?? (try $doc.invariant($id)) !! Nil;
         |(sprintf('  %s %-*s  %s', mark-shown($id), $width, short-name($id, $domain), ($promise andthen .text) // ''), $what-failed)
     }).List;
@@ -102,15 +103,15 @@ sub why-nothing-can-be-said(%gate --> Reason) {
     my @unrun = %gate<checks>.grep({ .<outcome> eq any(<timeout unassessed>) });
     my @rows  = @unrun.map({ "  " ~ the-check-could-not-run($_) });
     @rows.append: %gate<notes>.map({ "  $_" });
-    Reason.new(:why(NOTHING-CAN-BE-SAID), :@rows);
+    Reason.new(:why(phrase('gate-screen.nothing-can-be-said')), :@rows);
 }
 
 #| One step is one line: the reason in brackets was said above.
 sub add-the-steps(Screen $sc, $next, Bool :$enforced) {
     my @steps = $next.map({ .split(/\h ** 3..*/)[0] });
     return unless @steps;
-    @steps[0] ~= FOR-A-PERSON if @steps[0] eq 'iz4 approve';
-    return $sc.lines(pretty(the-next-step(@steps[0])), |(THEN-COMMIT-AGAIN if $enforced)) if @steps == 1;
+    @steps[0] ~= phrase('gate-screen.for-a-person') if @steps[0] eq 'iz4 approve';
+    return $sc.lines(pretty(phrase('gate-screen.the-next-step', step => @steps[0])), |(phrase('gate-screen.then-commit-again') if $enforced)) if @steps == 1;
     $sc.steps(@steps, |(:then('commit') if $enforced));
 }
 
@@ -120,7 +121,7 @@ sub add-the-steps(Screen $sc, $next, Bool :$enforced) {
 #| what changed and what was checked, then each change in its own words.
 #| It never says a check passed that did not run.  Nothing (the Screen type
 #| itself) when the screen has more to say than one line can hold.
-sub gate-pass-screen(%gate, Str :$what = THE-STAGED-CHANGE --> Screen) is export {
+sub gate-pass-screen(%gate, Str :$what = phrase('gate-screen.the-staged-change') --> Screen) is export {
     return Screen unless one-line-says-it(%gate);
     my $present  = an-iz4-is-here(%gate);
     my @unstaged = |(%gate<unstaged> // ());
@@ -128,7 +129,7 @@ sub gate-pass-screen(%gate, Str :$what = THE-STAGED-CHANGE --> Screen) is export
     $sc.lines(|the-pass-in-a-line(%gate, @unstaged, :$present));
     $sc.next([stage-and-gate-again(@unstaged)]) if @unstaged;
     $sc.lines(|what-changed-in-words(%gate).map({ "  $_" })) if $present and something-loud-changed(%gate);
-    $sc.lines(|%gate<notes>.map({ pretty(a-note($_)) })) if %gate<notes>;
+    $sc.lines(|%gate<notes>.map({ pretty(phrase('gate-screen.a-note', note => $_)) })) if %gate<notes>;
     $sc.doc = %gate;
     $sc;
 }
@@ -183,10 +184,10 @@ sub the-pass-in-a-line(%gate, @unstaged, Bool :$present --> List) {
 }
 
 sub what-a-pass-changed(%gate, Bool :$present --> Str) {
-    return NOTHING-IS-COMMITTED-TO-HERE unless $present;
+    return phrase('gate-screen.nothing-is-committed-to-here') unless $present;
     my $changes     = +%gate<changes>;
     my $protections = +loud-protections(%gate);
-    return NOTHING-CHANGED if not $changes and not $protections;
+    return phrase('gate-screen.nothing-changed') if not $changes and not $protections;
     changed-while-exploring($changes, $protections);
 }
 
@@ -196,7 +197,7 @@ sub what-a-pass-changed(%gate, Bool :$present --> Str) {
 #| invariant by name with its mark, then the test that showed it; the
 #| outcome, what changed, the approval and the mode as a table; the next
 #| steps; and, when everything held, a line that says so.
-sub gate-screen(%gate, Str :$again, Str :$domain = '', :@order, Str :$what = THE-STAGED-CHANGE --> Screen) is export {
+sub gate-screen(%gate, Str :$again, Str :$domain = '', :@order, Str :$what = phrase('gate-screen.the-staged-change') --> Screen) is export {
     my $present = an-iz4-is-here(%gate);
     my $sc = Screen.new(:command<gate>, :context($what));
     add-a-row-for-each-invariant($sc, %gate, :$domain, :@order) if $present;
@@ -217,10 +218,10 @@ sub gate-screen(%gate, Str :$again, Str :$domain = '', :@order, Str :$what = THE
 #| One row per invariant, the name first, then the test that showed it, in
 #| the order the IZ4 writes them, as status shows them.
 sub add-a-row-for-each-invariant(Screen $sc, %gate, Str :$domain, :@order) {
-    return $sc.lines(NO-TEST-NAMES-AN-INVARIANT) unless %gate<checks>;
+    return $sc.lines(no-test-names-an-invariant()) unless %gate<checks>;
 
     my %place = @order.antipairs;
-    my @rows  = %gate<checks>.map(-> %check { |(%check<invariants> || [NO-INVARIANT-NAMED]).map({ %( id => $_, check => %check ) }) })
+    my @rows  = %gate<checks>.map(-> %check { |(%check<invariants> || [phrase('gate-screen.no-invariant-named')]).map({ %( id => $_, check => %check ) }) })
                              .sort({ %place{.<id>} // Inf });
     my %state = @rows.map({ .<id> => state-shown-by(.<check>) });
     mark-solid(%state);
@@ -262,7 +263,7 @@ sub the-tree(Str $ref, Str $id --> Str) { "$ref {$id.substr(0, SHORT-ID)}" }
 sub the-base(%gate --> Str) { %gate<base> eq 'none' ?? '' !! the-tree(%gate<base_ref>, %gate<base>) }
 
 sub the-notes(%gate --> List) {
-    my @notes = |%gate<notes>.map({ a-note($_) });
+    my @notes = |%gate<notes>.map({ phrase('gate-screen.a-note', note => $_) });
     @notes.push: exploring-note($_) with %gate<vibe>;
     @notes.List;
 }

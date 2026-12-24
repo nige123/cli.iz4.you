@@ -3,6 +3,7 @@ unit module IZ4::Agents::Packet;
 
 use IZ4;
 use IZ4::Intent::Document;
+use IZ4::Core::Words;
 use IZ4::Words;
 
 #| The agent packet: ONE canonical adherence protocol bundled here and
@@ -136,7 +137,7 @@ sub agent-packet(IO::Path $iz4 --> Hash) is export {
         effective     => effective-text($doc, :name($iz4.basename)),
         protocol      => AGENT-PROTOCOL,
         specification => $doc.source,
-        note          => THE-PACKET-PROVES-NOTHING,
+        note          => phrase('core.the-packet-proves-nothing'),
     );
 }
 

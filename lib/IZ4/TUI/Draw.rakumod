@@ -12,6 +12,7 @@ use IZ4::TUI::Home;
 use IZ4::TUI::Choices;
 use IZ4::TUI::Words;
 use IZ4::TUI::Change::Words;
+use IZ4::Words;
 
 #| The mark before a promise, and its style, by what its last run showed.
 my constant MARK-LOOK = %(
@@ -67,26 +68,26 @@ sub draw-title(Canvas $cv, Home $home) {
 
 #| The title's right side: what waits on the person, if anything.
 sub what-waits(Home $home --> List) {
-    return (DEMO-NOTICE, 'dim')                     if $home.demo;
+    return (phrase('tui.demo-notice'), 'dim')                     if $home.demo;
     return (n-broken($home.count('broken')), 'red') if $home.count('broken');
-    return (WAITS-ON-YOUR-YES, 'amber')              if $home.change eq 'waits';
-    return (SIGNED-READY, 'green')                   if $home.change eq 'signed';
+    return (phrase('tui-change.waits-on-your-yes'), 'amber')              if $home.change eq 'waits';
+    return (phrase('tui-change.signed-ready'), 'green')                   if $home.change eq 'signed';
     my $unchecked = $home.count('promised') + $home.count('unknown');
     return (n-unchecked($unchecked), 'amber') if $unchecked;
-    return (NONE-OF-ITS-OWN-YET, 'dim') unless $home.promises;
-    (NOTHING-WAITS-NOW, 'dim');
+    return (phrase('tui.none-of-its-own-yet'), 'dim') unless $home.promises;
+    (phrase('tui.nothing-waits-now'), 'dim');
 }
 
 sub draw-foundation(Canvas $cv, Home $home, Int $r) {
     $cv.put($r, 1, 'foundation', 'dim');
     if $home.foundation-intact {
         $cv.put($r, 14, '◆ ', 'green');
-        $cv.put($r, 16, FOUNDATION-WORD-FOR-WORD);
+        $cv.put($r, 16, phrase('tui.foundation-word-for-word'));
         $cv.put($r, $cv.cols - 7, '5 of 5', 'dim');
         return;
     }
     $cv.put($r, 14, '✕ ', 'red+bold');
-    $cv.put($r, 16, fit(FOUNDATION-ALTERED, $cv.cols - 17));
+    $cv.put($r, 16, fit(phrase('tui.foundation-altered'), $cv.cols - 17));
 }
 
 # ------------------------------------------------------------ the promises
@@ -116,8 +117,8 @@ sub draw-promise-row(Canvas $cv, Home $home, ShownPromise $p, Bool $lensed, Int 
         $cv.put($r, 2, $glyph, $style);
     }
     $cv.put($r, 5, pad($p.name, $name-w), $lensed ?? 'bold' !! '');
-    $cv.put($r, 5 + $name-w + 1, pad(when-words($p.when), $when-w), 'dim');
-    $cv.put($r, $cv.cols - $test-w - 4, pad($p.test || NO-TEST-YET, $test-w), 'dim');
+    $cv.put($r, 5 + $name-w + 1, pad(phrase('tui.when-words', when => $p.when), $when-w), 'dim');
+    $cv.put($r, $cv.cols - $test-w - 4, pad($p.test || phrase('tui.no-test-yet'), $test-w), 'dim');
     draw-result($cv, $home, $p, $r);
 }
 
@@ -185,8 +186,8 @@ sub feedback-line(Home $home, $now --> Str) {
     return $home.flash if $home.flash and $now - $home.flash-at < TUI-FLASH-SECS;
     return $home.invite if $home.invite;
     return the-change-waits(:later($home.later)) if $home.change eq 'waits';
-    return SIGNED-COMMIT-IT if $home.change eq 'signed';
-    my $p = $home.lensed // return FIRST-PROMISE-AWAY;
+    return phrase('tui-change.signed-commit-it') if $home.change eq 'signed';
+    my $p = $home.lensed // return phrase('tui.first-promise-away');
     return all-held(+$home.promises) if $home.all-held;
     standing-of($p.name, $p.mark, $p.test);
 }
@@ -200,7 +201,7 @@ sub feedback-style(Str $line --> Str) {
     }
 }
 
-sub what-is-running(Str $running --> Str) { $running eq 'change' ?? READING-THE-CHANGE !! running-its-test($running) }
+sub what-is-running(Str $running --> Str) { $running eq 'change' ?? phrase('tui-change.reading-the-change') !! running-its-test($running) }
 
 sub spinner($now --> Str) { ' ' ~ <. .. ...>[($now * 3).Int % 3] }
 
@@ -236,9 +237,9 @@ sub rule-across(Canvas $cv, Int $r) is export { $cv.put($r, 0, '─' x $cv.cols,
 
 sub draw-keys(Canvas $cv, Home $home, Int $r) {
     my $keys = do given $home.mode {
-        when 'word' { KEYS-WORD }
-        when 'keys' { KEYS-HELP }
-        default     { $home.demo ?? KEYS-CHOOSE !! KEYS-HOME }
+        when 'word' { phrase('tui.keys-word') }
+        when 'keys' { phrase('tui.keys-help') }
+        default     { $home.demo ?? phrase('tui.keys-choose') !! phrase('tui.keys-home') }
     };
     $cv.centre($r, $keys, 'dim');
 }
@@ -247,15 +248,15 @@ sub draw-keys(Canvas $cv, Home $home, Int $r) {
 sub draw-keys-explained(Canvas $cv) {
     $cv.fade($_) for ^($cv.rows - 1);
     my $w   = 60;
-    my $top = ($cv.rows - KEYS-EXPLAINED.elems - 4) div 2;
+    my $top = ($cv.rows - keys-explained().elems - 4) div 2;
     my $left = ($cv.cols - $w) div 2;
     $cv.put($top, $left, '┏━ keys ' ~ '━' x ($w - 9) ~ '┓', 'green');
     $cv.put($top + 1, $left, '┃' ~ ' ' x ($w - 2) ~ '┃', 'green');
-    for KEYS-EXPLAINED.kv -> $k, $line {
+    for keys-explained().kv -> $k, $line {
         $cv.put($top + 2 + $k, $left, '┃' ~ pad('  ' ~ $line, $w - 2) ~ '┃', 'green');
         $cv.put($top + 2 + $k, $left + 1, pad('  ' ~ $line, $w - 2));
     }
-    my $foot = $top + 2 + KEYS-EXPLAINED.elems;
+    my $foot = $top + 2 + keys-explained().elems;
     $cv.put($foot, $left, '┃' ~ ' ' x ($w - 2) ~ '┃', 'green');
     $cv.put($foot + 1, $left, '┗' ~ '━' x ($w - 2) ~ '┛', 'green');
 }

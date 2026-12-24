@@ -13,6 +13,7 @@ use IZ4::CLI::Repository;
 use IZ4::CLI::Unseen;
 use IZ4::Command::Gate::Screens;
 use IZ4::Command::Gate::Words;
+use IZ4::Words;
 
 sub gate-install-command(Bool :$enforce = False, Bool :$force = False, Str :$file) is export {
     my $state = install-gate-hook(resolve-target($file), :$enforce, :$force);
@@ -67,13 +68,13 @@ sub say-it-could-not-run(Str $why, Bool :$enforce, Bool :$json --> Int) {
         mode      => ($enforce ?? 'enforce' !! 'advisory'),
         detail    => $why,
         exit_code => 1,
-        next      => (FIX-AND-GATE-AGAIN,).List;
+        next      => (phrase('gate-screen.fix-and-gate-again'),).List;
     if $json {
         say json-encode(%result);
         return 1;
     }
-    note the-gate-failed($why);
-    note NOT-A-PASS;
+    note phrase('gate-screen.the-gate-failed', why => $why);
+    note phrase('gate-screen.not-a-pass');
     1;
 }
 
