@@ -10,12 +10,8 @@ unit module IZ4::Words::Catalogues;
 #| here.  The module is named in full on its line: the compiled iz4
 #| carries only the modules it can see named.
 
-use IZ4::Settings;
-
 #| The words of a part in a language; nothing where nobody has written them.
-#| A part whose words a program reads is said in English only.
 sub catalogue-for(Str $language, Str $part --> Hash) is export {
-    return %() if $part eq any(WORDS-PROGRAMS-READ) and $language ne 'en';
     given $language {
         when 'en' { in-english($part) // %() }
         default   { %() }
@@ -33,6 +29,7 @@ my sub in-english(Str $part) {
         when 'coach'       { require IZ4::Words::EN::Coach <&coach-in-english>; coach-in-english() }
         when 'core'        { require IZ4::Words::EN::Core <&core-in-english>; core-in-english() }
         when 'gate'        { require IZ4::Words::EN::Gate <&gate-in-english>; gate-in-english() }
+        when 'gate-review' { require IZ4::Words::EN::GateReview <&gate-review-in-english>; gate-review-in-english() }
         when 'gate-screen' { require IZ4::Words::EN::GateScreen <&gate-screen-in-english>; gate-screen-in-english() }
         when 'help'        { require IZ4::Words::EN::Help <&help-in-english>; help-in-english() }
         when 'init'        { require IZ4::Words::EN::Init <&init-in-english>; init-in-english() }

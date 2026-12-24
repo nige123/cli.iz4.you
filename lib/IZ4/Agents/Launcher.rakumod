@@ -144,7 +144,7 @@ sub driver-binary(--> Str) is export {
 sub driver(Str $bin, Str $action, IO::Path :$root!, Bool :$advisory = False --> Hash) is export {
     my ($rc, $out, $err) = launcher-run($bin, 'iz4', $action, '--workspace', $root.Str, |($advisory ?? ('--advisory',) !! ()), '--json');
     my $doc = parse-json($out);
-    die "321 iz4 $action failed: {$err.trim || $out.trim}" unless $doc ~~ Associative;
+    die phrase('agents.driver.iz-failed', action => $action, err => $err.trim || $out.trim) unless $doc ~~ Associative;
     %$doc;
 }
 
@@ -152,7 +152,7 @@ sub driver(Str $bin, Str $action, IO::Path :$root!, Bool :$advisory = False --> 
 sub launcher-doctor(Str $bin --> Hash) is export {
     my ($rc, $out, $err) = launcher-run($bin, 'doctor', '--json');
     my $doc = parse-json($out);
-    die "321 doctor failed: {$err.trim || $out.trim}" unless $doc ~~ Associative;
+    die phrase('agents.launcher-doctor.doctor-failed', err => $err.trim || $out.trim) unless $doc ~~ Associative;
     %$doc;
 }
 
@@ -161,7 +161,7 @@ sub launcher-doctor(Str $bin --> Hash) is export {
 sub driver-lines(%doc --> List) is export {
     my @out;
     for @(%doc<harnesses> // []) -> %h {
-        @out.push(%h<harness> ~ (%h<detected> ?? '' !! ' (not detected here)')
+        @out.push(%h<harness> ~ (%h<detected> ?? '' !! phrase('agents.driver-lines.not-detected-here'))
             ~ ((%h<action> // '') ne '' ?? ": {%h<action>};" !! ':')
             ~ " enforcement {%h<headline> // 'NONE'}"
             ~ (@(%h<levels> // []) ?? " ({@(%h<levels>).join(', ')})" !! ''));
@@ -184,8 +184,8 @@ sub driver-level(%doc --> Str) is export {
 #| iz4 names no agent harness of its own.
 sub agent-label(--> Str) is export {
     return %*ENV<IZ4_AGENT_CMD> if (%*ENV<IZ4_AGENT_CMD> // '').trim ne '';
-    with launcher-binary() { return "321, an agent launcher ({$_})" }
-    'no agent runner';
+    with launcher-binary() { return phrase('agents.agent-label.an-agent-launcher', value => $_) }
+    phrase('agents.agent-label.no-agent-runner');
 }
 
 #| Is there anything to ask: a command given, the person's own
@@ -214,7 +214,7 @@ sub ask-agent(Str $prompt, IO::Path :$root = $*CWD, Str :$cmd --> Str) is export
     $proc.in.print($prompt);
     my $ = $proc.in.close;
     my $reply = $proc.out.slurp(:close);
-    die "agent command failed ($command)" if $proc.exitcode != 0;
+    die phrase('agents.ask-agent.agent-command-failed', command => $command) if $proc.exitcode != 0;
     $reply;
 }
 
@@ -320,7 +320,7 @@ sub launcher-install(IO::Path :$bin-dir!, Bool :$check = False --> Hash) is expo
     for $asset, "$asset.sha256" -> $f {
         my $p = run 'curl', '-fsSL', '-o', $tmp.add($f).Str, "$base/$f", :out, :err;
         $p.out.slurp(:close); $p.err.slurp(:close);
-        return %( state => 'failed', note => "could not fetch $f from $base" ) unless $p.exitcode == 0;
+        return %( state => 'failed', note => phrase('agents.launcher-install.could-not-fetch-from', f => $f, base => $base) ) unless $p.exitcode == 0;
     }
     my $exp = $tmp.add("$asset.sha256").slurp.lc.match(/ <[0..9a..f]> ** 64 /);
     my $got = digest-file($tmp.add($asset));

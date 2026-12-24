@@ -72,7 +72,7 @@ class TestProgress {
     #| A test that failed beside the others is run again alone before it is called broken.
     method !retries(%event) {
         $!total += %event<files>;
-        my $what = "{%event<files>} failed beside the others: running {%event<files> == 1 ?? 'it' !! 'them'} alone ...";
+        my $what = phrase('cli.retries.failed-beside-the-others', event => %event<files>, it-or-them => %event<files> == 1 ?? 'it' !! 'them');
         $!as-lines ?? say(pretty("  $what")) !! self!bar($what);
     }
 
@@ -92,7 +92,7 @@ class TestProgress {
     }
 }
 
-sub tests($n --> Str) { "$n protecting test" ~ ($n == 1 ?? '' !! 's') }
+sub tests($n --> Str) { phrase('cli.protecting-tests', :$n) }
 
 sub result-line(%event --> Str) {
     my $glyph = do given %event<outcome> {

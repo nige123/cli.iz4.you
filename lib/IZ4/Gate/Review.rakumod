@@ -41,8 +41,8 @@ sub change-diff(IO::Path $iz4, *@range, Bool :$staged = False --> List) is expor
 
 #| How the change is described to a person, then what Git is asked for.
 sub which-diff(@range, Bool :$staged --> List) {
-    return ('staged changes', 'diff', '--no-color', '--cached')               if $staged;
-    return ('working tree against HEAD', 'diff', '--no-color', 'HEAD')        unless @range;
+    return (phrase('gate-review.which-diff.staged-changes'), 'diff', '--no-color', '--cached')               if $staged;
+    return (phrase('gate-review.which-diff.working-tree-against-head'), 'diff', '--no-color', 'HEAD')        unless @range;
     return ("commit {@range[0]}", 'show', '--no-color', '--format=', @range[0]) if @range == 1 and not @range[0].contains('..');
     (@range.join(' '), 'diff', '--no-color', |@range);
 }
@@ -174,43 +174,9 @@ sub short(Str $s --> Str) { $s.chars > CHANGED-LINE ?? $s.substr(0, CHANGED-LINE
 #| is a promise in the making: what must remain true, and whose what it
 #| protects; the reply form carries the latter after BECAUSE:, which is
 #| what parse-review reads.
-sub review-prompt(Str :$effective!, Str :$diff!, Str :$what = 'this change' --> Str) is export {
-    q:to/END/ ~ $effective.trim ~ "\n\n=== the change ($what) ===\n" ~ $diff.trim ~ "\n=== end of change ===\n";
-    You are reviewing a change to a system that keeps an IZ4 file.  IZ4
-    means Is For: it says what the system is for, who it is for, and the
-    few invariants that must remain true to keep serving them.
+sub review-prompt(Str :$effective!, Str :$diff!, Str :$what = phrase('gate-review.review-prompt.this-change') --> Str) is export {
+    phrase('gate-review.review-prompt.you-are-reviewing-a') ~ $effective.trim ~ phrase('gate-review.review-prompt.the-change', what => $what) ~ $diff.trim ~ phrase('gate-review.review-prompt.end-of-change');
 
-    Do two things, and nothing else.
-
-    1. For each invariant the change could affect, assess it.  Use exactly
-       one of these words, and mean it:
-         mechanically-verified  a test or check in the change proves it
-         supported-by-evidence  the diff shows it is kept, and you can point at it
-         apparently-consistent  nothing in the diff works against it
-         uncertain              the diff does not show enough to say
-         conflicting            the diff works against it, and you can point at it
-       Cite the lines or files you relied on.  Say 'uncertain' rather than
-       guess.  Do not list invariants the change plainly does not touch.
-
-    2. Only if the change reveals enduring intent that the IZ4 does not yet
-       state, propose it.  The golden test: if the whole system were
-       rewritten tomorrow, would we regret not telling the people rebuilding
-       it this?  A new behaviour, a passing test, a refactor or a setting is
-       not a promise.  Propose at most 2, classed STRONG or POSSIBLE.
-       For each give a concise, accurate, understandable statement of what
-       must ALWAYS remain true, one sentence saying whose what it PROTECTS
-       (what a person would lose if it stopped holding), and the evidence
-       that would show it holds (a test, a check, a review).
-       None is a fine answer.  Never invent intent: where it depends on
-       the owner, class it POSSIBLE and say the question.
-
-    Reply with one item per line and nothing else, in exactly this form:
-    INVARIANT its-name | assessment | evidence, citing lines or files
-    (its-name is the invariant's full name exactly as the IZ4 gives it after PROMISE or FOUNDATION)
-    CANDIDATE | STRONG or POSSIBLE | what must remain true | BECAUSE: whose what it protects | EVIDENCE: what would show it holds
-
-    The IZ4, effective invariants:
-    END
 }
 
 #| Read the agent's reply.  Unknown lines are ignored; candidates are
@@ -258,7 +224,7 @@ sub assessment-lines(%review, IZ4::Intent::Document $doc --> List) is export {
         @out.push: phrase('gate.the-agent-named-none');
         return @out;
     }
-    @out.push: "The agent's assessment (an opinion with evidence, not a proof):";
+    @out.push: phrase('gate-review.assessment-lines.the-agent-s-assessment');
     for %review<assessments>.list -> %a {
         my $inherited = is-foundation-id(%a<id>);
         @out.push: "  {label($doc, %a<id>)}" ~ ($inherited ?? ' (foundation)' !! '');

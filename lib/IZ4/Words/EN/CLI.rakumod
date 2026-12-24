@@ -96,6 +96,32 @@ my %in-english =
     'cli.why-no-driver.so-agent-enforcement-could' =>
         '{why}, so agent enforcement could not be activated.',
 
+    # Said by lib/IZ4/CLI/Attempt.rakumod.
+    'cli.what-became-of-the-iz4.no-iz-was-written' =>
+        "\n" ~ 'No IZ4 was written.',
+
+    # Said by lib/IZ4/CLI/Attempt.rakumod.
+    'cli.what-became-of-the-iz4.the-iz-is-unchanged' =>
+        "\n" ~ 'The IZ4 is unchanged.',
+
+    # Said by lib/IZ4/CLI/Attempt.rakumod.
+    'cli.what-became-of-the-iz4.the-iz-changed-before' =>
+        "\n" ~ 'The IZ4 changed before this stopped: \'git diff IZ4\' shows how.',
+
+    # Said by lib/IZ4/CLI/Progress.rakumod.
+    'cli.retries.failed-beside-the-others' =>
+        '{event} failed beside the others: running {it-or-them} alone ...',
+
+    # Said by lib/IZ4/CLI.rakumod.
+    'cli.usage-as-json.iz-agent-install-takes' =>
+        'iz4 agent install takes {known}; not \'{bad}\'.',
+
+    # How many protecting tests a run of the checks covers.
+    'cli.protecting-tests' => %(
+        one   => '{n} protecting test',
+        other => '{n} protecting tests',
+    ),
+
 ;
 
 sub cli-in-english(--> Hash) is export { %in-english }

@@ -59,9 +59,9 @@ sub refusal(Str $reason, Bool :$intent, Str :$before --> Str) {
 sub what-became-of-the-iz4(Str $before --> Str) {
     my $after    = intent-digest();
     my $creating = (@*ARGS[0] // '') eq 'init';
-    return $creating ?? "\nNo IZ4 was written." !! '' if $before eq '' and $after eq '';
-    return "\nThe IZ4 is unchanged." if $after eq $before;
-    "\nThe IZ4 changed before this stopped: 'git diff IZ4' shows how.";
+    return $creating ?? phrase('cli.what-became-of-the-iz4.no-iz-was-written') !! '' if $before eq '' and $after eq '';
+    return phrase('cli.what-became-of-the-iz4.the-iz-is-unchanged') if $after eq $before;
+    phrase('cli.what-became-of-the-iz4.the-iz-changed-before');
 }
 
 # ------------------------------------------------------------ enforcement

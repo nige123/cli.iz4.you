@@ -115,6 +115,34 @@ my %in-english =
     'agents.integration-stale.to-refresh-the-wording' =>
         ' - {hint} to refresh the wording; enforcement comes from hooks, not from this text',
 
+    # Said by lib/IZ4/Agents/Launcher.rakumod.
+    'agents.driver.iz-failed' =>
+        '321 iz4 {action} failed: {err}',
+
+    # Said by lib/IZ4/Agents/Launcher.rakumod.
+    'agents.launcher-doctor.doctor-failed' =>
+        '321 doctor failed: {err}',
+
+    # Said by lib/IZ4/Agents/Launcher.rakumod.
+    'agents.driver-lines.not-detected-here' =>
+        ' (not detected here)',
+
+    # Said by lib/IZ4/Agents/Launcher.rakumod.
+    'agents.agent-label.an-agent-launcher' =>
+        '321, an agent launcher ({value})',
+
+    # Said by lib/IZ4/Agents/Launcher.rakumod.
+    'agents.agent-label.no-agent-runner' =>
+        'no agent runner',
+
+    # Said by lib/IZ4/Agents/Launcher.rakumod.
+    'agents.ask-agent.agent-command-failed' =>
+        'agent command failed ({command})',
+
+    # Said by lib/IZ4/Agents/Launcher.rakumod.
+    'agents.launcher-install.could-not-fetch-from' =>
+        'could not fetch {f} from {base}',
+
 ;
 
 sub agents-in-english(--> Hash) is export { %in-english }

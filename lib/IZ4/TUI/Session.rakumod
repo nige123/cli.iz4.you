@@ -191,7 +191,7 @@ class Session is export {
             when 'run-all-tests'       { self!run-tests(ShownPromise) }
             when 'open-its-test'       { self!hand-over(the-test($p), { edit-at($!iz4.parent.add($p.test)) }) }
             when 'give-it-a-test'      { self!hand-over('iz4 test', { run-iz4('test', $p.id) }) }
-            when 'change-its-words'    { self!hand-over('your editor', { edit-at($!iz4, $p.line) }) }
+            when 'change-its-words'    { self!hand-over(phrase('tui.do.your-editor'), { edit-at($!iz4, $p.line) }) }
             when 'new-promise'         { self!ask-for-a-promise }
             when 'read-the-change'     { self!read-the-change }
             when 'see-the-staged-diff' { self!show(output-of-git($!iz4.parent, 'diff', '--cached')) }
@@ -234,7 +234,7 @@ class Session is export {
         return if $!reading.status ~~ Planned;
         my $read = $!reading;
         ($!reading, $!home.running) = (Nil, '');
-        return $!home.say("? The change could not be read: {$read.cause.message}") if $read.status ~~ Broken;
+        return $!home.say(phrase('tui.see-if-the-change-is-read.the-change-could-not', read => $read.cause.message)) if $read.status ~~ Broken;
         return $!home.say($read.result) if $read.result ~~ Str;
         ($!walk, $!screen) = ($read.result, 'change');
     }
@@ -284,7 +284,7 @@ class Session is export {
     method !leave-the-walk(Str $said, :&hand-over) {
         ($!walk, $!screen) = (ChangeWalk, 'home');
         $!home.later = False;
-        self!hand-over('the change', &hand-over) with &hand-over;
+        self!hand-over(phrase('tui.leave-the-walk.the-change'), &hand-over) with &hand-over;
         $!home.say($said) if $said;
     }
 
@@ -368,7 +368,7 @@ class Session is export {
 #| key that may ask for its passphrase, and enter to come back.  If it
 #| cannot be recorded, the person reads why.
 sub sign-in-the-terminal(ChangeWalk $walk) {
-    CATCH { default { note "iz4 could not record your yes: {.message}"; wait-for-enter() } }
+    CATCH { default { note phrase('tui.sign-in-the-terminal.iz-could-not-record', value => .message); wait-for-enter() } }
     sign-what-was-read($walk);
     wait-for-enter();
 }
@@ -380,7 +380,7 @@ sub sign-in-the-terminal(ChangeWalk $walk) {
 sub what-the-run-showed(Home $home, Str $about, @checks --> Str) {
     return all-held(+$home.promises, :just-now) if $home.all-held and @checks;
     my $p = $home.promises.first(*.name eq $about) // return n-checked(@checks);
-    my %check = @checks.first({ .<file> eq $p.test }) // return phrase('tui.not-assessed', name => $p.name, detail => 'its test did not run');
+    my %check = @checks.first({ .<file> eq $p.test }) // return phrase('tui.not-assessed', name => $p.name, detail => phrase('tui.what-the-run-showed.its-test-did-not'));
     given %check<outcome> {
         when 'passed' { phrase('tui.it-held', name => $p.name, test => $p.test) }
         when 'failed' { phrase('tui.it-broke', name => $p.name, test => $p.test) }
@@ -390,7 +390,7 @@ sub what-the-run-showed(Home $home, Str $about, @checks --> Str) {
 
 sub n-checked(@checks --> Str) {
     my $failed = +@checks.grep(*.<outcome> eq 'failed');
-    $failed ?? "✕ {+@checks} tests ran: $failed failed." !! "✓ {+@checks} tests ran.";
+    $failed ?? phrase('tui.n-checked.tests-ran-failed', n => +@checks, failed => $failed) !! phrase('tui.n-checked.tests-ran', n => +@checks);
 }
 
 #| A promise's history: every commit that changed the lines of its card.
@@ -400,8 +400,8 @@ sub history-of(IO::Path $iz4, ShownPromise $p --> Str) {
 
 #| What a failed test said when it last ran, to read.
 sub what-it-said(ShownPromise $p --> Str) {
-    return "{$p.test} has nothing on record: press 0 to run it.\n" unless $p.detail;
-    "What {$p.test} said when it last ran:\n\n" ~ $p.detail.split(' | ').join("\n") ~ "\n";
+    return phrase('tui.what-it-said.has-nothing-on-record', p => $p.test) unless $p.detail;
+    phrase('tui.what-it-said.what-said-when-it', p => $p.test) ~ $p.detail.split(' | ').join("\n") ~ "\n";
 }
 
-sub the-test(ShownPromise $p --> Str) { $p.test || 'its test' }
+sub the-test(ShownPromise $p --> Str) { $p.test || phrase('tui.the-test.its-test') }

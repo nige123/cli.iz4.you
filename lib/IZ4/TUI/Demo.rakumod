@@ -15,14 +15,14 @@ constant DEMO-DOMAIN is export = 'bakery.example.com';
 #| The bakery's promises, as their story begins: all held.
 sub bakery(--> List) {
     (
-        baked('fresh-daily',      'bread is sold',      't/fresh.t',
-              'Bread sold today was baked today.', "a customer's trust in what they buy"),
-        baked('allergens-listed', 'a cake is shown',    't/allergens.t',
-              'Every allergen in a cake is listed beside it.', "a customer's health"),
-        baked('orders-kept',      'an order is placed', 't/orders.t',
-              'An order placed is an order kept, or the customer is told why.', "a customer's plans"),
-        baked('charged-once',     'a card is charged',  't/charge.t',
-              'A customer is charged once for an order, never twice.', "a customer's money"),
+        baked('fresh-daily',      phrase('tui.bakery.bread-is-sold'),      't/fresh.t',
+              phrase('tui.bakery.bread-sold-today-was'), phrase('tui.bakery.a-customer-s-trust')),
+        baked('allergens-listed', phrase('tui.bakery.a-cake-is-shown'),    't/allergens.t',
+              phrase('tui.bakery.every-allergen-in-a'), phrase('tui.bakery.a-customer-s-health')),
+        baked('orders-kept',      phrase('tui.bakery.an-order-is-placed'), 't/orders.t',
+              phrase('tui.bakery.an-order-placed-is'), phrase('tui.bakery.a-customer-s-plans')),
+        baked('charged-once',     phrase('tui.bakery.a-card-is-charged'),  't/charge.t',
+              phrase('tui.bakery.a-customer-is-charged'), phrase('tui.bakery.a-customer-s-money')),
     );
 }
 
@@ -33,15 +33,15 @@ my sub baked($name, $when, $test, $always, $protects --> ShownPromise) {
 #| What happens in each scene: the story's new lines, how charged-once
 #| stands, and the line of feedback.
 my constant SCENES = (
-    %( feed => ('10:02  an agent is changing the checkout',),
+    %( feed => (phrase('tui.baked.an-agent-is-changing'),),
        mark => 'held', invite => phrase('tui.demo-invite') ),
-    %( feed => ('10:04  it asks to commit 3 files', '10:04  iz4 runs the tests of the promises they touch'),
+    %( feed => (phrase('tui.baked.it-asks-to-commit'), phrase('tui.baked.iz-runs-the-tests')),
        mark => 'held', running => True ),
-    %( feed => ('10:05  t/charge.t failed: a card was charged twice', '10:05  iz4 kept the commit back, and asked a person'),
-       mark => 'broken', invite => '✕ charged-once is broken by the change. The commit waits for a person.' ),
-    %( feed => ('10:09  the agent fixed the checkout, and asks again',),
+    %( feed => (phrase('tui.baked.t-charge-t-failed'), phrase('tui.baked.iz-kept-the-commit')),
+       mark => 'broken', invite => phrase('tui.baked.charged-once-is-broken') ),
+    %( feed => (phrase('tui.baked.the-agent-fixed-the'),),
        mark => 'broken', running => True ),
-    %( feed => ('10:10  t/charge.t passed: the commit went in',),
+    %( feed => (phrase('tui.baked.t-charge-t-passed'),),
        mark => 'held', invite => phrase('tui.demo-done') ),
 );
 
@@ -62,8 +62,8 @@ sub demo-scene(Int $k --> Home) is export {
 
 #| The bakery's IZ4, to read: what a person would see in the file.
 sub demo-iz4-text(--> Str) is export {
-    my @lines = "IS FOR WHAT?", "Fresh bread and cakes, ordered online and collected in the shop.", '',
-                "IS FOR WHO?", "The bakery's customers, and the people who bake for them.", '';
+    my @lines = "IS FOR WHAT?", phrase('tui.demo-iz4-text.fresh-bread-and-cakes'), '',
+                "IS FOR WHO?", phrase('tui.demo-iz4-text.the-bakery-s-customers'), '';
     for bakery() -> $p {
         @lines.append: "PROMISE {$p.id}", '',
                        "  WHEN      {$p.when}",

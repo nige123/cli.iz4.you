@@ -135,7 +135,8 @@
         "IZ4::Words::EN::TUI": "lib/IZ4/Words/EN/TUI.rakumod",
         "IZ4::Words::EN::TUIAsking": "lib/IZ4/Words/EN/TUIAsking.rakumod",
         "IZ4::Words::EN::TUIChange": "lib/IZ4/Words/EN/TUIChange.rakumod",
-        "IZ4::Words::EN::Upgrade": "lib/IZ4/Words/EN/Upgrade.rakumod"
+        "IZ4::Words::EN::Upgrade": "lib/IZ4/Words/EN/Upgrade.rakumod",
+        "IZ4::Words::EN::GateReview": "lib/IZ4/Words/EN/GateReview.rakumod"
     },
     "depends": [],
     "test-depends": [],

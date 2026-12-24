@@ -140,7 +140,7 @@ multi MAIN('review', 'install', Bool :$force = False, Str :$file) {
 multi MAIN('agent', 'install', *@what where { .elems > 0 }, Bool :$strict = False, Str :$file) {
     my @known = <claude skill hooks>;
     my @bad = @what.grep({ $_ ne any(@known) });
-    if @bad { note "iz4 agent install takes {@known.join(', ')}; not '{@bad[0]}'."; note help-topic(topic('agent install')).trim-trailing; exit 1 }
+    if @bad { note phrase('cli.usage-as-json.iz-agent-install-takes', known => @known.join(', '), bad => @bad[0]); note help-topic(topic('agent install')).trim-trailing; exit 1 }
     MAIN('agent', 'install', :claude(so @what.grep('claude')), :skill(so @what.grep('skill')),
          |(:hooks if @what.grep('hooks')), :$strict, |(:$file if $file.defined));
 }

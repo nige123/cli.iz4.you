@@ -165,6 +165,14 @@ my %in-english =
         ~ 'needs registration.' ~ "\n"
         ~ '  {url}',
 
+    # Said by lib/IZ4/Register.rakumod.
+    'register.set-github-secret.gh-secret-set-failed' =>
+        'gh secret set failed',
+
+    # Said by lib/IZ4/Register.rakumod.
+    'register.submit-report.network-request-failed' =>
+        'network request failed',
+
 ;
 
 sub register-in-english(--> Hash) is export { %in-english }

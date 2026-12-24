@@ -72,7 +72,7 @@ class ChangeWalk is export {
     #| The item's whole change, as Git has it, to read in full.
     method whole-diff(--> Str) {
         my $diff = whole-change($!root, %!gate<base>, %!gate<candidate>, self.item<files>.list);
-        $diff ne '' ?? $diff !! "No difference in {self.item<files>.join(', ')}.\n";
+        $diff ne '' ?? $diff !! phrase('tui-change.whole-diff.no-difference-in', self => self.item<files>.join(', '));
     }
 
     #| The file the item is about, to open in the person's editor.

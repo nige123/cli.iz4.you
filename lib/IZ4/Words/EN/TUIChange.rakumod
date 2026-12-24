@@ -126,6 +126,10 @@ my %in-english =
     'tui-change.unsigned-here.recorded-unsigned-iz-help' =>
         'recorded unsigned. iz4 help approve says more.',
 
+    # Said by lib/IZ4/TUI/Change/Walk.rakumod.
+    'tui-change.whole-diff.no-difference-in' =>
+        'No difference in {self}.' ~ "\n",
+
 ;
 
 sub tui-change-in-english(--> Hash) is export { %in-english }

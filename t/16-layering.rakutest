@@ -22,7 +22,7 @@ my $lib  = $root.add('lib');
 # ---- every module is in exactly one layer --------------------------------
 my @CORE        = <IZ4 IZ4::Intent::CardGrammar IZ4::Intent::Document IZ4::Intent::Words IZ4::Git IZ4::Gate::Evidence IZ4::Gate::Review IZ4::Gate::Words IZ4::Gate
                    IZ4::Agents::Machine IZ4::Agents::Machine::Words IZ4::Agents::Packet IZ4::Register IZ4::Intent::Coach IZ4::Intent::Coach::Words IZ4::Intent::Pack IZ4::Settings IZ4::Core::Words
-                   IZ4::Words IZ4::Words::Template IZ4::Words::Locale IZ4::Words::Dictionary IZ4::Words::Catalogues IZ4::Words::EN::Coach IZ4::Words::EN::Core IZ4::Words::EN::Gate IZ4::Words::EN::Intent IZ4::Words::EN::Machine>;
+                   IZ4::Words IZ4::Words::Template IZ4::Words::Locale IZ4::Words::Dictionary IZ4::Words::Catalogues IZ4::Words::EN::Coach IZ4::Words::EN::Core IZ4::Words::EN::Gate IZ4::Words::EN::GateReview IZ4::Words::EN::Intent IZ4::Words::EN::Machine>;
 my @CONVENIENCE = <IZ4::Agents::Launcher IZ4::Agents::Assist IZ4::Agents::Integrations IZ4::Agents::Words IZ4::CLI::Help IZ4::CLI::Help::Words IZ4::CLI::Screen
                    IZ4::Words::EN::Agents IZ4::Words::EN::Help>;
 my @LEGACY      = <IZ4::Agents::LegacyHook IZ4::Agents::LegacyHook::Words IZ4::Words::EN::LegacyHook>;

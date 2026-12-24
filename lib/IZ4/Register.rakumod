@@ -167,7 +167,7 @@ sub set-github-secret(IO::Path $iz4, Str $token --> Str) is export {
     my $ = try $p.in.close;
     $p.out.slurp(:close);
     my $err = $p.err.slurp(:close);
-    $p.exitcode == 0 ?? 'set' !! ($err.trim || 'gh secret set failed');
+    $p.exitcode == 0 ?? 'set' !! ($err.trim || phrase('register.set-github-secret.gh-secret-set-failed'));
 }
 
 # ------------------------------------------------------------ evidence
@@ -285,7 +285,7 @@ sub submit-report(Str $url, Str $token, Str $body --> List) is export {
     my $ = try $p.in.close;        # same: never let a failed curl throw past the advisory path
     my $out = $p.out.slurp(:close);
     my $err = $p.err.slurp(:close);
-    return (0, $err.trim || 'network request failed') if $p.exitcode != 0;
+    return (0, $err.trim || phrase('register.submit-report.network-request-failed')) if $p.exitcode != 0;
 
     my @lines = $out.lines;
     my $code  = (try @lines.tail.Int) // 0;

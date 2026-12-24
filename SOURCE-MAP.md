@@ -163,6 +163,7 @@ the full screen.
 | `lib/IZ4/Words/EN/Coach.rakumod` | the sentences of `lib/IZ4/Intent/Coach/Words.rakumod`, in English, under the key `coach.` |
 | `lib/IZ4/Words/EN/Core.rakumod` | the sentences of `lib/IZ4/Core/Words.rakumod`, in English, under the key `core.` |
 | `lib/IZ4/Words/EN/Gate.rakumod` | the sentences of `lib/IZ4/Gate/Words.rakumod`, in English, under the key `gate.` |
+| `lib/IZ4/Words/EN/GateReview.rakumod` | what `iz4 review` says and asks the agent that reviews a change, in English, under the key `gate-review.` |
 | `lib/IZ4/Words/EN/GateScreen.rakumod` | the sentences of `lib/IZ4/Command/Gate/Words.rakumod`, in English, under the key `gate-screen.` |
 | `lib/IZ4/Words/EN/Help.rakumod` | the sentences of `lib/IZ4/CLI/Help/Words.rakumod`, in English, under the key `help.` |
 | `lib/IZ4/Words/EN/Init.rakumod` | the sentences of `lib/IZ4/Command/Init/Words.rakumod`, in English, under the key `init.` |

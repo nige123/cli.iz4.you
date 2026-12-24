@@ -31,9 +31,9 @@ sub choices-for(Home $home --> List) is export {
 
 #| The box's title: the name of what the choices are about.
 sub choices-title(Home $home --> Str) is export {
-    return 'the demo' if $home.demo;
+    return phrase('tui.choices-title.the-demo') if $home.demo;
     return phrase('tui-change.this-change') if $home.change-comes-first;
-    ($home.lensed // return 'a first promise').name;
+    ($home.lensed // return phrase('tui.choices-title.a-first-promise')).name;
 }
 
 my sub numbered(**@rows --> List) {
@@ -41,33 +41,33 @@ my sub numbered(**@rows --> List) {
 }
 
 sub tested-choices(--> List) {
-    numbered(('Run its test again',   '',        'run-its-test'),
-             ('Open its test',        'test',    'open-its-test'),
-             ('Change its words',     'reword',  'change-its-words'),
-             ('See its history',      'log',     'see-its-history'),
-             ('A new promise',        'new',     'new-promise'));
+    numbered((phrase('tui.tested-choices.run-its-test-again'),   '',        'run-its-test'),
+             (phrase('tui.tested-choices.open-its-test'),        'test',    'open-its-test'),
+             (phrase('tui.tested-choices.change-its-words'),     'reword',  'change-its-words'),
+             (phrase('tui.tested-choices.see-its-history'),      'log',     'see-its-history'),
+             (phrase('tui.tested-choices.a-new-promise'),        'new',     'new-promise'));
 }
 
 sub broken-choices(--> List) {
-    numbered(('Run it again',              '',      'run-its-test'),
-             ('Open the test',             'test',  'open-its-test'),
-             ('Show what the test said',   'said',  'show-what-it-said'),
-             ('See what changed',          'diff',  'see-what-changed'),
-             ('Change its words',          'reword','change-its-words'));
+    numbered((phrase('tui.broken-choices.run-it-again'),              '',      'run-its-test'),
+             (phrase('tui.broken-choices.open-the-test'),             'test',  'open-its-test'),
+             (phrase('tui.broken-choices.show-what-the-test'),   'said',  'show-what-it-said'),
+             (phrase('tui.broken-choices.see-what-changed'),          'diff',  'see-what-changed'),
+             (phrase('tui.broken-choices.change-its-words'),          'reword','change-its-words'));
 }
 
 sub untested-choices(--> List) {
-    numbered(('Give it a test',       '',        'give-it-a-test'),
-             ('Change its words',     'reword',  'change-its-words'),
-             ('See its history',      'log',     'see-its-history'),
-             ('Run all the tests',    'all',     'run-all-tests'),
-             ('A new promise',        'new',     'new-promise'));
+    numbered((phrase('tui.untested-choices.give-it-a-test'),       '',        'give-it-a-test'),
+             (phrase('tui.untested-choices.change-its-words'),     'reword',  'change-its-words'),
+             (phrase('tui.untested-choices.see-its-history'),      'log',     'see-its-history'),
+             (phrase('tui.untested-choices.run-all-the-tests'),    'all',     'run-all-tests'),
+             (phrase('tui.untested-choices.a-new-promise'),        'new',     'new-promise'));
 }
 
 sub no-promise-choices(--> List) {
-    numbered(('Find a promise',        '',            'new-promise'),
-             ('See a starter pack',    'pack',        'see-a-pack'),
-             ('Read the foundation',   'foundation',  'read-the-foundation'));
+    numbered((phrase('tui.no-promise-choices.find-a-promise'),        '',            'new-promise'),
+             (phrase('tui.no-promise-choices.see-a-starter-pack'),    'pack',        'see-a-pack'),
+             (phrase('tui.no-promise-choices.read-the-foundation'),   'foundation',  'read-the-foundation'));
 }
 
 #| A staged change of intent, waiting for the person's yes or signed and
@@ -90,11 +90,11 @@ sub walk-choices(--> List) is export {
 }
 
 sub demo-choices(Bool $paused --> List) {
-    numbered(('Show me what happens next', '',       'demo-next'),
-             ($paused ?? 'Carry on with the story' !! 'Pause the story', 'pause', 'demo-pause'),
-             ('Start it again',            'again',  'demo-again'),
-             ('Read the bakery\'s IZ4',    'read',   'demo-read'),
-             ('Leave the demo',            'quit',   'leave'));
+    numbered((phrase('tui.demo-choices.show-me-what-happens'), '',       'demo-next'),
+             ($paused ?? phrase('tui.demo-choices.carry-on-with-the') !! phrase('tui.demo-choices.pause-the-story'), 'pause', 'demo-pause'),
+             (phrase('tui.demo-choices.start-it-again'),            'again',  'demo-again'),
+             (phrase('tui.demo-choices.read-the-bakery-s'),    'read',   'demo-read'),
+             (phrase('tui.demo-choices.leave-the-demo'),            'quit',   'leave'));
 }
 
 #| The choice a typed word names, if one does.
