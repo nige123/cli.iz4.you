@@ -212,10 +212,18 @@ sub check-action(%action, IO::Path :$dir = $*CWD --> Hash) is export {
         // nothing-to-decide(%action, $iz4, $doc, :$operation, :$rel);
 }
 
+#| Whether an action writes the IZ4: an edit to the file itself, or a
+#| command that rewrites it.
+sub changes-the-iz4(Str $rel, Str $command, Bool :$mutates --> Bool) {
+    return True if $mutates and is-iz4-path($rel);
+    return False if $command eq '';
+    command-mutates-iz4($command);
+}
+
 #| 1. The IZ4 itself is about to change: that is a person's to agree to.
 sub it-changes-the-iz4(%action, IO::Path $iz4, IZ4::Intent::Document $doc, Str :$operation, Str :$rel, Bool :$mutates) {
     my $command = ((%action<parameters> // %())<command> // '').Str;
-    return Nil if not ($mutates && is-iz4-path($rel)) and not ($command ne '' && command-mutates-iz4($command));
+    return Nil unless changes-the-iz4($rel, $command, :$mutates);
     my $what = is-iz4-path($rel) ?? $rel !! ROOT-NAME;
     result-doc('action', NEEDS-HUMAN,
         it-changes-the-intent($what),

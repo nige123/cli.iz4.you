@@ -151,7 +151,7 @@ sub unstaged-of(IO::Path $root, @paths --> List) is export {
 
 #| The tree to compare from: the base, or the empty tree when there is none.
 sub from-tree(IO::Path $root, Str $base --> Str) {
-    return $base if $base.defined and $base ne 'none' and $base ne '';
+    return $base if $base.defined and $base eq none('none', '');
     my ($rc, $out, $) = g($root, 'hash-object', '-t', 'tree', '/dev/null');
     $out.trim;
 }
@@ -184,7 +184,8 @@ sub unstaged-words(@paths --> Str) is export {
 #| history of its own: the repository is then HEAD's, as for a staged change.
 sub root-commit(IO::Path $root, Str $rev --> Str) {
     my ($rc, $out, $) = g($root, 'rev-list', '--max-parents=0', $rev);
-    ($rc, $out, $) = g($root, 'rev-list', '--max-parents=0', 'HEAD') if ($rc != 0 or $out.trim eq '') and $rev ne 'HEAD';
+    my $found-none = $rc != 0 || $out.trim eq '';
+    ($rc, $out, $) = g($root, 'rev-list', '--max-parents=0', 'HEAD') if $found-none and $rev ne 'HEAD';
     $rc == 0 && $out.trim ne '' ?? $out.lines.sort.head.trim !! 'unborn';
 }
 
@@ -273,10 +274,12 @@ sub link-environment(IO::Path $root, IO::Path $dir --> Int) is export {
     my $n = 0;
     for $out.lines.head(ENVIRONMENT-PATHS-READ) -> $line {
         my $rel = $line.subst(/ '/' $/, '');
-        next if $rel eq '' || $rel eq '.git' || $rel.starts-with('.git/');
+        next if $rel eq any('', '.git');
+        next if $rel.starts-with('.git/');
         my $src = $root.add($rel);
         my $dst = $dir.add($rel);
-        next if $dst.e || $dst.l || !$src.e;
+        next unless $src.e;
+        next if $dst.e or $dst.l;
         try $dst.parent.mkdir;
         $n++ if try $src.absolute.IO.symlink($dst);
     }
@@ -317,7 +320,7 @@ sub commitment-changes(IZ4::Intent::Document $was, IZ4::Intent::Document $cand, 
     # Arriving at cards from a form nothing here reads is one change a person
     # agrees to, and every promise is put to them, as there is no before to
     # compare it with.
-    if $was.defined and $was.form eq 'card' and $cand.form eq 'earlier' {
+    if $was.defined and ($was.form, $cand.form) eqv ('card', 'earlier') {
         @changes.push: %( kind   => 'format-regressed',
                           detail => BACK-TO-AN-EARLIER-FORM );
         return @changes;
@@ -676,10 +679,19 @@ sub run-one-test(Str $file, IO::Path $dir, :@invariants, Str :$cmd, Str :$langua
 
 #| What a finished run shows: it timed out, it could not start, or it
 #| passed or failed, with what it said.
+#| Whether the command that runs a test could not be found: the shell says
+#| 127, or it failed saying nothing but 'not found'.
+sub the-runner-was-not-found(Int $exit, Str $out, Str $err --> Bool) {
+    return True if $exit == 127;
+    return False if $exit == 0;
+    return False if $out ne '';
+    $err.contains('not found');
+}
+
 sub how-it-went(Int $exit, Str $out, Str $err, Str :$command!, Bool :$has-timeout, Int :$timeout --> Hash) {
     return %( outcome => 'timeout', detail => no-result-within($timeout) ) if $has-timeout and $exit == 124;
     return %( outcome => 'unassessed', detail => could-not-run($command, $err.trim.lines.head // 'not found') )
-        if $exit == 127 or ($exit != 0 and $out eq '' and $err.contains('not found'));
+        if the-runner-was-not-found($exit, $out, $err);
     # the test never ran: its environment is incomplete.  That is a gap in
     # what the gate could look at, not a finding about the code.
     my $missing = $exit != 0 ?? missing-dependency($err ~ $out) !! Str;
@@ -717,13 +729,19 @@ sub run-the-failures-again-alone(@results, &check-one, &tell) {
 #| which advises and reuses a run while the tree is unchanged, defaults to
 #| eight and runs any failure again alone.  A repository whose tests
 #| collide says 'git config iz4.jobs 1' once, and every command honours it.
+#| Whether a setting says a whole number of jobs, one or more.
+sub is-a-count(Str $setting --> Bool) {
+    return False unless $setting ~~ /^ \d+ $/;
+    $setting > 0;
+}
+
 sub check-jobs(IO::Path :$root, Int :$default = GATE-JOBS --> Int) is export {
     my $j = %*ENV<IZ4_JOBS> // '';
-    if $root.defined and not ($j ~~ /^ \d+ $/ and $j > 0) {
+    if $root.defined and not is-a-count($j) {
         my ($rc, $out, $) = git($root.add(ROOT-NAME), 'config', '--get', 'iz4.jobs');
         $j = $rc == 0 ?? $out.trim !! '';
     }
-    $j ~~ /^ \d+ $/ && $j > 0 ?? $j.Int !! $default;
+    is-a-count($j) ?? $j.Int !! $default;
 }
 
 # -------------------------------------------------------------- proposal
@@ -798,7 +816,7 @@ sub lines-for-a-revision(%c --> List) {
     @lines.push: before-line(%c<before>) ~ (%c<before_because> ?? " PROTECTS {%c<before_because>}" !! '');
     @lines.push: after-line(%c<after>) ~ (%c<after_because> ?? " PROTECTS {%c<after_because>}" !! '');
     @lines.push: "  WHEN before: {%c<before_reach> || '(none)'}", "  WHEN after:  {%c<after_reach>}"
-        if %c<after_reach>.defined && %c<before_reach> ne %c<after_reach>;
+        if %c<after_reach>.defined and %c<before_reach> ne %c<after_reach>;
     @lines.List;
 }
 
@@ -873,13 +891,22 @@ sub public-half(IO::Path $key --> Str) {
 #| used last time (git config iz4.approveKey, iz4.approveAs), else the
 #| key of their own that the allowed-signers file already lists, under
 #| the name it lists it by.  Returns key, by and found (how), or nothing.
+#| The key and name a person signed with last time, as Git remembers
+#| them, while the key is still there.
+sub the-key-used-last-time(IO::Path $anchor --> Hash) {
+    my ($rc, $key, $) = git($anchor, 'config', 'iz4.approveKey');
+    return Hash unless $rc == 0;
+    my ($rc2, $as, $) = git($anchor, 'config', 'iz4.approveAs');
+    return Hash unless $rc2 == 0;
+    return Hash if $key.trim eq '';
+    return Hash if $as.trim eq '';
+    return Hash unless home-path($key.trim).f;
+    %( key => home-path($key.trim), by => $as.trim, found => 'as last time' );
+}
+
 sub find-signer(IO::Path $root, IO::Path :$approvers --> Hash) is export {
     my $anchor = $root.add(ROOT-NAME);
-    my ($rc, $key, $) = git($anchor, 'config', 'iz4.approveKey');
-    my ($rc2, $as, $) = git($anchor, 'config', 'iz4.approveAs');
-    if $rc == 0 and $rc2 == 0 and $key.trim ne '' and $as.trim ne '' and home-path($key.trim).f {
-        return %( key => home-path($key.trim), by => $as.trim, found => 'as last time' );
-    }
+    with the-key-used-last-time($anchor) { return $_ }
     my $file = approvers-file($approvers);
     my $dir  = (%*ENV<IZ4_SSH_DIR> // '') ne '' ?? %*ENV<IZ4_SSH_DIR>.IO !! $*HOME.add('.ssh');
     return %() unless $file.defined;
@@ -1061,10 +1088,17 @@ class Governance {
     #| Whether a change waits for a person's yes.  A promise anyone may edit
     #| waits for nobody; one whose words need a signed yes waits for it.
     #| Removing the file always waits.
+    #| Whether a change is to what protects a promise this file names.
+    method !changes-a-named-protection(%change --> Bool) {
+        return False unless %change<kind> eq 'protection';
+        return True if %change<id>.defined;
+        %change<before>.defined;
+    }
+
     method waits(%change --> Bool) {
         return True if %change<kind> eq 'removed-file';
         return self!a-change-of-governance-waits(%change)
-            if %change<kind> eq 'protection' && (%change<id>.defined || %change<before>.defined);
+            if self!changes-a-named-protection(%change);
         self.level-of(%change) eq 'solid';
     }
 
@@ -1264,7 +1298,7 @@ sub what-the-trees-show(IO::Path $root, %snap, $base-doc, $cand-doc, Bool :$chec
 
     $cand-dir = export-tree($root, %snap<candidate>, :tests-only);
     my @protections;
-    if %snap<base>.defined && $base-doc.defined && $cand-doc.defined {
+    if %snap<base>.defined and both-are-read($base-doc, $cand-doc) {
         $base-dir    = export-tree($root, %snap<base>, :tests-only);
         @protections = protection-changes($base-doc, $base-dir, $cand-doc, $cand-dir);
     }
@@ -1289,8 +1323,15 @@ sub what-the-trees-show(IO::Path $root, %snap, $base-doc, $cand-doc, Bool :$chec
     );
 }
 
+#| Whether both sides of a change could be read.
+sub both-are-read($base-doc, $cand-doc --> Bool) {
+    return False without $base-doc;
+    $cand-doc.defined;
+}
+
 sub touched-by-the-change(IO::Path $root, %snap, $cand-doc --> List) {
-    return () unless %snap<base>.defined && $cand-doc.defined;
+    return () without %snap<base>;
+    return () without $cand-doc;
     my ($rc, $diff, $) = g($root, 'diff', '--no-color', %snap<base>, %snap<candidate>);
     return () unless $rc == 0;
     touched-invariants($cand-doc, $diff).map({ %( id => .<id>, terms => .<terms>.List ) }).List;
@@ -1387,7 +1428,7 @@ sub gate-hook-text(Bool :$enforce = False --> Str) is export {
 sub shared-gate-hook(IO::Path $iz4 --> IO::Path) is export {
     my ($hrc, $hpath, $) = git($iz4, 'config', '--get', 'core.hooksPath');
     return IO::Path unless $hrc == 0;
-    return IO::Path unless $hpath.trim ne '';
+    return IO::Path if $hpath.trim eq '';
     my ($rc, $out, $) = git($iz4, 'rev-parse', '--git-path', 'hooks/pre-commit');
     return IO::Path if $rc != 0;
     my $file = $out.trim.IO;

@@ -95,14 +95,20 @@ class Standing is export {
         return %() unless $!doc.ok;
         my %last = last-run(self.root, :tree($!tree));
         # a run made with another test command says nothing about this one
-        return %() if %last && (%last<cmd> // '') ne ($!cmd // '');
+        return %() if %last and (%last<cmd> // '') ne ($!cmd // '');
         %last;
     }
 
+    #| Whether the last run's word on the wiring still stands: it had one,
+    #| nothing is to be rechecked, and the same 321 would answer.
+    method !the-last-word-on-wiring-stands(--> Bool) {
+        return False unless %!last<enforcement>:exists;
+        return False if $!recheck;
+        (%!last<launcher> // '') eq ($!launcher-version // '');
+    }
+
     method !ask-about-the-wiring(--> Promise) {
-        my $same-launcher = (%!last<launcher> // '') eq ($!launcher-version // '');
-        return Promise.kept(%!last<enforcement> // %())
-            if %!last and not $!recheck and $same-launcher and (%!last<enforcement>:exists);
+        return Promise.kept(%!last<enforcement>) if self!the-last-word-on-wiring-stands;
         return Promise.kept(%()) unless $!driver.defined;
         my $driver = $!driver;
         my $root   = self.root;
@@ -198,7 +204,7 @@ class Standing is export {
         my @collided = @!checks.grep({ (.<alongside> // '') eq 'failed' });
         @next.push(run-them-one-at-a-time(+@collided)) if @collided;
         @next.push('iz4 approve --staged') if (%!change<outcome> // '') eq 'agreement-required';
-        @next.push('iz4 status') if not $!checks-wanted and not $!recorded and @own;
+        @next.push('iz4 status') if @own and none($!checks-wanted, $!recorded);
         @next.push('iz4 test') if @own.grep({ (%!evidence<state>{.id} // 'none') eq 'none' });
         @next.push('321 iz4 install') if self!a-harness-waits-to-be-wired;
         @next.push('iz4 seen') if @!unseen;
@@ -207,7 +213,7 @@ class Standing is export {
 
     method !a-harness-waits-to-be-wired(--> Bool) {
         return False unless $!driver.defined;
-        return False unless self.level ne 'guarded';
+        return False if self.level eq 'guarded';
         return False unless %!enforcement;
         so @(%!enforcement<harnesses> // []).grep({ .<detected> });
     }

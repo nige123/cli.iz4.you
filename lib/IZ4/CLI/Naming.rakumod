@@ -24,6 +24,14 @@ sub choose-namespace(IO::Path $path, Str :$namespace --> Str) {
     $ns;
 }
 
+#| Whether a name is already whole: a full name, under the project's
+#| namespace where it has one.
+sub is-whole-already(Str $name, $known --> Bool) {
+    return False unless is-identity($name);
+    return True unless $known;
+    $name.ends-with(".$known");
+}
+
 #| The full identity for a new invariant: the name a person gave, under
 #| the project's namespace.  A name that is already whole is taken as it
 #| is.  On a terminal a missing name is asked for; a script must give it:
@@ -32,7 +40,7 @@ sub choose-identity(IO::Path $path, Str $name? is copy, Str :$namespace, Str :$t
     my $known = project-namespace($path, :given($namespace));
     $name //= ask-for-a-name($known, :$for);
     $name = $name.trim;
-    return ($name, $known) if is-identity($name) and (not $known or $name.ends-with(".$known"));
+    return ($name, $known) if is-whole-already($name, $known);
 
     if is-identity($name) and $known {
         note outside-the-namespace($name, $known);

@@ -85,9 +85,15 @@ class Canvas is export {
         @!st = (^$!rows).map({ ['' xx $!cols] });
     }
 
+    #| Whether (row, column) is a place on the canvas to write from.
+    method !is-on-screen(Int $r, Int $c --> Bool) {
+        return False if $c < 0;
+        0 <= $r < $!rows;
+    }
+
     #| Write text at (row, column) in a style.  Returns the column after it.
     method put(Int $r, Int $c is copy, Str $text, Str $style = '' --> Int) {
-        return $c if $r < 0 or $r >= $!rows or $c < 0;
+        return $c unless self!is-on-screen($r, $c);
         for $text.comb -> $ch {
             my $w = cell-width($ch);
             last if $c + $w > $!cols;
@@ -185,7 +191,7 @@ sub plain-key(Int $x --> Str) {
 sub escape-key(Blob $b, Int $i --> List) {
     return (Key.new(:name<esc>), 1) if $i + 1 >= $b.elems;
     my $y = $b[$i + 1];
-    return (Key.new(:name<esc>), 1) unless $y == 0x5b || $y == 0x4f;     # CSI or SS3
+    return (Key.new(:name<esc>), 1) unless $y == 0x5b | 0x4f;     # CSI or SS3
     my $j = $i + 2;
     $j++ while $j < $b.elems and ($b[$j] ~~ 0x30..0x3f);
     return (Key, 0) if $j >= $b.elems;
@@ -295,7 +301,7 @@ class Terminal is export {
         $!reader.stdout(:bin).tap(-> $got {
             my ($found, $rest) = decode-keys(Buf.new($pending.list, $got.list));
             # an Esc alone at the end of a read is the Esc key, not the start of a sequence
-            if $rest.elems == 1 && $rest[0] == 0x1b { $keys.send(Key.new(:name<esc>)); $rest = Buf.new }
+            if $rest.elems == 1 and $rest[0] == 0x1b { $keys.send(Key.new(:name<esc>)); $rest = Buf.new }
             $keys.send($_) for @$found;
             $pending = Buf.new($rest.list);
         });

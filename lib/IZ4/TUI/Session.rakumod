@@ -82,7 +82,7 @@ class Session is export {
     # ------------------------------------------------------------ the welcome
 
     method !begin-welcome() {
-        return if not $!welcome and not $!demo and welcomed-before();
+        return if welcomed-before() and none($!welcome, $!demo);
         ready-the-welcome();
         $!welcome-began = now;
         mark-welcomed() unless $!demo;
@@ -230,7 +230,7 @@ class Session is export {
 
     method !see-if-the-change-is-read() {
         return unless $!reading;
-        return unless $!reading.status !~~ Planned;
+        return if $!reading.status ~~ Planned;
         my $read = $!reading;
         ($!reading, $!home.running) = (Nil, '');
         return $!home.say("? The change could not be read: {$read.cause.message}") if $read.status ~~ Broken;
@@ -328,7 +328,7 @@ class Session is export {
 
     method !see-if-the-work-is-done() {
         return unless $!work;
-        return unless $!work.status !~~ Planned;
+        return if $!work.status ~~ Planned;
         my @checks = $!work.status ~~ Kept ?? $!work.result.list !! ();
         my $about  = $!work-on;
         ($!work, $!work-on) = (Nil, '');
@@ -351,7 +351,7 @@ class Session is export {
         return unless $!demo;
         return if $!home.paused;
         return if $!welcome-began.defined;
-        self!to-scene($!scene + 1) if now - $!scene-at > DEMO-SCENE-SECS && $!scene < demo-scenes() - 1;
+        self!to-scene($!scene + 1) if now - $!scene-at > DEMO-SCENE-SECS and $!scene < demo-scenes() - 1;
     }
 
     method !to-scene(Int $k) {

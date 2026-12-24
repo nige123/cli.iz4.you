@@ -114,8 +114,8 @@ sub words-in(Str $text --> List) { $text.lc.comb(/ <[a..z0..9]> ** 4..* /).List 
 sub file-named-on(Str $line --> Str) { $line ~~ /^ '+++ ' ['b/']? (.+) $/ ?? ~$0 !! Str }
 
 sub is-a-changed-line(Str $line --> Bool) {
-    return False if $line.starts-with('---') || $line.starts-with('+++') || $line.starts-with('@@') || $line.starts-with('diff ') || $line.starts-with('index ');
-    $line.starts-with('+') || $line.starts-with('-');
+    return False if $line.starts-with(any('---', '+++', '@@', 'diff ', 'index '));
+    ?$line.starts-with(any('+', '-'));
 }
 
 #| Which of the project's promises a change touches, by their own words
@@ -300,7 +300,7 @@ sub install-hook(IO::Path $iz4, Bool :$force = False, Str :$hook = 'pre-push', S
         my $current = $file.slurp;
         return 'unchanged' if $current eq $text;
         X::IZ4.new(message => not-the-iz4-hook($file, $manual)).throw
-            unless $current.contains($mark) || $force;
+            if not $force and not $current.contains($mark);
         $file.spurt($text);
         $file.chmod(0o755);
         return 'updated';

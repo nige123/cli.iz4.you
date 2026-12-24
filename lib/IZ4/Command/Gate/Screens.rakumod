@@ -127,7 +127,7 @@ sub gate-pass-screen(%gate, Str :$what = THE-STAGED-CHANGE --> Screen) is export
     my $sc = Screen.new(:command<gate>, :context($what));
     $sc.lines(|the-pass-in-a-line(%gate, @unstaged, :$present));
     $sc.next([stage-and-gate-again(@unstaged)]) if @unstaged;
-    $sc.lines(|what-changed-in-words(%gate).map({ "  $_" })) if $present and (%gate<changes> or loud-protections(%gate));
+    $sc.lines(|what-changed-in-words(%gate).map({ "  $_" })) if $present and something-loud-changed(%gate);
     $sc.lines(|%gate<notes>.map({ pretty(a-note($_)) })) if %gate<notes>;
     $sc.doc = %gate;
     $sc;
@@ -138,9 +138,34 @@ sub gate-pass-screen(%gate, Str :$what = THE-STAGED-CHANGE --> Screen) is export
 sub one-line-says-it(%gate --> Bool) {
     return False unless %gate<outcome> eq 'pass';
     return False if (%gate<checks> // ()).grep({ .<outcome> ne 'passed' });
-    return False if %gate<touches> || (%gate<approval><status> // 'missing') ne 'missing' && (%gate<changes> || %gate<protections>);
-    return False if not %gate<vibe> and (%gate<changes> or loud-protections(%gate));
+    return False if %gate<touches>;
+    return False if a-yes-was-given(%gate) and something-changed(%gate);
+    return False if not %gate<vibe> and something-loud-changed(%gate);
     True;
+}
+
+sub a-yes-was-given(%gate --> Bool) { (%gate<approval><status> // 'missing') ne 'missing' }
+
+#| Whether the change touches a promise, or anything that protects one.
+sub something-changed(%gate --> Bool) {
+    return True if %gate<changes>;
+    ?%gate<protections>;
+}
+
+#| Whether the change touches a promise, or protects one in a way a person
+#| should hear about.
+sub something-loud-changed(%gate --> Bool) {
+    return True if %gate<changes>;
+    ?loud-protections(%gate);
+}
+
+#| Whether everything held: the gate passed, every check passed, and the
+#| file is not exploring.
+sub everything-held(%gate, @checks --> Bool) {
+    return False unless %gate<outcome> eq 'pass';
+    return False unless @checks;
+    return False if %gate<vibe>;
+    ?(@checks.all<outcome> eq 'passed');
 }
 
 #| An IZ4 or a protecting test edited but not staged was not judged: that
@@ -184,8 +209,7 @@ sub gate-screen(%gate, Str :$again, Str :$domain = '', :@order, Str :$what = THE
     $sc.steps(%gate<next>, :then($again)) if %gate<next>;
     # when every check held and nothing it promises changed, say so plainly, last
     my @checks = |(%gate<checks> // ());
-    $sc.note(all-held(+@checks))
-        if %gate<outcome> eq 'pass' && @checks && @checks.all<outcome> eq 'passed' && !%gate<vibe>;
+    $sc.note(all-held(+@checks)) if everything-held(%gate, @checks);
     $sc.doc = %gate;
     $sc;
 }

@@ -31,7 +31,7 @@ sub review-suggestions(IO::Path $path, Bool :$quiet = False --> Bool) is export 
     my $reply = try while-waiting(agent-is-looking(agent-short()),
                                   { agent-suggest($path.parent, current => $path.slurp) });
     without $reply {
-        say could-not-ask($!.message.lines.head) unless $quiet && !$!.message;
+        say could-not-ask($!.message.lines.head) if $!.message or not $quiet;
         return False;
     }
     show-suggestions(%$reply, $path);
@@ -89,7 +89,7 @@ sub pack-as-records(@pack --> Int) {
 #| time where a person is here to answer, and only listed where not.
 sub show-suggestions(%found, $path) {
     say-how-many-were-found(%found);
-    return say NOTHING-STOOD-OUT unless %found<strong> || %found<possible>;
+    return say NOTHING-STOOD-OUT if not %found<strong> and not %found<possible>;
     return list-the-candidates(%found, :there-is-an-iz4($path.defined)) if not $path.defined or not interactive();
     go-through-the-candidates(%found, $path);
 }

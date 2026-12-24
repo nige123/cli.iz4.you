@@ -29,7 +29,7 @@ sub status-command(Bool :$json = False, Bool :$checks = True, Bool :$no-checks =
 
     # the title first, so the screen begins with it; the tests report under it while they run and clear the line when done
     my $sc = Screen.new(:command<status>, :context("{display-name($path)}, {$standing.in-words}"));
-    unless $json || $brief {
+    if none($json, $brief) {
         say $sc.title-line;
         say '';
     }

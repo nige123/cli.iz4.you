@@ -170,7 +170,7 @@ sub install-entry-points(Bool $agents) {
     my $claudeish = $root.add('CLAUDE.md').e || $root.add('.claude').d;
     my @sections  = 'AGENTS.md', |(($agents === True || $claudeish) ?? 'CLAUDE.md' !! Empty);
     say pretty(installed($_, install-agent-section($root.add($_), :$root))) for @sections;
-    say pretty(installed(SKILL-PATH, install-skill(:$root))) if $agents === True || $root.add('.claude').d;
+    say pretty(installed(SKILL-PATH, install-skill(:$root))) if $agents === True or $root.add('.claude').d;
     CATCH { when X::IZ4 { note entry-points-not-installed(.message) } }
 }
 

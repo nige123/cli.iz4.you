@@ -171,6 +171,15 @@ sub sentences(Str $text --> List) is export {
     $text.trim.split(/ <?after <[.!?]> > \s+ <?before <[A..Z "']> > /).grep(*.chars).List
 }
 
+#| Whether the last sentence gives the reason for what comes before it:
+#| there is something before it, it sounds like a reason, and it is long
+#| enough to be one.
+sub the-last-sentence-is-the-reason(@before, Str $bare, Str $last --> Bool) {
+    return False unless @before;
+    return False unless $bare ~~ &reason-cue;
+    $last.words >= 4;
+}
+
 #| The reason folded into a candidate, if there is one.  Returns
 #| (claim, reason); reason is Str (undefined) when nothing was found.
 #| Two shapes are recognised, looking only at the last sentence: a
@@ -185,7 +194,7 @@ sub split-reason(Str $text --> List) is export {
     my @before    = @sentences[0 .. *-2];
     my $bare      = without-asides($last);
     with split-at-a-connective($bare, @before) { return $_ }
-    return (@before.join(' '), $last) if @before and $bare ~~ &reason-cue and $last.words >= 4;
+    return (@before.join(' '), $last) if the-last-sentence-is-the-reason(@before, $bare, $last);
     ($whole, Str);
 }
 

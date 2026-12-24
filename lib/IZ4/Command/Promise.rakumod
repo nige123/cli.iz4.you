@@ -100,7 +100,7 @@ sub withdraw-command(Str $which, Str :$file, Bool :$force = False, Bool :$keep-t
     # what cannot happen is said first, before anything is shown
     withdraw-invariant($path, $id) if is-foundation-id($id);   # refuses, saying why, and writes nothing
     my $present = check-doc($path).invariant($id).defined;
-    user-error(WITHDRAWING-NEEDS-A-PERSON) if $present and not $force and not interactive();
+    user-error(WITHDRAWING-NEEDS-A-PERSON) if $present and no-one-can-agree(:$force);
 
     head('withdraw', $id);
     mark-held($path);
@@ -110,7 +110,7 @@ sub withdraw-command(Str $which, Str :$file, Bool :$force = False, Bool :$keep-t
     my %tests  = $present ?? withdrawal-tests($path, check-doc($path), $id) !! %( remove => [], shared => [], unsaved => [] );
     my @remove = $keep-tests ?? () !! @(%tests<remove>);
     my @kept   = $keep-tests ?? @(%tests<remove>) !! ();
-    return 0 if not $force and $present and not agrees-to-withdraw($id, :$name, :@remove);
+    return 0 if $present and not withdrawing-is-agreed($id, :$name, :@remove, :$force);
 
     my $inv = withdraw-invariant($path, $id);
     say '';
@@ -125,6 +125,19 @@ sub withdraw-command(Str $which, Str :$file, Bool :$force = False, Bool :$keep-t
 }
 
 #| Say what goes with the promise, then ask.  True on a yes.
+#| Whether nobody is here to agree to a withdrawal: no --force, and no
+#| person at a terminal.
+sub no-one-can-agree(Bool :$force --> Bool) {
+    return False if $force;
+    not interactive();
+}
+
+#| Whether withdrawing goes ahead: --force says so, or the person agrees.
+sub withdrawing-is-agreed(Str $id, Str :$name!, :@remove, Bool :$force --> Bool) {
+    return True if $force;
+    agrees-to-withdraw($id, :$name, :@remove);
+}
+
 sub agrees-to-withdraw(Str $id, Str :$name!, :@remove --> Bool) {
     say retires-the-name($id, $name);
     say ITS-TESTS-GO-WITH-IT if @remove;

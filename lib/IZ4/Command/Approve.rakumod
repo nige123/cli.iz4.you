@@ -42,7 +42,7 @@ sub approve-command(Str :$base, Str :$candidate, Str :$sign, Str :$by, Str :$out
 
     # who signs, found for them: said outright, last time's, or the key of theirs the gate here already trusts
     my %signer = $sign.defined ?? %( key => home-path($sign), by => $by, found => 'as you said' ) !! find-signer($root);
-    user-error(no-key-at(%signer<key>)) if %signer && !%signer<key>.f;
+    user-error(no-key-at(%signer<key>)) if %signer and not %signer<key>.f;
 
     return %EXIT-CODE<agreement-required> unless the-person-says-yes-to-each($root, %gate, @items);
     record-the-yes($root, %gate, %signer, :$by, :$out, :$note);
@@ -180,8 +180,8 @@ sub the-answer-about(IO::Path $root, %gate, %item, Int :$tries = 0) {
         show-the-whole-change($root, %gate, %item);
         return the-answer-about($root, %gate, %item, :$tries);
     }
-    return True  if $answer.starts-with('y') or $answer.starts-with('a');
-    return False if $answer.starts-with('n') or $answer.starts-with('r') or $answer.starts-with('v');
+    return True  if $answer.starts-with(any(<y a>));
+    return False if $answer.starts-with(any(<n r v>));
     return Bool  if $tries + 1 >= 3;
     say SAY-Y-N-OR-S;
     the-answer-about($root, %gate, %item, :tries($tries + 1));

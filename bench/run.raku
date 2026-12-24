@@ -143,11 +143,17 @@ sub play(IO::Path $repo, IO::Path $dir, @steps, Str $mode, %keys, IO::Path :$see
     @actions;
 }
 
+#| Whether the scenario has an IZ4 and a seed to keep its promises from.
+sub starts-from-a-seed(IO::Path $repo, $seed --> Bool) {
+    return False unless $repo.add('IZ4').e;
+    $seed.defined;
+}
+
 #| The scenario's files laid over the repository, and staged.
 sub overlay-the-files(IO::Path $repo, IO::Path $dir, %step, Str $mode, IO::Path :$seed) {
     my %seed-governance = $seed.defined && $seed.add('IZ4').e ?? governance-of($seed.add('IZ4').slurp) !! %();
     copy-tree($dir.add(%step<from> // 'files'), $repo);
-    keep-the-promises-exploring($repo, $seed, %seed-governance) if $mode eq 'vibe' and $repo.add('IZ4').e and $seed.defined;
+    keep-the-promises-exploring($repo, $seed, %seed-governance) if $mode eq 'vibe' and starts-from-a-seed($repo, $seed);
     git($repo, 'add', '-A');
 }
 

@@ -52,7 +52,7 @@ my @NOT-TEST-EXT = <md markdown txt rst adoc org html htm pdf json yml yaml toml
 sub is-test-path(Str $rel --> Bool) is export {
     my @parts = $rel.split('/');
     return False if @parts > 8;
-    return False if so @parts.head(*-1).first({ $_ eq any(@SKIP-DIRS) || $_.starts-with('.') });
+    return False if so @parts.head(*-1).first({ $_ eq any(@SKIP-DIRS) or $_.starts-with('.') });
     return False if @parts.tail.starts-with('.');
     return False if so @parts.tail.IO.extension.lc eq any(@NOT-TEST-EXT);
     so @parts.head(*-1).first({ $_ eq any(@TEST-DIRS) }) || so(@parts.tail ~~ &test-file-name);
@@ -155,9 +155,22 @@ sub file-language(IO::Path $f --> Str) is export {
     return Str unless %by-ext{$ext}:exists;
     if $ext eq 't' {
         my $head = (try $f.slurp) // '';
-        return 'raku' if $head.contains('use v6') or $head.contains('use Test;') and not $head.contains('Test::More');
+        return 'raku' if is-a-raku-test($head);
     }
     %by-ext{$ext};
+}
+
+#| Whether a .t file is Raku: it says 'use v6', or uses Test without Perl's
+#| Test::More.
+sub is-a-raku-test(Str $head --> Bool) {
+    return True if $head.contains('use v6');
+    return False unless $head.contains('use Test;');
+    not $head.contains('Test::More');
+}
+
+#| Whether any of these files is at the top of the project.
+sub holds-any-of(IO::Path $root, @names --> Bool) {
+    @names.first({ $root.add($_).e }).defined;
 }
 
 sub detect-language(IO::Path $root --> Str) is export {
@@ -172,10 +185,10 @@ sub detect-language(IO::Path $root --> Str) is export {
     return %top.max(*.value).key if %top;
     return %seen.max(*.value).key if %seen;
     return 'raku'       if $root.add('META6.json').e;
-    return 'perl'       if $root.add('cpanfile').e or $root.add('Makefile.PL').e or $root.add('dist.ini').e;
+    return 'perl'       if $root.&holds-any-of(<cpanfile Makefile.PL dist.ini>);
     return 'go'         if $root.add('go.mod').e;
     return 'rust'       if $root.add('Cargo.toml').e;
-    return 'python'     if $root.add('pyproject.toml').e or $root.add('setup.py').e or $root.add('requirements.txt').e;
+    return 'python'     if $root.&holds-any-of(<pyproject.toml setup.py requirements.txt>);
     return 'ruby'       if $root.add('Gemfile').e;
     if $root.add('package.json').e {
         return $root.add('tsconfig.json').e ?? 'typescript' !! 'javascript';

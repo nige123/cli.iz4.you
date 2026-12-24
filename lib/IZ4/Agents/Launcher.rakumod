@@ -281,6 +281,18 @@ sub launcher-owner-dir(--> IO::Path) is export {
     @dirs.first({ launcher-marker($_).e });
 }
 
+#| Whether the 321 found on PATH is the one iz4 put in $bin-dir.
+sub is-ours-on-path($found, IO::Path $target, Bool :$ours --> Bool) {
+    return False unless $ours;
+    $found.IO.resolve.Str eq $target.resolve.Str;
+}
+
+#| Whether a file, or a link to nothing, already stands at a path.
+sub something-is-at(IO::Path $path --> Bool) {
+    return True if $path.e;
+    $path.l;
+}
+
 #| Install or update 321 into $bin-dir from the latest release.  Returns
 #| a hash with state: 'installed', 'updated', 'current', 'skipped' (a 321
 #| not ours is on PATH) or 'failed', and a note.
@@ -289,12 +301,12 @@ sub launcher-install(IO::Path :$bin-dir!, Bool :$check = False --> Hash) is expo
     my $ours = launcher-marker($bin-dir).e;
     with launcher-binary() {
         return %( state => 'skipped', note => already-installed($_) )
-            unless $ours && $_.IO.resolve.Str eq $target.resolve.Str;
+            unless is-ours-on-path($_, $target, :$ours);
     }
     # A file named 321 that iz4 did not put there is somebody else's, even
     # when it is not a 321 this runtime can use: it is never replaced.
     return %( state => 'skipped', note => not-our-launcher($target) )
-        if ($target.e or $target.l) and not $ours;
+        if something-is-at($target) and not $ours;
     my $asset = launcher-asset() // return %( state => 'failed', note => none-published-for($*KERNEL.name, $*KERNEL.hardware) );
     my $tag = launcher-latest-tag() // return %( state => 'failed', note => no-latest-release(LAUNCHER-RELEASES) );
     my $have = $target.e ?? launcher-version($target.Str) !! '';

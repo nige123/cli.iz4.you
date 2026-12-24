@@ -121,8 +121,15 @@ sub draw-promise-row(Canvas $cv, Home $home, ShownPromise $p, Bool $lensed, Int 
     draw-result($cv, $home, $p, $r);
 }
 
+#| Whether the promise's test is running now, alone or with the rest.
+sub its-test-is-running(Home $home, ShownPromise $p --> Bool) {
+    return False unless $home.running;
+    return False unless $p.has-test;
+    ?($home.running eq $p.test | '*');
+}
+
 sub draw-result(Canvas $cv, Home $home, ShownPromise $p, Int $r) {
-    return $cv.put($r, $cv.cols - 3, '◉', 'amber') if $home.running and $p.has-test and $home.running eq $p.test | '*';
+    return $cv.put($r, $cv.cols - 3, '◉', 'amber') if its-test-is-running($home, $p);
     my ($glyph, $style) = |RESULT-LOOK{$p.mark};
     $cv.put($r, $cv.cols - 3, $glyph, $style);
 }

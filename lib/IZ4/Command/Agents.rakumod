@@ -68,7 +68,7 @@ sub agent-install-command(Bool :$claude = False, Bool :$skill = False, Bool :$ho
     my $wire-hooks = $hooks // ($strict || $by-default);
     say ADVISORY-BY-DEFAULT if $by-default;
 
-    say-whose-job-hooks-are($root) if not $wire-hooks and not $hooks.defined and not $driver.defined;
+    say-whose-job-hooks-are($root) if none($wire-hooks, $hooks.defined, $driver.defined);
     my $wired = $wire-hooks ?? wire-the-hooks($driver, $root, :$strict) !! True;
     say '';
     say only-encourage(:hooks-wired($wire-hooks && $driver.defined));

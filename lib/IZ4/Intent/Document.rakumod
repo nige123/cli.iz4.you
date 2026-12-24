@@ -596,7 +596,8 @@ sub numbered-label(Str $label --> Bool) is export { so $label ~~ /^ \d+ [ \s* '-
 #| A name as the earlier clauses form wrote it, made whole under the
 #| domain: Git history still shows those names, and they stay retired.
 sub clauses-identity(Str $name, Str $domain --> Str) is export {
-    return $name if is-foundation-id($name) or $name.ends-with('.' ~ $domain) or $name.ends-with('.' ~ FOUNDATION-NAMESPACE);
+    return $name if is-foundation-id($name);
+    return $name if $name.ends-with(any(".$domain", '.' ~ FOUNDATION-NAMESPACE));
     $name ~ '.' ~ $domain;
 }
 

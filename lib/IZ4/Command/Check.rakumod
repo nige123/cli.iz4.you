@@ -110,8 +110,8 @@ sub evidence-for-each(IZ4::Intent::Document $doc, IO::Path $path --> List) {
     my @drafted    = those-with('drafted');
     my @none       = those-with('none');
     my $named      = +%state.values.grep(* eq 'named');
-    return (tick(every-one-named($named, $count)),)
-        unless @none || @scaffolded || @drafted;
+    my @still-to-write = |@none, |@scaffolded, |@drafted;
+    return (tick(every-one-named($named, $count)),) unless @still-to-write;
 
     (|(only-a-scaffold(@scaffolded, %files) if @scaffolded),
      |(only-a-draft(@drafted, %files)       if @drafted),

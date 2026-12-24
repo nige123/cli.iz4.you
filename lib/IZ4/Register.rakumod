@@ -128,8 +128,8 @@ sub github-workflow(--> Str) is export {
 
 sub repo-root(IO::Path $iz4 --> IO::Path) {
     my ($rc, $out, $) = git($iz4, 'rev-parse', '--show-toplevel');
-    register-error(NO-REPOSITORY-FOR-GITHUB)
-        unless $rc == 0 && $out.trim;
+    register-error(NO-REPOSITORY-FOR-GITHUB) unless $rc == 0;
+    register-error(NO-REPOSITORY-FOR-GITHUB) if $out.trim eq '';
     $out.trim.IO;
 }
 
@@ -177,8 +177,8 @@ sub register-error(Str $message) { X::IZ4.new(:$message).throw }
 sub collect-report(IO::Path $iz4, Str :$release, Str :$run-id --> Hash) is export {
     my ($rc, $out, $) = git($iz4, 'rev-parse', 'HEAD');
     my $revision = $out.trim;
-    register-error(EVIDENCE-NEEDS-A-REVISION)
-        unless $rc == 0 && $revision ~~ /^ <[0..9 a..f]> ** 40 $/;
+    register-error(EVIDENCE-NEEDS-A-REVISION) unless $rc == 0;
+    register-error(EVIDENCE-NEEDS-A-REVISION) unless $revision ~~ /^ <[0..9 a..f]> ** 40 $/;
 
     my %declaration = present => $iz4.f;
     my %checks;

@@ -8,6 +8,12 @@ use IZ4::Agents::Launcher;
 use IZ4::CLI::Talk;
 use IZ4::CLI::Words;
 
+#| Whether a command that may change the intent did change it.
+sub the-intent-changed(Str $before, Bool :$intent --> Bool) {
+    return False unless $intent;
+    intent-changed-since($before);
+}
+
 #| Run a command's body and leave with its exit code.  A mistake a person
 #| can put right is said in one line and exits 1.  A command that changes
 #| intent (:intent) is followed, when it worked and really changed
@@ -17,7 +23,7 @@ sub attempt(&body, Bool :$intent = False) is export {
     my $before = $intent ?? intent-digest() !! '';
 
     my $rc = body() // 0;
-    make-sure-of-enforcement() if $intent and $rc == 0 and intent-changed-since($before);
+    make-sure-of-enforcement() if $rc == 0 and the-intent-changed($before, :$intent);
     exit $rc;
 
     CATCH {
@@ -105,6 +111,8 @@ sub say-inactive(Str $why) {
 #| Wiring that was already in place and stayed so is nothing to tell a person.
 sub nothing-new-was-wired(%result --> Bool) {
     my @harnesses = @(%result<report><harnesses> // []).grep(*.<detected>);
-    return False unless %result<driver><state> eq 'ready' && %result<active> && @harnesses;
+    return False unless %result<driver><state> eq 'ready';
+    return False unless %result<active>;
+    return False unless @harnesses;
     !@harnesses.grep({ (.<action> // '') ne 'unchanged' || (.<error> // '') ne '' });
 }

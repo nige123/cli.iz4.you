@@ -48,7 +48,7 @@ sub gate-command(Str :$base, Str :$candidate, Bool :$enforce, Bool :$json, Bool 
                            :progress($json || ($brief && !$*OUT.t) ?? Callable !! check-progress()));
         CATCH { default { $failure = $_ } }
     }
-    note-unseen($root, %result) if %result && !$candidate.defined;
+    note-unseen($root, %result) if %result and not $candidate.defined;
     return say-it-could-not-run($failure.message, :$enforce, :$json) with $failure;
 
     given form-of(:$json, :$brief) {
@@ -79,6 +79,15 @@ sub say-it-could-not-run(Str $why, Bool :$enforce, Bool :$json --> Int) {
 
 #| As a commit hook: silent when nothing needs a person, short when
 #| something does.
+#| Whether a person is at the terminal and the hook asks them next, so
+#| 'iz4 approve' shows the change once, not twice.
+sub approve-shows-it-next(%result, Bool :$asks-next --> Bool) {
+    return False unless $asks-next;
+    return False unless %result<outcome> eq any(<agreement-required blocked>);
+    return False unless $*ERR.t;
+    '/dev/tty'.IO.r;
+}
+
 sub say-it-as-a-hook(%result, IO::Path $root, Bool :$asks-next) {
     # nothing for a person to do, so nothing is said, unless something is worth a line
     if %result<outcome> eq 'pass' {
@@ -86,8 +95,7 @@ sub say-it-as-a-hook(%result, IO::Path $root, Bool :$asks-next) {
         say $line if $line ne '';
         return;
     }
-    # a person is at the terminal and the hook asks them next: 'iz4 approve' shows the change once
-    return if $asks-next and %result<outcome> eq any(<agreement-required blocked>) and $*ERR.t and '/dev/tty'.IO.r;
+    return if approve-shows-it-next(%result, :$asks-next);
     print hold-screen(%result, (try check-doc($root.add(ROOT-NAME)))).screen;
 }
 

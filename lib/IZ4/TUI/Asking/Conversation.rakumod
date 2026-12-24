@@ -67,13 +67,21 @@ class Conversation is export {
         self!see-if-the-coach-is-done;
     }
 
+    #| Whether what was said is words for the card: something was said, to
+    #| a question about the promise itself, not a yes or a no.
+    method !is-words-for-the-card(Str $said --> Bool) {
+        return False if $said eq '';
+        return False if $!yes-or-no;
+        ?($!stage eq any(<when always protects>));
+    }
+
     #| The person's answer, typed and sent with enter.
     method answer() {
         return unless self.waits-for-the-person;
         my $said = $!typed;
         @!told.push: ['you', $said eq '' ?? '(enter)' !! $said];
         ($!typed, $!question) = ('', '');
-        %!words-for{$!stage} = $said if $said ne '' and not $!yes-or-no and $!stage eq any(<when always protects>);
+        %!words-for{$!stage} = $said if self!is-words-for-the-card($said);
         return self!name-it($said) if $!stage eq 'name';
         $!answers.send($said);
     }
@@ -108,12 +116,14 @@ class Conversation is export {
     #| its own.  Those lines become the question.
     method !take-the-question-from-what-was-told() {
         my @said;
-        @said.unshift(@!told.pop[1]) while @!told && @!told.tail[0] eq 'coach';
+        @said.unshift(@!told.pop[1]) while @!told and @!told.tail[0] eq 'coach';
         $!question = @said.join(' ') || THINKING;
     }
 
     method !see-if-the-coach-is-done() {
-        return unless $!coaching && $!coaching.status !~~ Planned && !$!asked.poll.defined;
+        return unless $!coaching;
+        return if $!coaching.status ~~ Planned;
+        return if $!asked.poll.defined;
         my $promise = $!coaching;
         $!coaching = Nil;
         return self!over(the-asking-stopped($promise.cause.message)) if $promise.status ~~ Broken;

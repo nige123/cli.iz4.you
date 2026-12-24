@@ -88,12 +88,20 @@ sub with-unix-line-ends(@bytes --> List) {
 
 sub with-one-final-newline(@bytes --> List) {
     my @out = @bytes;
-    @out.pop while @out.elems && @out.tail == 0x0A;
+    @out.pop while @out.elems and @out.tail == 0x0A;
     @out.push(0x0A);
     @out.List;
 }
 
 # ---------------------------------------------------------------- discovery
+
+#| Whether a step up went nowhere: it is the top, it was seen before, or
+#| the path is no shorter.
+sub going-up-went-nowhere(Str $up, Str $here, %seen --> Bool) {
+    return True if $up eq $here;
+    return True if %seen{$up};
+    $up.chars >= $here.chars;
+}
 
 #| Walk upward from $start looking for a root IZ4 file.
 sub find-root(IO::Path $start = $*CWD --> IO::Path) is export {
@@ -110,7 +118,7 @@ sub find-root(IO::Path $start = $*CWD --> IO::Path) is export {
         %seen{$here} = True;
         my $parent = $dir.parent;
         my $up = $parent.Str;
-        return Nil if $up eq $here or %seen{$up} or $up.chars >= $here.chars;
+        return Nil if going-up-went-nowhere($up, $here, %seen);
         $dir = $parent;
     }
     Nil;
@@ -184,10 +192,16 @@ sub with-foundation(IZ4::Intent::Document $doc, @source --> List) {
 }
 
 #| An opening comment as an earlier version wrote it, brought up to date.
+#| Whether the three old lines begin at line $i.
+sub the-old-lines-begin-at(@lines, Int $i, @old --> Bool) {
+    return False unless $i + 2 < @lines;
+    @lines[$i .. $i + 2] eqv @old[0 .. 2];
+}
+
 sub replace-an-old-opening-comment(@lines, @old) {
     for @lines.kv -> $i, $line {
         @lines[$i .. $i + 2] = INHERITANCE-COMMENT.lines
-            if $line eq @old[0] and $i + 2 < @lines and @lines[$i + 1] eq @old[1] and @lines[$i + 2] eq @old[2];
+            if the-old-lines-begin-at(@lines, $i, @old);
     }
 }
 
@@ -247,9 +261,17 @@ sub with-the-foundation-at(Int $at, @lines, %drop --> List) {
     @out.List;
 }
 
+sub the-last-is-blank(@lines --> Bool) {
+    return False unless @lines;
+    @lines.tail eq '';
+}
+
 sub without-doubled-blank-lines(@lines --> List) {
     my @tidy;
-    for @lines -> $line { @tidy.push($line) unless $line eq '' && @tidy && @tidy.tail eq '' }
+    for @lines -> $line {
+        next if $line eq '' and the-last-is-blank(@tidy);
+        @tidy.push($line);
+    }
     @tidy.pop while @tidy and @tidy.tail eq '';
     @tidy;
 }
@@ -292,6 +314,15 @@ constant EXAMPLES is export = q:to/END/;
 
 # ---------------------------------------------------------- governance
 
+#| Whether the file, read again, gives the invariant the governance just
+#| written.
+sub it-reads-back($got, Str $id, $change --> Bool) {
+    return False unless $got.ok;
+    my $invariant = $got.invariant($id);
+    return False without $invariant;
+    $invariant.change eq $change;
+}
+
 #| Set what one promise's words require to change, and with it what is
 #| checked: 'exploring' (no approval; linked tests warn) or 'established'
 #| (signed human approval; linked tests block).  Only the two governance
@@ -318,7 +349,7 @@ sub set-governance(IO::Path $path, Str $id, Str $stage where 'exploring' | 'esta
     my $was = $path.slurp;
     $path.spurt(@lines.join("\n") ~ "\n");
     my $got = cards-of($path);
-    unless $got.ok && $got.invariant($id).defined && $got.invariant($id).change eq $change {
+    unless it-reads-back($got, $id, $change) {
         $path.spurt($was);
         user-error(governance-would-not-read-back($id));
     }
@@ -509,6 +540,15 @@ sub tests-naming(IO::Path $root, Str $id --> List) is export {
     test-files($root).grep({ (try .slurp) andthen names-identity($_, $id) }).map(*.relative($root)).List;
 }
 
+#| Whether Git holds a file as it is: tracked, and nothing changed in it.
+sub git-holds-it-as-it-is(IO::Path $path, Str $rel --> Bool) {
+    my ($tracked) = git($path, 'ls-files', '--error-unmatch', '--', $rel);
+    return False unless $tracked == 0;
+    my ($rc, $changed, $) = git($path, 'status', '--porcelain', '--', $rel);
+    return False unless $rc == 0;
+    $changed.trim eq '';
+}
+
 #| What withdrawing invariant $id means for the tests that name it,
 #| decided before anything is touched.  $doc is the document as it is
 #| now, with the invariant still in it.  A hash of three lists:
@@ -532,10 +572,8 @@ sub withdrawal-tests(IO::Path $path, IZ4::Intent::Document $doc, Str $id --> Has
         my $text = (try $root.add($rel).slurp) // '';
         my @also = @others.grep({ names-identity($text, $_) });
         if @also { @shared.push: ($rel.Str, @also.List); next }
-        my ($tracked) = git($path, 'ls-files', '--error-unmatch', '--', $rel.Str);
-        my ($rc, $changed, $) = git($path, 'status', '--porcelain', '--', $rel.Str);
-        if $tracked == 0 and $rc == 0 and $changed.trim eq '' { @remove.push($rel.Str) }
-        else { @unsaved.push($rel.Str) }
+        if git-holds-it-as-it-is($path, $rel.Str) { @remove.push($rel.Str) }
+        else                                     { @unsaved.push($rel.Str) }
     }
     %( remove => @remove, shared => @shared, unsaved => @unsaved );
 }

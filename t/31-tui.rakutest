@@ -367,7 +367,7 @@ if have-git() {
 }
 
 sub wait-for-a-question(Conversation $talk) {
-    for ^400 { $talk.take-what-was-said; last if $talk.waits-for-the-person || $talk.is-over; sleep 0.025 }
+    for ^400 { $talk.take-what-was-said; last if $talk.waits-for-the-person or $talk.is-over; sleep 0.025 }
 }
 
 sub answer-when-asked(Conversation $talk, Str $said) {

@@ -105,12 +105,19 @@ sub install-agent-section(IO::Path $target, IO::Path :$root! --> Str) is export 
         return 'installed';
     }
     agent-error(malformed-markers($target.basename, MARK-TAG, +@s, +@e))
-        unless @s == 1 && @e == 1 && @s[0] < @e[0];
+        unless the-markers-pair-up(@s, @e);
     my @current = @lines[@s[0] .. @e[0]];
     return 'unchanged' if @current.join("\n") eq $block;
     @lines.splice(@s[0], @e[0] - @s[0] + 1, $block.lines);
     $target.spurt(@lines.join("\n") ~ "\n");
     'updated';
+}
+
+#| Whether a file has one start marker and one end marker, in that order.
+sub the-markers-pair-up(@s, @e --> Bool) {
+    return False unless @s == 1;
+    return False unless @e == 1;
+    @s[0] < @e[0];
 }
 
 #| 'no file' | 'absent' | 'malformed' | 'stale' | 'current'
@@ -120,9 +127,7 @@ sub section-status(IO::Path $target --> Str) is export {
     my ($s, $e) = marker-lines(@lines);   # scalars, not (@s, @e) := : Raku++ 3.26 flattens that binding
     my @s = @$s; my @e = @$e;
     return 'absent'    if not @s and not @e;
-    return 'malformed' unless @s == 1;
-    return 'malformed' unless @e == 1;
-    return 'malformed' unless @s[0] < @e[0];
+    return 'malformed' unless the-markers-pair-up(@s, @e);
     @lines[@s[0] .. @e[0]].join("\n") eq managed-block() ?? 'current' !! 'stale';
 }
 
