@@ -11,8 +11,7 @@ unit module IZ4::Gate;
 #|   commitments   IS FOR WHAT, IS FOR WHO, one of the project's own
 #|                 promises added, revised or removed, what a change to
 #|                 one requires raised or lowered, the foundation altered,
-#|                 the file invalid or gone, a retired name reused, or a
-#|                 file going back to an earlier form.
+#|                 the file invalid or gone, or a retired name reused.
 #|   protections   a test naming an invariant removed, no longer naming
 #|                 it, or carrying a new skip marker
 #|   checks        the tests naming invariants, run from the candidate
@@ -73,8 +72,8 @@ constant SIGN-NAMESPACE  is export = 'iz4-approval';
 constant %EXIT-CODE is export = (pass => 0, error => 1, 'agreement-required' => 2, blocked => 3, unassessed => 4);
 constant @REJECTS   is export = <agreement-required blocked unassessed error>;
 
-constant @BLOCKING-KINDS  = <invalid foundation reused-name format-regressed>;
-constant @AGREEMENT-KINDS = <purpose people added revised removed removed-file named format-migrated reach-added protection>;
+constant @BLOCKING-KINDS  = <invalid foundation reused-name>;
+constant @AGREEMENT-KINDS = <purpose people added revised removed removed-file named reach-added protection>;
 constant @PROTECTION-AGREEMENT-KINDS = <protection-removed protection-unlinked protection-weakened protection-rewritten>;
 #| Protection changes that ask nobody: a tidy, or checks added with every
 #| existing line kept.  They are reported, never put to a person.
@@ -309,7 +308,7 @@ sub correspondence(IZ4::Intent::Document $base, IZ4::Intent::Document $cand --> 
 #| What the candidate IZ4 commits to that the base did not, or no longer
 #| does.  Each change is a hash with a kind, the invariant's identity and
 #| the exact before/after wording.  Blocking kinds (invalid, foundation,
-#| reused-name, format-regressed) are never approvable; the others need a
+#| reused-name) are never approvable; the others need a
 #| person's agreement.
 sub commitment-changes(IZ4::Intent::Document $was, IZ4::Intent::Document $cand, Str :$base-source = '' --> List) is export {
     my @changes;
@@ -317,34 +316,13 @@ sub commitment-changes(IZ4::Intent::Document $was, IZ4::Intent::Document $cand, 
         @changes.push: %( kind => 'removed-file', detail => phrase('gate.the-iz4-is-gone') ) if $was.defined;
         return @changes;
     }
-    # A file only moves forward.  Going back from cards is never agreed to.
-    # Arriving at cards from a form nothing here reads is one change a person
-    # agrees to, and every promise is put to them, as there is no before to
-    # compare it with.
-    if $was.defined and ($was.form, $cand.form) eqv ('card', 'earlier') {
-        @changes.push: %( kind   => 'format-regressed',
-                          detail => phrase('gate.back-to-an-earlier-form') );
-        return @changes;
-    }
-    my $migrating = $was.defined && $was.form eq 'earlier' && $cand.form eq 'card';
-    my $base = $migrating ?? IZ4::Intent::Document !! $was;
-    @changes.push: the-move-to-cards() if $migrating and $cand.foundation-intact;
     @changes.push: %( kind => 'invalid', detail => $cand.errors.map(*.Str).join('; ') ) unless $cand.ok;
     @changes.push: %( kind => 'foundation', detail => $cand.foundation-status ) unless $cand.foundation-intact;
-    @changes.append: changes-of-purpose-and-people($base, $cand);
-    @changes.append: changes-to-the-invariants($base, $cand);
+    @changes.append: changes-of-purpose-and-people($was, $cand);
+    @changes.append: changes-to-the-invariants($was, $cand);
     @changes;
 }
 
-sub the-move-to-cards(--> Hash) {
-    %(
-        kind   => 'format-migrated',
-        title  => phrase('gate.the-move-to-cards'),
-        before => phrase('gate.an-unread-earlier-form'),
-        after  => as-foundation-cards(foundation-ids(), FOUNDATION-CARD-DIGEST.substr(0, SHORT-ID)),
-        detail => phrase('gate.every-promise-is-new'),
-    );
-}
 
 sub changes-of-purpose-and-people($base, $cand --> List) {
     my @changes;
@@ -795,11 +773,10 @@ sub lines-for-a-change(%c --> List) {
         when 'added'           { lines-for-an-addition(%c) }
         when 'revised'         { lines-for-a-revision(%c) }
         when 'removed'         { (phrase('gate.removed-line', promise => shown(%c<id>), was => %c<before>),) }
-        when 'format-migrated' { (%c<title>, phrase('gate.before-line', was => %c<before>), phrase('gate.after-line', now => %c<after>), "  {%c<detail>}") }
         when 'removed-file'    { (phrase('gate.the-iz4-is-removed'),) }
         when 'invalid'         { (phrase('gate.does-not-parse', why => %c<detail>),) }
         when 'foundation'      { (phrase('gate.to-put-right', what => %c<detail>), phrase('gate.no-project-can-change-it')) }
-        when 'reused-name' | 'format-regressed' { (phrase('gate.to-put-right', what => %c<detail>),) }
+        when 'reused-name' { (phrase('gate.to-put-right', what => %c<detail>),) }
         default                { () }
     }
 }
@@ -1076,8 +1053,6 @@ class Governance {
     #| What governs one change.  A change to the whole file (its purpose,
     #| its people, its form) follows the file.
     method level-of(%change --> Str) {
-        # a base nothing here reads may have promised anything: its candidate cannot lower that by moving to cards
-        return 'solid' if $!base.defined and $!base.form eq 'earlier';
         return self.of-the-file unless %change<id>.defined;
         # a promise new to the base is held to what its own card asks: an established one waits for a yes
         my $new-to-the-base = %change<kind> eq 'added' && self!reads($!candidate)
@@ -1370,7 +1345,6 @@ sub steps-that-unblock(@changes, @checks --> List) {
     @next.push: 'iz4 foundation restore' if changed('foundation');
     @next.push: 'iz4 check' if changed('invalid');
     @next.push: phrase('gate.a-name-never-used')  if changed('reused-name');
-    @next.push: phrase('gate.keep-the-card-form') if changed('format-regressed');
     # a failing test is never a reason to send anyone to approve: the promise stands as written until a person changes it
     @next.push: make-the-test-pass(.<file>, .<invariants>) for @checks.grep({ .<outcome> eq 'failed' }).head(1);
     @next.List;

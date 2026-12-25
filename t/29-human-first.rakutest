@@ -209,7 +209,7 @@ else { skip 'no Rakudo here', 1 }
     is $inv.text, 'the human remains in control', 'its ALWAYS is the pack\'s, word for word';
     is $inv.reach, 'an agent acts, or is about to act, on a person\'s behalf', 'and its WHEN';
     is $inv.because, 'a person\'s say over what is done in their name', 'and its PROTECTS';
-    is $inv.protection, 'vibe', 'it arrives exploring: the owner establishes it, never the tool';
+    ok $inv.exploring, 'it arrives exploring: the owner establishes it, never the tool';
     is +$doc.invariants.grep({ (.kind // '') eq 'PROMISE' }), 1, 'one promise was added, not the pack';
 
     ($rc, $out, $err) = iz4($d, 'add', 'from', 'sovereignty', 'human-in-control', :%env);

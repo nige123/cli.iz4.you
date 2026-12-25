@@ -44,12 +44,6 @@ my %in-english =
     'help.has-more-than-one-form' =>
         'iz4 {asked} has more than one form:',
 
-    'help.update-is-now' =>
-        '\'iz4 update\' is now: iz4 upgrade' ~ "\n" ~ '',
-
-    'help.no-more-migrate' =>
-        'iz4 no longer moves a file between forms: iz4 0.37.0 is the last that does.' ~ "\n" ~ '',
-
     'help.no-such-command' =>
         'There is no iz4 command \'{asked}\'.{hint}' ~ "\n" ~ '\'iz4 help\' lists the commands.' ~ "\n" ~ '',
 

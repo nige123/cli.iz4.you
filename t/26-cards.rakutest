@@ -269,23 +269,6 @@ for ('three-clause', $WHERE-FORM), ('named', $NAMED-FORM) -> ($form, $text) {
     isnt check-doc($mistake).form, 'earlier', 'a card file with a mistake in it is a card file, told about its mistake';
 }
 
-# the move itself, reviewed: an earlier form in the base, cards in the change
-{
-    my $old = IZ4::Intent::Document.parse($WHERE-FORM);
-    my $new = IZ4::Intent::Document.parse(card-file($PRIVATE).slurp);
-    my @c = commitment-changes($old, $new);
-    ok @c.first({ .<kind> eq 'format-migrated' }).defined, 'the gate sees the move to cards';
-    ok @c.first({ .<kind> eq 'added' && .<id> eq "private-stays-private.$NS" }).defined, 'and shows every promise, as this iz4 cannot compare it with the base';
-    ok needs-agreement(%( changes => @c, protections => [] )), "so it needs a person's agreement";
-    ok !is-blocked(%( changes => @c, protections => [] )), 'and is not blocked';
-    like proposal-lines(%( changes => @c, protections => [] )).join("\n"), /'moves to promise cards'/, 'in words a person reads';
-    my $free = IZ4::Intent::Document.parse(card-file(card("private-stays-private.$NS", 'Private stays private.', :exploring)).slurp);
-    ok needs-agreement(%( changes => commitment-changes($old, $free), protections => [] )), 'even when the cards say exploring: the move cannot lower what is asked of it';
-    my @back = commitment-changes($new, $old);
-    ok @back.first({ .<kind> eq 'format-regressed' }).defined, 'going back to an earlier form is seen';
-    ok is-blocked(%( changes => @back, protections => [] )), 'and blocked';
-}
-
 # a WHEN changing is a revision, and shown with before and after
 {
     my $a = card-file($PRIVATE);
@@ -337,17 +320,6 @@ for ('three-clause', $WHERE-FORM), ('named', $NAMED-FORM) -> ($form, $text) {
     my %hf = FOUNDATION-CARD.first({ .<id> eq 'humans-first.iz4.you' });
     is %disc<invariants>.first({ .<id> eq 'humans-first.iz4.you' })<digest>, sha256-text(canonical-card(%hf<id>, %hf<when>, %hf<always>.list, %hf<protects>.list)),
         'and the foundation by its card';
-}
-
-# the commands that moved a file between forms are gone, and say so
-{
-    my $d = temp-dir;
-    my $p = $d.add('IZ4');
-    $p.spurt($WHERE-FORM);
-    my ($rc, $out, $err) = iz4($d, 'migrate');
-    isnt $rc, 0, 'iz4 migrate is gone';
-    like $out ~ $err, /'0.37.0'/, 'and points to the last iz4 that had it';
-    is $p.slurp, $WHERE-FORM, 'writing nothing';
 }
 
 done-testing;

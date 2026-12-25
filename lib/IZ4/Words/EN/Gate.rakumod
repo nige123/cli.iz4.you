@@ -41,18 +41,6 @@ my %in-english =
     'gate.it-has-no-name' =>
         'it has no name yet',
 
-    'gate.back-to-an-earlier-form' =>
-        'the candidate goes back to an earlier form; the base states each promise as a card (WHEN, ALWAYS, PROTECTS, CHANGES REQUIRE, CHECKED WITH), and a file only moves forward',
-
-    'gate.the-move-to-cards' =>
-        'The IZ4 moves to promise cards: WHEN, ALWAYS, PROTECTS, CHANGES REQUIRE and CHECKED WITH',
-
-    'gate.an-unread-earlier-form' =>
-        'an earlier form, which this iz4 does not read',
-
-    'gate.every-promise-is-new' =>
-        'so every promise below shows as added: compare them with the file in the base, as this iz4 cannot',
-
     'gate.a-retired-name' =>
         'PROMISE {id} was withdrawn before; a retired name is never given to a different invariant',
 
@@ -195,9 +183,6 @@ my %in-english =
 
     'gate.a-name-never-used' =>
         'give the invariant a name the file has never used',
-
-    'gate.keep-the-card-form' =>
-        'keep the IZ4 in the card form',
 
     'gate.run-with-checks' =>
         'run iz4 gate without --no-checks',

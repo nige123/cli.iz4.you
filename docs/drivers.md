@@ -117,10 +117,10 @@ nothing about invariants unless the work may break one, and then one line,
 
 For a page that is not a terminal, such as a product owner's: the questions
 that help a person write a promise, and questions about an answer.
-Always JSON, schema `iz4-draft/1`, exit 0.
+Always JSON, schema `iz4-draft/2`, exit 0.
 
 `iz4 draft questions` gives the three questions in order, When, Always,
-Protects (`id` `where`, `always`, `protects`; each with its `clause`, the
+Protects (`id` `when`, `always`, `protects`; each with its `clause`, the
 field of the card it fills, `prompt`, `help`, `required` and `max_words`), and
 the golden test.
 

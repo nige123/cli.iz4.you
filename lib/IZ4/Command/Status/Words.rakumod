@@ -42,8 +42,7 @@ sub outcome-in-words(%check --> Str) is export {
 
 #| What a change to this invariant requires, where that is worth a word.
 sub how-it-is-governed($inv --> Str) is export {
-    return $inv.exploring ?? phrase('status.how-it-is-governed') !! '' if $inv.card;
-    $inv.protection ?? "; {$inv.protection}" !! '';      # a file in an earlier form
+    $inv.exploring ?? phrase('status.how-it-is-governed') !! '';
 }
 
 #| The tests that ran for an invariant, each with what it showed.

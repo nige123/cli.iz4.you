@@ -25,7 +25,7 @@ sub foundation-command(Str $file?, Bool :$restore = False) is export {
     say phrase('read.the-foundation');
     for (FOUNDATION-CARD) -> %card {
         my $is-zero = %card<id> eq INVARIANT-ZERO ?? phrase('read.invariant-zero-is') !! '';
-        say sprintf('  %d  %-26s%s', %card<legacy>, %card<id>, $is-zero).trim-trailing;
+        say sprintf('  %d  %-26s%s', %card<order>, %card<id>, $is-zero).trim-trailing;
     }
     say '';
     print pretty(foundation-block());

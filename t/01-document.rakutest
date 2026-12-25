@@ -106,7 +106,7 @@ like with-inv('owner-adjusted').errors[0].fix, /'write the heading on line ' \d+
 
 is FOUNDATION-CARD».<id>, <humans-first.iz4.you do-no-harm.iz4.you human-agency.iz4.you honesty.iz4.you binding.iz4.you>,
     'the foundation is exactly these five names';
-is FOUNDATION-CARD».<legacy>, (0, 1, 2, 3, 4), 'each remembers the number it carried, as history only';
+is FOUNDATION-CARD».<order>, (0, 1, 2, 3, 4), 'each knows its place in the foundation';
 for foundation-ids() -> $id {
     my $override = with-inv($id, 'My own version.');
     nok $override.ok, "$id cannot be redefined by a project";

@@ -161,8 +161,6 @@ if have-git() && have-raku() && $repo-root.add('.git').e {   # the installer clo
     ok $home2.add('share/cli/README.md').slurp.contains('A new line.'), 'the installed checkout has the new commit';
     ($urc, $uout, $uerr) = installed('upgrade');
     like $uout, /'up to date'/, 'a second update has nothing to do';
-    ($urc, $uout, $uerr) = installed('update');
-    ok $urc != 0 && ($uout ~ $uerr).contains("'iz4 update' is now: iz4 upgrade"), "'iz4 update', the word it had before, gets one line naming the word it has now";
     $home2.add('share/cli/README.md').spurt("edited locally\n");
     ($urc, $uout, $uerr) = installed('upgrade');
     ok $urc == 1 && $uerr.contains('local changes'), 'a checkout with local changes is left alone';

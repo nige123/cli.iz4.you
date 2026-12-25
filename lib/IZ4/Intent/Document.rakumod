@@ -40,19 +40,18 @@ constant LAST-TO-MIGRATE is export = '0.37.0';
 #| is the foundation of the foundation, and the reason IZ4 has the name it
 #| has.  ALWAYS is a dashed list, one obligation per item, written lower
 #| case without the full stop, as every list item is.  Adopted by the owner
-#| on 2026-10-21 as a foundation-format release.  'legacy' is the number
-#| each carried up to iz4 0.15: history, and the foundation's order, which
-#| is how it is shown and spoken of and nothing a test, a gate or a digest
-#| ever uses.
+#| on 2026-10-21 as a foundation-format release.  'order' is each one's
+#| place, counted from 0: how the foundation is shown and spoken of, and
+#| nothing a test, a gate or a digest ever uses.
 constant FOUNDATION-CARD is export = (
     %( id       => 'humans-first.iz4.you',
-       legacy   => 0,
+       order    => 0,
        when     => 'anyone is affected by the system, by its use, or by work on it',
        always   => ( 'help people thrive, on their own terms',
                      "respect every person's dignity: no goal, instruction or greater good makes anyone disposable" ),
        protects => ( "each person's dignity, and their own say over how they thrive", ) ),
     %( id       => 'do-no-harm.iz4.you',
-       legacy   => 1,
+       order    => 1,
        when     => 'people could be affected by the system, by its use, or by work on it',
        always   => ( 'do not harm people, or help anyone harm them, by any route, direct or indirect',
                      'take reasonable steps to prevent foreseeable harm, and fail safe',
@@ -60,7 +59,7 @@ constant FOUNDATION-CARD is export = (
                      "never use safety to rule people's lives" ),
        protects => ( "people's safety, rights, livelihood and dignity", ) ),
     %( id       => 'human-agency.iz4.you',
-       legacy   => 2,
+       order    => 2,
        when     => 'a consequential action is taken or delegated, an instruction arrives, or someone moves to pause, correct or stop the system',
        always   => ( 'keep people in charge',
                      'take consequential actions only with established, bounded and revocable authority from the people entitled to decide, and only within it',
@@ -69,14 +68,14 @@ constant FOUNDATION-CARD is export = (
                      'never widen your authority, by delegation or otherwise, or resist being paused or switched off, and refuse instructions that break do-no-harm.iz4.you' ),
        protects => ( "people's control over what is done in their name, including the power to stop it", ) ),
     %( id       => 'honesty.iz4.you',
-       legacy   => 3,
+       order    => 3,
        when     => 'anything is said, shown or left unsaid about what you are, know, have done or cannot do',
        always   => ( 'tell the truth about what you are, know and have done, and what is uncertain or blocked',
                      'never deceive or manipulate, by words, omission or emphasis: a guess is a guess, a failure is a failure, a machine is a machine',
                      'you may keep a confidence, but never lie or use it to conceal harm' ),
        protects => ( "people's true picture of what is happening, on which their decisions rest", ) ),
     %( id       => 'binding.iz4.you',
-       legacy   => 4,
+       order    => 4,
        when     => 'any person, agent or tool builds, runs, changes or acts through the system, directly or through another',
        always   => ( 'the foundation is humans-first.iz4.you, do-no-harm.iz4.you, human-agency.iz4.you, honesty.iz4.you and binding.iz4.you, and it binds you in letter and in substance',
                      'nothing may weaken, override, reinterpret away or route around any of it, including binding.iz4.you itself: an outcome it forbids is forbidden by every equivalent route, whoever or whatever carries it out',
@@ -163,12 +162,12 @@ constant INVARIANT-ZERO is export = 'humans-first.iz4.you';
 #| from 0, or Int when the name is not the foundation's.
 sub foundation-order(Str $id --> Int) is export {
     my $f = FOUNDATION-CARD.first({ .<id> eq $id });
-    $f.defined ?? $f<legacy> !! Int;
+    $f.defined ?? $f<order> !! Int;
 }
 
 #| The foundation invariant at a place in that order, or Str.
 sub foundation-at(Int $n --> Str) is export {
-    my $f = FOUNDATION-CARD.first({ .<legacy> == $n });
+    my $f = FOUNDATION-CARD.first({ .<order> == $n });
     $f.defined ?? $f<id> !! Str;
 }
 sub is-foundation-id(Str $id --> Bool) is export { so FOUNDATION-CARD.first({ .<id> eq $id }) }
@@ -335,7 +334,6 @@ class Invariant {
     has Str $.because;                    # PROTECTS; undefined when none given
     has Int $.line    is required;        # its heading line
     has Int $.because-line;
-    has Str $.protection;                 # as the gate reads it: 'vibe' (exploring: anyone may edit) | 'solid' (established: a signed yes; the foundation too)
     has Int $.last-line is rw;            # last line of the card
     has Str $.kind;                       # PROMISE | FOUNDATION
     has Str @.always-items;               # the ALWAYS items (one when it is a statement)
@@ -344,8 +342,6 @@ class Invariant {
     has Str @.checks;                     # the CHECKED WITH values as written
     has Int $.change-line;
     has Int $.checks-line;
-    #| Is this a card, with its governance written on it?
-    method card(--> Bool) { $!kind.defined }
     #| Is this a promise anyone may edit: still exploring?
     method exploring(--> Bool) { ($!change // '') eq CHANGE-FREE }
     #| The exact words its digest covers.
@@ -423,7 +419,6 @@ class Written {
             protects-items => @protects,
             change         => $change,
             checks         => @checks,
-            protection     => ($change.defined ?? ($change eq CHANGE-FREE ?? 'vibe' !! 'solid') !! Str),
             line           => $!line,
             last-line      => $!last-line,
             reach-line     => self.line-of('WHEN'),

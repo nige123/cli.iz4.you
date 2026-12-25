@@ -185,7 +185,7 @@ class Standing is export {
                mark       => %!marks{$inv.id},
                evidence   => self!evidence-in-words($inv, @tests) ~ how-it-is-governed($inv),
                protection => $!doc.protection-of($inv.id),
-               stage      => ($inv.card ?? stage-of($inv.change // CHANGE-SIGNED) !! $!doc.protection-of($inv.id)),
+               stage      => stage-of($inv.change // CHANGE-SIGNED),
                checks     => @tests.List );
         }).List;
     }

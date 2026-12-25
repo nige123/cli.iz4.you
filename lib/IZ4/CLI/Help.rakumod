@@ -312,10 +312,6 @@ sub help-for(@words, Bool :$command = False --> List) is export {
                                || distance($asked, .name) <= TYPO-DISTANCE }).head(NEAR-COMMANDS-SHOWN);
     # a mistyped command is offered the command; a mistyped 'iz4 help X' the help
     my $hint = @near ?? did-you-mean(@near.map({ ($command ?? 'iz4 ' !! 'iz4 help ') ~ .name })) !! '';
-    # a command that took a new word: one line, with the word it has now
-    return (phrase('help.update-is-now'), False) if $asked eq 'update' | 'update check';
-    # the commands that moved a file between forms went with those forms
-    return (phrase('help.no-more-migrate'), False) if $asked eq 'migrate';
     # one thing to read, not the whole list again
     (phrase('help.no-such-command', asked => $asked, hint => $hint), False);
 }

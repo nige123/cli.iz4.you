@@ -31,7 +31,7 @@ use IZ4::Words;
 constant DISCOVER-SCHEMA is export = 'iz4-discover/2';
 constant CONTEXT-SCHEMA  is export = 'iz4-context/1';
 constant CHECK-SCHEMA    is export = 'iz4-check/2';
-constant DRAFT-SCHEMA    is export = 'iz4-draft/1';
+constant DRAFT-SCHEMA    is export = 'iz4-draft/2';
 
 constant PASS        is export = 'pass';
 constant WARN        is export = 'warn';
@@ -91,7 +91,7 @@ sub effective-list(IZ4::Intent::Document $doc --> Array) {
                       summary          => %f<always>.list[0],
                       reach            => %f<when>,
                       digest           => sha256-text(canonical-card(%f<id>, %f<when>, %f<always>.list, %f<protects>.list)),
-                      foundation_order => %f<legacy> );
+                      foundation_order => %f<order> );
     }
     my %seen;
     for $doc.invariants.grep(*.id.defined) -> $inv {
@@ -391,7 +391,7 @@ sub check-change(IO::Path $root, *%opts --> Hash) is export {
 sub block-detail(%g --> Str) {
     my @d;
     @d.push(phrase('machine.a-test-failed', file => .<file>)) for @(%g<checks> // []).grep({ (.<outcome> // '') eq 'failed' });
-    @d.push(.<kind> ~ (.<id>.defined ?? " ({.<id>})" !! '')) for @(%g<changes> // []).grep({ (.<kind> // '') eq any(<invalid reused-name format-regressed foundation>) });
+    @d.push(.<kind> ~ (.<id>.defined ?? " ({.<id>})" !! '')) for @(%g<changes> // []).grep({ (.<kind> // '') eq any(<invalid reused-name foundation>) });
     @d.join('; ');
 }
 
@@ -523,9 +523,6 @@ sub check-lines(%r --> List) is export {
 # promise: the three questions (WHEN, ALWAYS, PROTECTS), and a stateless
 # check of an answer.  The check only raises questions.  It never refuses,
 # never rewrites a word, and a person decides what goes into the file.
-# In the iz4-draft/1 documents the first question keeps the id 'where'
-# and the label WHERE it had under the earlier clauses form: a page
-# shows it as the card's WHEN.
 
 #| The three questions, in order, with what each is for.
 sub draft-questions(--> Hash) is export {
@@ -534,8 +531,8 @@ sub draft-questions(--> Hash) is export {
         tool        => "iz4/{VERSION}",
         kind        => 'questions',
         questions   => [
-            %( id        => 'where',
-               clause    => 'WHERE',
+            %( id        => 'when',
+               clause    => 'WHEN',
                prompt    => phrase('coach.reach-question'),
                required  => True,
                max_words => DRAFT-REACH-WORDS,
@@ -570,7 +567,7 @@ sub draft-check(Str :$reach = '', Str :$rule = '', Str :$because = '' --> Hash) 
         schema   => DRAFT-SCHEMA,
         tool     => "iz4/{VERSION}",
         kind     => 'check',
-        clauses  => %( where => $when, always => $always, protects => $protects ),
+        clauses  => %( when => $when, always => $always, protects => $protects ),
         findings => @findings.Array,
         ok       => !@findings.first({ .<level> eq 'ask' }),
         note     => phrase('machine.questions-not-a-verdict');
@@ -584,10 +581,10 @@ sub draft-check(Str :$reach = '', Str :$rule = '', Str :$because = '' --> Hash) 
 sub finding(Str $clause, Str $code, Str $level, Str $message --> Hash) { %( :$clause, :$code, :$level, :$message ) }
 
 sub questions-about-when(Str $when --> List) {
-    return (finding('WHERE', 'empty', 'ask', phrase('coach.reach-question')),) if $when eq '';
-    return (finding('WHERE', 'vague', 'ask', phrase('coach.which-situations-exactly')),)
+    return (finding('WHEN', 'empty', 'ask', phrase('coach.reach-question')),) if $when eq '';
+    return (finding('WHEN', 'vague', 'ask', phrase('coach.which-situations-exactly')),)
         if vague-reach($when);
-    return (finding('WHERE', 'long', 'note', phrase('machine.too-many-words', words => draft-words($when), field => 'WHEN', limit => DRAFT-REACH-WORDS)),)
+    return (finding('WHEN', 'long', 'note', phrase('machine.too-many-words', words => draft-words($when), field => 'WHEN', limit => DRAFT-REACH-WORDS)),)
         if too-long($when, DRAFT-REACH-WORDS);
     ();
 }

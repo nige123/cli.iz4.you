@@ -56,7 +56,7 @@ sub failed-checks(%gate --> List) is export { %gate<checks>.grep({ .<outcome> eq
 #| Whether the only thing in the way is a test that fails, which a person
 #| can answer; a broken file or foundation is not theirs to agree away.
 sub only-failing-tests-block(%gate --> Bool) is export {
-    so failed-checks(%gate) && !%gate<changes>.grep({ .<kind> eq any(<invalid foundation reused-name format-regressed>) });
+    so failed-checks(%gate) && !%gate<changes>.grep({ .<kind> eq any(<invalid foundation reused-name>) });
 }
 
 # ------------------------------------------------------------ nothing to ask

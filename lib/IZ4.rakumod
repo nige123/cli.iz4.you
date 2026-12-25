@@ -445,14 +445,13 @@ sub effective-text(IZ4::Intent::Document $doc, Str :$name = 'IZ4' --> Str) is ex
 
 #| Which invariant a person means.  The full name always works.  So does
 #| its first part alone (owner-adjusted) when exactly one invariant in the
-#| file begins with it.  A digit 0 to 4, the numbering older files gave
-#| the foundation, still finds the foundation invariant at that place.
+#| file begins with it.  A digit 0 to 4 finds the foundation invariant at
+#| that place in the foundation's order, as the welcome numbers them.
 #| Returns the identity, or Str.
 sub resolve-identity(IZ4::Intent::Document $doc, Str $ref, :@also --> Str) is export {
     my $raw = $ref.trim.subst(/:i^ 'invariant' \s+ /, '').subst(/ ':' $/, '');
-    # Older files numbered the foundation 0 to 4, and Invariant Zero has a
-    # by-name of its own: either still finds the foundation invariant at
-    # that place.  Only the foundation: nothing else ever had a number.
+    # The foundation is numbered 0 to 4, and Invariant Zero has a by-name of
+    # its own.  Only the foundation: nothing else ever has a number.
     return foundation-at(0) if $raw.lc eq 'zero' | 'iz';
     return foundation-at(+$raw) if $raw ~~ /^ <[0..4]> $/;
     my @all = |foundation-ids(), |$doc.invariants.map(*.id).grep(*.defined), |$doc.retired, |@also;
