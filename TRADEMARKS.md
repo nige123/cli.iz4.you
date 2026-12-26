@@ -8,7 +8,8 @@ License 2.0. You can use, study, change and fork them without asking. The
 IZ4 name, logo and badge belong to Nige Ltd, and they are protected for one
 reason: so that "IZ4" keeps meaning something.
 
-IZ4® and the IZ4 logo are UK registered trademarks of Nige Ltd.
+IZ4® and the IZ4 logo are UK registered trademarks of Nige Ltd. Using
+the logo takes the IZ4 Trademark Licence, below.
 
 **If it carries the IZ4 name, the Foundation remains.**
 
@@ -29,14 +30,14 @@ Register a project on iz4.you and it gets the
 While it conforms, you may:
 
 - call it an IZ4 project and use the IZ4 name for it;
-- show the IZ4 badge the register issues for it;
+- show the IZ4 logo, and the IZ4 badge the register issues for it;
 - say which IZ4 versions it conforms to.
 
 ## Please don't
 
 - Suggest an unrelated project is a registered or official IZ4 project.
-- Show the badge without a registration and an active licence, or on a
-  project or version it was not issued for.
+- Show the logo or the badge without a registration and an active
+  licence, or the badge on a project or version it was not issued for.
 - Call a fork that changed the Foundation "IZ4", or present changed
   Foundation text as official.
 - Suggest that IZ4 certifies, audits, endorses or guarantees anything.
