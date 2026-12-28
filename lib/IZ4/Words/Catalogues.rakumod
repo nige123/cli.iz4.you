@@ -34,7 +34,6 @@ my sub in-english(Str $part) {
         when 'help'        { require IZ4::Words::EN::Help <&help-in-english>; help-in-english() }
         when 'init'        { require IZ4::Words::EN::Init <&init-in-english>; init-in-english() }
         when 'intent'      { require IZ4::Words::EN::Intent <&intent-in-english>; intent-in-english() }
-        when 'legacy-hook' { require IZ4::Words::EN::LegacyHook <&legacy-hook-in-english>; legacy-hook-in-english() }
         when 'machine'     { require IZ4::Words::EN::Machine <&machine-in-english>; machine-in-english() }
         when 'promise'     { require IZ4::Words::EN::Promise <&promise-in-english>; promise-in-english() }
         when 'read'        { require IZ4::Words::EN::Read <&read-in-english>; read-in-english() }

@@ -54,9 +54,6 @@ my %in-english =
     'intent.invisible-character' =>
         'delete the character; retype the line if you cannot see where it is',
 
-    'intent.in-an-earlier-form' =>
-        'run \'iz4 migrate\' under iz4 {last}, then come back to this version',
-
     'intent.does-not-begin-as-an-iz4.start-over-iz-init' =>
         'start over: \'iz4 init\' asks what and who this is for',
 

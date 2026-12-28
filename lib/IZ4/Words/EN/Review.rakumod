@@ -30,7 +30,7 @@ my %in-english =
         'Candidate invariant ({class}): {text}',
 
     'review.it-would-protect' =>
-        '  PROTECTS {because}',
+        '  PROTECTS {protects}',
 
     'review.evidence-that-would-show' =>
         '  Evidence that would show it holds: {evidence}',

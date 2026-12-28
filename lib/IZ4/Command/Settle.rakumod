@@ -160,7 +160,7 @@ sub what-an-agent-would-say(IO::Path $root, $promise, %check, Str $id) {
     return Str unless agent-reachable();
     try {
         say phrase('settle.asking-what-is-true', agent => agent-label());
-        agent-reword($root, :$id, text => $promise.text, because => ($promise.because // ''), failure => (%check<detail> // ''))
+        agent-reword($root, :$id, text => $promise.always, protects => ($promise.protects // ''), failure => (%check<detail> // ''))
     }
 }
 

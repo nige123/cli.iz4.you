@@ -171,7 +171,7 @@ g($r, 'checkout', 'HEAD', '--', 'IZ4'); g($r, 'reset', '-q');
     my $i = $d.invariant('charged-once.shop.example.com');
     is $i.always-items, ('an order is charged at most twice', 'a refund never exceeds what was charged'), 'every ALWAYS item is kept, in order';
     is $i.protects-items, ("a customer's money", "the shop's good name"), 'and every PROTECTS item';
-    is $i.text, 'an order is charged at most twice; a refund never exceeds what was charged', 'the text reads them all';
+    is $i.always, 'an order is charged at most twice; a refund never exceeds what was charged', 'the text reads them all';
     like $i.canonical, / 'ALWAYS' \n '- an order is charged at most twice' \n '- a refund never exceeds what was charged' \n 'PROTECTS' \n "- a customer's money" \n "- the shop's good name" \n /, 'the canonical form keeps the items apart';
     isnt $i.canonical, IZ4::Intent::Document.parse($text).invariant('charged-once.shop.example.com').canonical, 'so a list is a different promise from one statement';
     is IZ4::Intent::Document.parse($list.subst("    - a refund never exceeds what was charged\n", "    - a refund never\n      exceeds what was charged\n")).invariant('charged-once.shop.example.com').canonical, $i.canonical,

@@ -10,7 +10,6 @@ use IZ4::Agents::Packet;
 use IZ4::CLI::Help;
 use IZ4::Agents::Launcher;
 use IZ4::Agents::Integrations;
-use IZ4::Agents::LegacyHook;
 use IZ4::CLI::Talk;
 use IZ4::Command::Agents::Wiring;
 use IZ4::Command::Agents::Words;
@@ -31,21 +30,6 @@ sub agent-status-command(Bool :$json = False, Bool :$strict = False, Str :$file)
     ($strict && $wiring.needs-attention) ?? 1 !! 0;
 }
 
-#| The harness-neutral hook contract: JSON in, text for the model out,
-#| exit 2 with a reason on standard error to refuse.
-sub hook-command(Str $event, Str :$file) is export {
-    my %input = read-input($*IN.slurp);
-    my $path = try resolve-target($file);
-    without $path { exit ALLOW }                # no IZ4 here: nothing to insist on
-    my ($exit, $out, $err) = do given $event {
-        when 'session-start' { on-session-start($path, %input) }
-        when 'pre-edit'      { on-pre-edit($path, %input) }
-        when 'stop'          { on-stop($path, %input) }
-    };
-    print $out if $out;
-    note $err.trim-trailing if $err;
-    exit $exit;
-}
 
 # ------------------------------------------------------------ iz4 agent install
 
@@ -108,8 +92,6 @@ sub a-harness-waits-unwired($driver, IO::Path $root --> Bool) {
 #| A plain install with no driver wires nothing; where the repository is
 #| set up for an agent, one line says whose job that is.
 sub say-whose-job-hooks-are(IO::Path $root) {
-    my @legacy = legacy-hooks(:$root);
-    return say earlier-hooks-untouched(@legacy) if @legacy;
     say hooks-are-the-drivers-job() if expected-integrations(:$root).elems > 1;
 }
 
@@ -130,5 +112,5 @@ sub wire-the-hooks($driver, IO::Path $root, Bool :$strict --> Bool) {
 #| What is said when hooks are asked for and nothing here knows a harness.
 sub no-driver-lines(IO::Path :$root! --> List) {
     my $launcher = launcher-binary();
-    no-driver-here($launcher.defined ?? launcher-version($launcher) !! Str, legacy-hooks(:$root));
+    no-driver-here($launcher.defined ?? launcher-version($launcher) !! Str);
 }

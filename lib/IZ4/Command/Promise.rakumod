@@ -16,7 +16,7 @@ use IZ4::Words;
 #| Say when a promise applies: its WHEN.
 sub when-command(Str $which, Str $text, Str :$file) is export {
     my $path = resolve-target($file);
-    my $id = set-reach($path, $which, $text);
+    my $id = set-when($path, $which, $text);
     answer('when', $id, [pretty(phrase('promise.now-applies-when', id => $id, text => $text))], [next-line('iz4 show invariant ' ~ $id.split('.')[0])]);
     0;
 }
@@ -31,9 +31,9 @@ sub protects-command(Str $which?, Str $text?, Str :$file, Bool :$replace = False
     my $id  = which-invariant($path, $which);
     my $inv = check-doc($path).invariant($id);
     user-error(phrase('promise.no-such-invariant', which => $which, file => display-name($path))) if not is-foundation-id($id) and not $inv.defined;
-    user-error(phrase('promise.restates-always')) if not $replace and assess-because($inv.?text // '', $text) eq 'circular';
+    user-error(phrase('promise.restates-always')) if not $replace and assess-protects($inv.?text // '', $text) eq 'circular';
 
-    set-because($path, $id, $text, :$replace);
+    set-protects($path, $id, $text, :$replace);
     answer('protects', $id, [pretty(phrase('promise.now-protects', id => $id, text => $text))], [next-line('iz4 show invariant ' ~ $id.split('.')[0])]);
     0;
 }
@@ -48,9 +48,8 @@ sub protects-command(Str $which?, Str $text?, Str :$file, Bool :$replace = False
 #| each says where every invariant stands.
 sub governance-command(Str $stage, Str $which, Str $file) is export {
     my $path = resolve-target($file);
-    my $doc  = check-doc($path);
+    my $doc  = cards-of($path);
     my $name = display-name($path);
-    user-error("$name: {$doc.errors[0].message}") if $doc.form eq 'earlier';
     my $command = $stage eq 'established' ?? 'establish' !! 'explore';
     return say-where-each-stands($doc, :$name, :$command) without $which;
 
@@ -115,7 +114,7 @@ sub withdraw-command(Str $which, Str :$file, Bool :$force = False, Bool :$keep-t
 
     my $inv = withdraw-invariant($path, $id);
     say '';
-    say pretty(phrase('promise.withdrew', id => $id, file => $name, text => $inv.text));
+    say pretty(phrase('promise.withdrew', id => $id, file => $name, text => $inv.always));
     say-tests-removed(remove-tests($path.parent, @remove));
     my @next = |say-tests-left(%tests, $id),
                |@kept.map({ phrase('promise.re-home', file => $_, id => $id) }),

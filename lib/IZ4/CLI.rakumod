@@ -107,9 +107,9 @@ multi MAIN('init', Str :$for-what, Str :$for-who, Str :$namespace, Bool :$agent,
 multi MAIN('add', 'from', Str $source, Str $which?, Str :$name, Str :$namespace, Str :$file, Bool :$json = False, Bool :$brief = False) {
     attempt :intent, { add-from-command($source, $which, :$name, :$namespace, :$file, :$json, :$brief) }
 }
-multi MAIN('add', Str $kind?, Str $text?, Str :$file, Str :$because, Str :$name, Str :$namespace,
-           Str :$where, Str :$when, Str :$protects, Bool :$replace = False, Bool :$force = False, Bool :$established = False) {
-    attempt :intent, { add-command($kind, $text, :$file, :$because, :$name, :$namespace, :$where, :$when, :$protects, :$replace, :$force, :$established) }
+multi MAIN('add', Str $kind?, Str $text?, Str :$file, Str :$name, Str :$namespace,
+           Str :$when, Str :$protects, Bool :$replace = False, Bool :$force = False, Bool :$established = False) {
+    attempt :intent, { add-command($kind, $text, :$file, :$name, :$namespace, :$when, :$protects, :$replace, :$force, :$established) }
 }
 multi MAIN('protects', Str $which?, Str $text?, Str :$file, Bool :$replace = False) {
     attempt :intent, { protects-command($which, $text, :$file, :$replace) }
@@ -189,7 +189,6 @@ multi MAIN('agent', 'install', Bool :$claude = False, Bool :$skill = False, Bool
            Bool :$strict = False, Str :$file) {
     attempt { agent-install-command(:$claude, :$skill, :$hooks, :$strict, :$file) }
 }
-multi MAIN('hook', Str $event where 'session-start' | 'pre-edit' | 'stop', Str :$file) { hook-command($event, :$file) }
 multi MAIN('agent', 'status', Bool :$json = False, Bool :$strict = False, Str :$file) {
     attempt { agent-status-command(:$json, :$strict, :$file) }
 }

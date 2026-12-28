@@ -206,9 +206,9 @@ else { skip 'no Rakudo here', 1 }
     my $doc = IZ4::Intent::Document.parse($d.add('IZ4').slurp);
     ok $doc.ok, 'the file still reads as an IZ4';
     my $inv = $doc.invariant('human-in-control.shop.example.com');
-    is $inv.text, 'the human remains in control', 'its ALWAYS is the pack\'s, word for word';
-    is $inv.reach, 'an agent acts, or is about to act, on a person\'s behalf', 'and its WHEN';
-    is $inv.because, 'a person\'s say over what is done in their name', 'and its PROTECTS';
+    is $inv.always, 'the human remains in control', 'its ALWAYS is the pack\'s, word for word';
+    is $inv.when, 'an agent acts, or is about to act, on a person\'s behalf', 'and its WHEN';
+    is $inv.protects, 'a person\'s say over what is done in their name', 'and its PROTECTS';
     ok $inv.exploring, 'it arrives exploring: the owner establishes it, never the tool';
     is +$doc.invariants.grep({ (.kind // '') eq 'PROMISE' }), 1, 'one promise was added, not the pack';
 

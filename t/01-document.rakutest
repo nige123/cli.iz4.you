@@ -48,11 +48,11 @@ is $doc.for-what, 'Helping people find work they love to do.', 'IS FOR WHAT read
 is $doc.for-who, 'People looking for work.', 'IS FOR WHO read';
 is $doc.invariants».id, ('visible-by-choice.jobs.example.com', 'contact-by-invitation.jobs.example.com'), 'project invariants are known by their names, in file order';
 is $doc.namespace, 'jobs.example.com', 'and the namespace is what the header names';
-is $doc.invariants[0].text, 'People control whether their profile is visible.',
+is $doc.invariants[0].always, 'People control whether their profile is visible.',
     'wrapped lines join into one invariant';
-is $doc.invariants[0].because, 'Looking for work should not mean surrendering privacy.',
+is $doc.invariants[0].protects, 'Looking for work should not mean surrendering privacy.',
     'PROTECTS belongs to the card it is on';
-is $doc.invariants[1].because, 'Job seekers should not acquire another unsolicited inbox.',
+is $doc.invariants[1].protects, 'Job seekers should not acquire another unsolicited inbox.',
     'each PROTECTS to its own';
 is $doc.invariants[0].line, 10 + $FL, 'invariant line tracked';
 
@@ -182,19 +182,16 @@ like IZ4::Intent::Document.parse('').report.join, /'file is empty'/, 'empty file
 like IZ4::Intent::Document.parse("IS FOR WHAT?\nx\n").report[0], /'expected' .* 'IZ4'/, 'missing header reported';
 like IZ4::Intent::Document.parse("IZ4\n\nIS FOR WHAT?\nx\n").report[0], /'expected' .* 'IZ4' .* 'domain'/, 'and one with no domain';
 
-# ---- a file from before cards is told so, and read no further -----------------
+# ---- lines the cards cannot place: nothing read from them, nothing claimed -------
 for "IZ4\n\nIS FOR WHAT?\nx\n\nIS FOR WHO?\ny\n\nINVARIANT rule.shop.example.com\nRule.\n\nBECAUSE\nwhy\n",
-    "IZ4\n\nIS FOR WHAT?\nx\n\nINVARIANT\nUnnamed.\n",
-    "IZ4 shop.example.com\n\nIS FOR WHAT?  x\nIS FOR WHO?   y\n\nrule:\n  WHERE:    it applies\n  ALWAYS:   Rule.\n  PROTECTS: them\n" -> $old {
-    my $was = IZ4::Intent::Document.parse($old);
-    is $was.form, 'earlier', 'a form from before cards is known for what it is';
-    is $was.errors.elems, 1, 'in one finding';
-    like $was.errors[0].Str, / 'earlier form' .* $(LAST-TO-MIGRATE) .* 'iz4 migrate' /, 'naming the last iz4 that moves it';
-    nok $was.invariants, 'and nothing is read out of it';
-    nok $was.ok, 'so nothing is reported as held';
-    nok $was.foundation-intact, 'least of all the foundation';
+    "IZ4 shop.example.com\n\nIS FOR WHAT?  x\nIS FOR WHO?   y\n\nrule:\n  WHERE:    it applies\n  ALWAYS:   Rule.\n  PROTECTS: them\n" -> $text {
+    my $doc = IZ4::Intent::Document.parse($text);
+    nok $doc.every-line-is-read, 'a file with lines the cards cannot place says so';
+    nok $doc.invariants, 'and nothing is read out of those lines';
+    nok $doc.ok, 'so nothing is reported as held';
+    nok $doc.foundation-intact, 'least of all the foundation';
 }
-is IZ4::Intent::Document.parse(f(HEAD ~ "\nINVARIANT stray.shop.example.com\n")).form, 'card', 'a card file with a mistake in it stays a card file';
+ok IZ4::Intent::Document.parse(f(HEAD)).every-line-is-read, 'a card file reads every line';
 
 # ---- mistakes the grammar catches by line ---------------------------------------
 my $stray = IZ4::Intent::Document.parse(f("IZ4 shop.example.com\n\nsome prose\n\nIS FOR WHAT?\nx\n\nIS FOR WHO?\ny\n"));

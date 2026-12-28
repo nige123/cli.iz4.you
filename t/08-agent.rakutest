@@ -11,8 +11,8 @@ my $SECTION-VERSION = SECTION-VERSION;
 my $dir = temp-dir;
 my $sp  = minimal-iz4(:$dir);
 add-invariant($sp, 'Private profiles never appear in public search.',
-    :name('private-profiles.shop.example.com'), :reach('a private profile exists'), :established,
-    :because('A hidden search for work can cost someone their job.'));
+    :name('private-profiles.shop.example.com'), :when('a private profile exists'), :established,
+    :protects('A hidden search for work can cost someone their job.'));
 
 # ---- packet -----------------------------------------------------------
 my %p = agent-packet($sp);

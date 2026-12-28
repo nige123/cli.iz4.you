@@ -143,10 +143,6 @@ sub help-topics(--> List) is export {
       [phrase('help.help-topics.iz-check-change-worktree'), phrase('help.help-topics.iz-check-change-staged')], phrase('help.help-topics.the-gate-in-the'), phrase('help.help-topics.iz-check-change-worktree-2')),
     t('verify', phrase('help.help-topics.for-tools-6'), phrase('help.help-topics.what-can-be-established'),
       [phrase('help.help-topics.iz-verify-worktree-json'), phrase('help.help-topics.iz-verify-worktree-summary'), phrase('help.help-topics.iz-verify-worktree-base')], phrase('help.help-topics.structure-change-and-given'), phrase('help.help-topics.iz-verify-worktree-json-2')),
-    t('hook', phrase('help.help-topics.for-tools-7'), phrase('help.help-topics.what-wiring-made-by'),
-      [phrase('help.help-topics.iz-hook-event')],
-      phrase('help.help-topics.event-is-session-start'),
-      phrase('help.help-topics.iz-hook-event-event')),
     )
 }
 

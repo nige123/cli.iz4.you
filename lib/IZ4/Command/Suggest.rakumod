@@ -111,7 +111,7 @@ sub list-the-candidates(%found, Bool :$there-is-an-iz4) {
     for %found<strong>.list -> %candidate {
         say phrase('suggest.strong-candidate', text => %candidate<text>);
         say "  {long-note-for(%candidate<text>)}" if too-long(%candidate<text>);
-        say phrase('suggest.it-protects-line', because => %candidate<because>) if %candidate<because>;
+        say phrase('suggest.it-protects-line', protects => %candidate<protects>) if %candidate<protects>;
     }
     for %found<possible>.list -> %candidate {
         say phrase('suggest.possible-candidate', text => %candidate<text>);
@@ -139,7 +139,7 @@ sub go-through-the-candidates(%found, IO::Path $path) {
         last if $answer eq 'quit';
         $seen++;
         next if $answer eq 'no';
-        coach-into($path, :candidate(%candidate<text>), :suggested-because(%candidate<because>));
+        coach-into($path, :candidate(%candidate<text>), :suggested-protects(%candidate<protects>));
     }
     my $added = +check-doc($path).invariants - $before;
     say '';

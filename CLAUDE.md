@@ -1,5 +1,5 @@
 <!-- Copyright Nige Ltd. Author: Nigel Hamilton. -->
-<!-- IZ4-AGENT v8 START (managed by 'iz4 agent install'; edits inside are overwritten) -->
+<!-- IZ4-AGENT v9 START (managed by 'iz4 agent install'; edits inside are overwritten) -->
 ## Project intent: IZ4
 
 This repository keeps an IZ4: what the software is for, who it is
@@ -36,7 +36,7 @@ With 321 0.4.0 or later installed, run:
 
 '321 iz4 status' says what is enforced and what each harness cannot
 do.  iz4 installs no hooks itself; 'iz4 agent status' reports what
-is in place, including hooks an earlier iz4 wrote.
+is in place.
 <!-- IZ4-AGENT END -->
 
 ## Changing the code?

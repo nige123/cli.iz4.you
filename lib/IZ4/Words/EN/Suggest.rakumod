@@ -56,7 +56,7 @@ my %in-english =
         '' ~ "\n" ~ 'Possible, needs your intent: {text}',
 
     'suggest.it-protects-line' =>
-        '  PROTECTS: {because}',
+        '  PROTECTS: {protects}',
 
     'suggest.strongest-first' =>
         'Let\'s review the strongest one first.',

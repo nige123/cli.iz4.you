@@ -174,7 +174,7 @@ sub coached-or-left(&ask, &tell, $for-what, $for-who --> Hash) {
 #| Which part of the card a question is about.  The coach does not say,
 #| so its question is read for it; a bare prompt stays where it was.
 sub stage-of-the-question(Str $prompt, Str $was --> Str) {
-    return 'when'     if $prompt.contains(phrase('coach.reach-question'));
+    return 'when'     if $prompt.contains(phrase('coach.when-question'));
     return 'protects' if $prompt.starts-with('PROTECTS:');
     return 'confirm'  if $prompt.starts-with('Add it as');
     return $was       if $prompt.trim eq '>' or $was eq 'protects';
@@ -191,5 +191,5 @@ sub name-problem(Str $name, Str $domain --> Str) {
 #| Write the promise into the IZ4, exploring, as iz4 add does.
 sub add-the-promise(IO::Path $iz4, Str $name, %coached, Str :$domain --> Str) {
     my ($id, $) = choose-identity($iz4, $name, :namespace($domain || Str), :text(%coached<text>));
-    add-invariant($iz4, %coached<text>, :name($id), :because(%coached<because>), :reach(%coached<reach>));
+    add-invariant($iz4, %coached<text>, :name($id), :protects(%coached<protects>), :when(%coached<when>));
 }

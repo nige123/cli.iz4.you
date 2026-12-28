@@ -127,7 +127,7 @@ sub nothing-wired(Str $version, Bool :$installed --> Array) is export {
 }
 
 sub agents-wired(Str $level, $version --> Array) is export {
-    ['agents', $level ~ ($version ?? phrase('status.agents-wired.via', version => $version) !! phrase('status.agents-wired.hooks-an-earlier-iz')), phrase('status.agents-wired.iz-agent-status-has')];
+    ['agents', $level ~ ($version ?? phrase('status.agents-wired.via', version => $version) !! ''), phrase('status.agents-wired.iz-agent-status-has')];
 }
 
 sub checked-just-now(Int $tests, $seconds --> Array) is export {

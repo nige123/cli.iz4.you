@@ -83,7 +83,7 @@ sub print-one-record(IO::Path $path, Str $which --> Int) {
         // user-error("no invariant '$which' in {$path.basename}; 'iz4 invariants --brief' lists the names");
     my $sc = Screen.new(:command<show>);
     with FOUNDATION-CARD.first({ .<id> eq $id }) { $sc.record($id, .<when>, .<always>.join('; '), .<protects>.join('; ')) }
-    orwith $doc.invariant($id)                  { $sc.record($id, .reach, .text, .because) }
+    orwith $doc.invariant($id)                  { $sc.record($id, .when, .always, .protects) }
     else                                        { user-error("'$id' was withdrawn; its name is retired") }
     print $sc.brief;
     0;

@@ -87,7 +87,7 @@ sub rows-for-a-failed-test(%check, $doc, Str :$domain, :$width --> List) {
     my $what-failed = ' ' x ($width + 6) ~ the-check-says(%check);
     (%check<invariants> || [phrase('gate-screen.no-invariant-named')]).map(-> $id {
         my $promise = $doc.defined ?? (try $doc.invariant($id)) !! Nil;
-        |(sprintf('  %s %-*s  %s', mark-shown($id), $width, short-name($id, $domain), ($promise andthen .text) // ''), $what-failed)
+        |(sprintf('  %s %-*s  %s', mark-shown($id), $width, short-name($id, $domain), ($promise andthen .always) // ''), $what-failed)
     }).List;
 }
 

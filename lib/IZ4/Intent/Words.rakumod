@@ -22,11 +22,6 @@ sub invisible-character(Int $ord --> Pair) is export {
         => phrase('intent.invisible-character');
 }
 
-sub in-an-earlier-form($last --> Pair) is export {
-    "this IZ4 is in an earlier form, which this iz4 no longer reads. iz4 $last is the last that moves it to promise cards: its 'iz4 migrate' shows what changes first. Nothing here was changed"
-        => phrase('intent.in-an-earlier-form', last => $last);
-}
-
 sub does-not-begin-as-an-iz4(Bool :$empty --> Pair) is export {
     return "expected 'IZ4' and your domain on the first line (file is empty)" => phrase('intent.does-not-begin-as-an-iz4.start-over-iz-init')
         if $empty;

@@ -20,8 +20,8 @@ use IZ4::Words;
 
 #| A reach too wide to say anything, or no answer at all (a 'y' typed at
 #| a question that wanted words): asked about once, never refused.
-sub vague-reach(Str $reach --> Bool) is export {
-    my $r = $reach.lc.trim.subst(/<[.!]>+ $/, '');
+sub vague-when(Str $when --> Bool) is export {
+    my $r = $when.lc.trim.subst(/<[.!]>+ $/, '');
     return True if $r.chars <= 2 or $r ~~ /^ [ 'yes' | 'ok' | 'okay' | 'no' | 'sure' | 'fine' ] $/;
     so $r ~~ /^ [ 'the ' | 'this ' ]? [ 'system' | 'software' | 'app' | 'application' | 'product' | 'everything' | 'all' | 'it' | 'code' ] $/;
 }
@@ -133,8 +133,8 @@ sub content-words(Str $s --> Set) {
 #| Whether a PROTECTS explains anything.  'circular' when it only restates the invariant ("Private
 #| profiles are private" because "they must be private"); 'empty' when
 #| there is nothing; otherwise 'ok'.
-sub assess-because(Str $invariant, Str $because --> Str) is export {
-    my $b = ($because // '').trim;
+sub assess-protects(Str $invariant, Str $protects --> Str) is export {
+    my $b = ($protects // '').trim;
     return 'empty' if $b eq '';
     my $bw = content-words($b);
     return 'circular' if $bw.elems == 0;
@@ -251,11 +251,11 @@ class Coaching {
     has     $.ask-with  is required;       # takes a prompt, returns the person's answer
     has     $.tell-with is required;       # shows a line
     has Str $.candidate is rw;             # what must remain true, as it stands
-    has Str $.reach     is rw;             # WHEN
-    has Str $.suggested-because is rw;     # a PROTECTS to offer
+    has Str $.when     is rw;             # WHEN
+    has Str $.suggested-protects is rw;     # a PROTECTS to offer
     has Str $.name;
     has Str $.who       is required;       # the people it is for, as a phrase
-    has Str  $!because;                    # PROTECTS, once given
+    has Str  $!protects;                    # PROTECTS, once given
     has Bool $!settled = False;            # the candidate reads as enduring intent, or the person keeps it as written
 
     method answer(Str $prompt --> Str) { (($!ask-with)($prompt) // '').trim }
@@ -265,22 +265,22 @@ class Coaching {
     #| for what must remain true.
     method begin() {
         return carry-on() if $!candidate.defined;
-        unless $!reach.defined {
-            $!reach = self.ask-when-it-applies;
-            return skipped() if $!reach eq '';
+        unless $!when.defined {
+            $!when = self.ask-when-it-applies;
+            return skipped() if $!when eq '';
         }
-        self.tell(phrase('coach.when-it-applies-what-is-true', reach => $!reach));
+        self.tell(phrase('coach.when-it-applies-what-is-true', when => $!when));
         $!candidate = self.answer('> ');
         return skipped() if $!candidate eq '';
         carry-on();
     }
 
     method ask-when-it-applies(--> Str) {
-        my $reach = self.answer(phrase('coach.reach-question') ~ "\n> ");
-        return $reach if $reach eq '' or not vague-reach($reach);
+        my $when = self.answer(phrase('coach.when-question') ~ "\n> ");
+        return $when if $when eq '' or not vague-when($when);
         self.tell(phrase('coach.which-situations-exactly'));
         my $more = self.answer('> ');
-        $more ne '' ?? $more !! $reach;
+        $more ne '' ?? $more !! $when;
     }
 
     #| A reason folded into the candidate is a good sign: it is taken out
@@ -290,7 +290,7 @@ class Coaching {
         return carry-on() without $reason;
         self.tell(phrase('coach.the-reason-is-in-there', claim => $claim));
         $!candidate = $claim;
-        $!suggested-because //= $reason;
+        $!suggested-protects //= $reason;
         carry-on();
     }
 
@@ -395,42 +395,42 @@ class Coaching {
     }
 
     method ask-when-if-it-is-unsaid() {
-        return carry-on() if $!reach.defined;
-        $!reach = self.ask-when-it-applies;
-        return skipped() if $!reach eq '';
+        return carry-on() if $!when.defined;
+        $!when = self.ask-when-it-applies;
+        return skipped() if $!when eq '';
         carry-on();
     }
 
     #| The suggestion is shown exactly as it would be written.
     method ask-what-it-protects() {
-        my $hint = ($!suggested-because // '').trim;
-        $!because = self.answer(what-it-protects($hint));
-        $!because = $hint if $!because eq '' and $hint ne '';
-        return self.question-a-circular-reason($hint) if assess-because($!candidate, $!because) eq 'circular';
-        return carry-on() if $!because ne '';
+        my $hint = ($!suggested-protects // '').trim;
+        $!protects = self.answer(what-it-protects($hint));
+        $!protects = $hint if $!protects eq '' and $hint ne '';
+        return self.question-a-circular-reason($hint) if assess-protects($!candidate, $!protects) eq 'circular';
+        return carry-on() if $!protects ne '';
         self.tell(phrase('coach.nothing-protected') ~ phrase('coach.say-whose-what-or-leave'));
-        $!because = self.answer('> ');
-        return not-for-iz4(phrase('coach.in-the-readme')) if $!because eq '';
+        $!protects = self.answer('> ');
+        return not-for-iz4(phrase('coach.in-the-readme')) if $!protects eq '';
         carry-on();
     }
 
     #| A PROTECTS that restates ALWAYS is questioned once, never refused:
     #| the person's words stand unless they choose others.
     method question-a-circular-reason(Str $hint) {
-        my $given = $!because;
-        my $offer = $hint ne $given && assess-because($!candidate, $hint) eq 'ok' ?? $hint !! '';
+        my $given = $!protects;
+        my $offer = $hint ne $given && assess-protects($!candidate, $hint) eq 'ok' ?? $hint !! '';
         self.tell(phrase('coach.that-restates-always'));
         my $again = self.answer(($offer ne '' ?? phrase('coach.use-the-suggestion', offer => $offer) !! phrase('coach.keep-it-as-written')) ~ "\n> ");
-        $!because = $again ne '' ?? $again !! $offer ne '' ?? $offer !! $given;
+        $!protects = $again ne '' ?? $again !! $offer ne '' ?? $offer !! $given;
         carry-on();
     }
 
     method confirm(--> Hash) {
         my $label = $!name.defined ?? phrase('coach.the-promise-named', name => $!name) !! phrase('coach.a-promise');
-        self.tell($_) for the-card-to-confirm($!reach, $!candidate, $!because);
+        self.tell($_) for the-card-to-confirm($!when, $!candidate, $!protects);
         my $confirmed = yes-no(self.answer(phrase('coach.add-it-as', label => $label)), :default);
         return skipped() unless $confirmed;
-        %( outcome => 'add', text => $!candidate, because => $!because, reach => $!reach );
+        %( outcome => 'add', text => $!candidate, protects => $!protects, when => $!when );
     }
 }
 
@@ -450,18 +450,18 @@ sub coach-invariant(
     Str :$candidate,
     Str :$for-what, Str :$for-who,
     Str :$name,
-    Str :$suggested-because,
-    Str :$reach,
+    Str :$suggested-protects,
+    Str :$when,
     --> Hash
 ) is export {
     my $coaching = Coaching.new(
-        ask-with          => &ask,
-        tell-with         => &tell,
-        candidate         => $candidate,
-        reach             => $reach,
-        suggested-because => $suggested-because,
-        name              => $name,
-        who               => (in-sentence($for-who) || phrase('coach.the-people-it-is-for')),
+        ask-with           => &ask,
+        tell-with          => &tell,
+        candidate          => $candidate,
+        when               => $when,
+        suggested-protects => $suggested-protects,
+        name               => $name,
+        who                => (in-sentence($for-who) || phrase('coach.the-people-it-is-for')),
     );
     $coaching.begin
         // $coaching.take-out-a-folded-reason

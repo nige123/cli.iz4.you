@@ -40,9 +40,9 @@ sub promise-of($inv, $domain, %marks, %files, %said --> ShownPromise) {
     ShownPromise.new(
         name      => short-name($inv.id, $domain // ''),
         id        => $inv.id,
-        when      => $inv.reach // '',
-        always    => $inv.text,
-        protects  => $inv.because // '',
+        when      => $inv.when // '',
+        always    => $inv.always,
+        protects  => $inv.protects // '',
         mark      => %marks{$inv.id} // 'promised',
         test      => $test,
         line      => $inv.line,

@@ -62,9 +62,9 @@ my %r = parse-review(q:to/END/);
     INVARIANT price-by-decision.shop.example.com | conflicting | lib/Price.pm pushes a proposal with no approval
     INVARIANT stock-seen.shop.example.com | apparently consistent | nothing touches stock
     INVARIANT returns-honoured.shop.example.com | probably fine | not a real level
-    CANDIDATE | STRONG | A price never reaches the shop without its calculation. | BECAUSE: a wrong price sells at a loss | EVIDENCE: a test rejecting a push with no calculation id
-    CANDIDATE | POSSIBLE | Stock is received only by a person. | BECAUSE: parcels are not stock | EVIDENCE: ask the owner
-    CANDIDATE | STRONG | A third one. | BECAUSE: too many | EVIDENCE: none
+    CANDIDATE | STRONG | A price never reaches the shop without its calculation. | PROTECTS: a wrong price sells at a loss | EVIDENCE: a test rejecting a push with no calculation id
+    CANDIDATE | POSSIBLE | Stock is received only by a person. | PROTECTS: parcels are not stock | EVIDENCE: ask the owner
+    CANDIDATE | STRONG | A third one. | PROTECTS: too many | EVIDENCE: none
     chatter the model added
     END
 is %r<assessments>».<level>, <conflicting apparently-consistent>, 'assessments use the five honesty levels; others are dropped';
@@ -73,7 +73,7 @@ is parse-review("INVARIANT honesty.iz4.you | uncertain | nothing was run\n")<ass
 is parse-review("INVARIANT 5 | conflicting | no approval\n")<assessments>[0]<id>, '5', 'a reply about a numbered file keeps the number, as a string';
 like review-prompt(effective => 'x', diff => 'y'), /'INVARIANT its-name | assessment | evidence' .* "full name exactly as the IZ4 gives it"/, 'the prompt asks for each invariant by its full name';
 is %r<candidates>.elems, 2, 'candidates are capped at two';
-is %r<candidates>[0]<because>, 'a wrong price sells at a loss', 'a candidate carries its BECAUSE';
+is %r<candidates>[0]<protects>, 'a wrong price sells at a loss', 'a candidate carries its PROTECTS';
 is %r<candidates>[0]<evidence>, 'a test rejecting a push with no calculation id', 'and the evidence that would show it holds';
 like review-prompt(effective => 'x', diff => 'y').words.join(' '), /'Say' \s* "'uncertain'" \s* 'rather than guess'/, 'the prompt asks for uncertainty over guessing';
 like review-prompt(effective => 'x', diff => 'y'), /'None is a fine answer'/, 'and says no candidate is a fine answer';
@@ -85,7 +85,7 @@ if have-git() {
     sub g(*@a) { run 'git', '-C', $repo.Str, |@a, :out, :err }
     g('init', '-q'); g('config', 'user.email', 't@t'); g('config', 'user.name', 'T');
     my $iz4 = minimal-iz4(:dir($repo), :domain<shop.example.com>);
-    add-invariant($iz4, 'A live shop price changes only by human decision.', :name('price-by-decision.shop.example.com'), :reach('it applies'), :established, :because('A quiet price cut is a decision nobody made.'));
+    add-invariant($iz4, 'A live shop price changes only by human decision.', :name('price-by-decision.shop.example.com'), :when('it applies'), :established, :protects('A quiet price cut is a decision nobody made.'));
     $repo.add('lib').mkdir;
     $repo.add('lib/Price.pm').spurt("sub price \{ \}\n");
     g('add', '-A'); g('commit', '-qm', 'init');
@@ -97,7 +97,7 @@ if have-git() {
     unlike $out, /'agent'/, '--offline never mentions an agent';
 
     my $reply = $repo.add('reply.txt');
-    $reply.spurt("INVARIANT price-by-decision.shop.example.com | conflicting | push_price_to_shop sends a proposal with no approval\nCANDIDATE | STRONG | A price never reaches the shop without its calculation. | BECAUSE: a wrong price sells at a loss | EVIDENCE: a rejecting test\n");
+    $reply.spurt("INVARIANT price-by-decision.shop.example.com | conflicting | push_price_to_shop sends a proposal with no approval\nCANDIDATE | STRONG | A price never reaches the shop without its calculation. | PROTECTS: a wrong price sells at a loss | EVIDENCE: a rejecting test\n");
     %*ENV<IZ4_AGENT_CMD> = "cat {$reply}";
     ($rc, $out, $err) = iz4($repo, 'review');
     is $rc, 0, 'a conflict does not fail the review by default';

@@ -10,7 +10,7 @@ my %in-english =
 
     # The first question of a card, WHEN ('reach' in the code): the situation
     # a promise applies in.
-    'coach.reach-question' =>
+    'coach.when-question' =>
         'When does this apply? The situation, not the people.',
 
     # The second, ALWAYS, as a driver is asked it.
@@ -42,7 +42,7 @@ my %in-english =
         'That restates ALWAYS. What must not be defeated: which person, and what of theirs?',
 
     'coach.when-it-applies-what-is-true' =>
-        'When {reach}: what must remain true, whatever is rebuilt?',
+        'When {when}: what must remain true, whatever is rebuilt?',
 
     'coach.the-reason-is-in-there' =>
         'It sounds like the reason is in there too. Keeping the invariant as: {claim}',

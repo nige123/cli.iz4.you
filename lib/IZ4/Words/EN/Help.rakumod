@@ -893,26 +893,6 @@ my %in-english =
     'help.help-topics.iz-verify-worktree-json-2' =>
         'iz4 verify --worktree --json',
 
-    # Within help-topics.
-    'help.help-topics.for-tools-7' =>
-        'For tools',
-
-    # Within help-topics.
-    'help.help-topics.what-wiring-made-by' =>
-        'what wiring made by an earlier iz4 still calls',
-
-    # Within help-topics.
-    'help.help-topics.iz-hook-event' =>
-        'iz4 hook EVENT',
-
-    # Within help-topics.
-    'help.help-topics.event-is-session-start' =>
-        'EVENT is session-start, pre-edit or stop. Reads the harness event as JSON, prints text for the model, and refuses with exit 2 and a reason. Kept so earlier wiring keeps working; the driver (321) wires harnesses now.',
-
-    # Within help-topics.
-    'help.help-topics.iz-hook-event-event' =>
-        'iz4 hook EVENT < event.json',
-
     # What a tool reads from each command, under 'iz4 help machine'.
     'help.the-machine-contract.each-answers-with-a' =>
         'Each answers with a document (--json) and an exit code: 0 pass or warn,',

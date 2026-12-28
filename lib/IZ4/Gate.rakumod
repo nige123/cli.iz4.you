@@ -61,8 +61,8 @@ use IZ4::Gate::Review;     # touched-invariants
 use IZ4::Gate::Words;
 use IZ4::Words;
 
-constant GATE-SCHEMA     is export = 'iz4-gate/2';
-constant PROPOSAL-SCHEMA is export = 'iz4-proposal/2';
+constant GATE-SCHEMA     is export = 'iz4-gate/3';
+constant PROPOSAL-SCHEMA is export = 'iz4-proposal/3';
 constant APPROVAL-SCHEMA is export = 'iz4-approval/1';
 constant APPROVAL-REFS   is export = 'refs/iz4/approvals/';
 constant SIGN-NAMESPACE  is export = 'iz4-approval';
@@ -73,7 +73,7 @@ constant %EXIT-CODE is export = (pass => 0, error => 1, 'agreement-required' => 
 constant @REJECTS   is export = <agreement-required blocked unassessed error>;
 
 constant @BLOCKING-KINDS  = <invalid foundation reused-name>;
-constant @AGREEMENT-KINDS = <purpose people added revised removed removed-file named reach-added protection>;
+constant @AGREEMENT-KINDS = <purpose people added revised removed removed-file named when-added protection>;
 constant @PROTECTION-AGREEMENT-KINDS = <protection-removed protection-unlinked protection-weakened protection-rewritten>;
 #| Protection changes that ask nobody: a tidy, or checks added with every
 #| existing line kept.  They are reported, never put to a person.
@@ -351,8 +351,8 @@ sub changes-to-the-invariants($base, $cand --> List) {
     }
     for $cand.unnamed-invariants -> $inv {
         @changes.push: %( kind          => 'added',
-                          after         => norm($inv.text),
-                          after_because => norm($inv.because),
+                          after         => norm($inv.always),
+                          after_protects => norm($inv.protects),
                           detail        => phrase('gate.it-has-no-name') );
     }
     @changes;
@@ -365,7 +365,7 @@ sub what-became-of(Str $id, %before, %after, @retired) {
     return the-revision-of($id, %before{$id}, $now) if %before{$id}:exists;
     return %( kind   => 'reused-name',
               :$id,
-              after  => norm($now.text),
+              after  => norm($now.always),
               detail => phrase('gate.a-retired-name', id => $id) )
         if @retired.first(* eq $id).defined;
     the-addition-of($id, $now, %before, %after);
@@ -376,30 +376,30 @@ sub the-revision-of(Str $id, $old, $now) {
     my %revised =
         kind           => 'revised',
         id             => $id,
-        before         => norm($old.text),
-        after          => norm($now.text),
-        before_because => norm($old.because),
-        after_because  => norm($now.because),
+        before         => norm($old.always),
+        after          => norm($now.always),
+        before_protects => norm($old.protects),
+        after_protects  => norm($now.protects),
         before_digest  => invariant-digest-of($old),
         after_digest   => invariant-digest-of($now);
-    return %revised unless $now.reach.defined;
-    %revised<before_reach> = norm($old.reach // '');
-    %revised<after_reach>  = norm($now.reach);
+    return %revised unless $now.when.defined;
+    %revised<before_reach> = norm($old.when // '');
+    %revised<after_reach>  = norm($now.when);
     %revised;
 }
 
 sub the-addition-of(Str $id, $now, %before, %after --> Hash) {
-    my %added = kind => 'added', :$id, after => norm($now.text), after_because => norm($now.because), digest => invariant-digest-of($now);
-    %added<after_reach> = norm($now.reach) if $now.reach.defined;
+    my %added = kind => 'added', :$id, after => norm($now.always), after_protects => norm($now.protects), digest => invariant-digest-of($now);
+    %added<after_reach> = norm($now.when) if $now.when.defined;
     # the same words under a new name: say so, and still treat it as new
-    my $twin = %before.values.first({ !(%after{.id}:exists) && norm(.text) eq norm($now.text) });
+    my $twin = %before.values.first({ !(%after{.id}:exists) && norm(.always) eq norm($now.always) });
     %added<detail> = phrase('gate.the-same-words-as', twin => $twin.id) if $twin.defined;
     %added;
 }
 
 sub the-removal-of(Str $id, $old --> Hash) {
-    my %removed = kind => 'removed', :$id, before => norm($old.text), before_because => norm($old.because);
-    %removed<before_reach> = norm($old.reach) if $old.reach.defined;
+    my %removed = kind => 'removed', :$id, before => norm($old.always), before_protects => norm($old.protects);
+    %removed<before_reach> = norm($old.when) if $old.when.defined;
     %removed;
 }
 
@@ -784,15 +784,15 @@ sub lines-for-a-change(%c --> List) {
 sub lines-for-an-addition(%c --> List) {
     my @lines = phrase('gate.added-line', promise => shown(%c<id>), now => %c<after>);
     @lines.push: "  WHEN {%c<after_reach>}" if %c<after_reach>;
-    @lines.push: "  PROTECTS {%c<after_because>}" if %c<after_because>;
+    @lines.push: "  PROTECTS {%c<after_protects>}" if %c<after_protects>;
     @lines.push: "  {%c<detail>}" if %c<detail>;
     @lines.List;
 }
 
 sub lines-for-a-revision(%c --> List) {
     my @lines = phrase('gate.revised-line', promise => shown(%c<id>));
-    @lines.push: phrase('gate.before-line', was => %c<before>) ~ (%c<before_because> ?? " PROTECTS {%c<before_because>}" !! '');
-    @lines.push: phrase('gate.after-line', now => %c<after>) ~ (%c<after_because> ?? " PROTECTS {%c<after_because>}" !! '');
+    @lines.push: phrase('gate.before-line', was => %c<before>) ~ (%c<before_protects> ?? " PROTECTS {%c<before_protects>}" !! '');
+    @lines.push: phrase('gate.after-line', now => %c<after>) ~ (%c<after_protects> ?? " PROTECTS {%c<after_protects>}" !! '');
     @lines.push: "  WHEN before: {%c<before_reach> || '(none)'}", "  WHEN after:  {%c<after_reach>}"
         if %c<after_reach>.defined and %c<before_reach> ne %c<after_reach>;
     @lines.List;

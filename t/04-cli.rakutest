@@ -57,7 +57,7 @@ unlike $out, /'Which domain?'/, 'with no second question about the domain: the h
     my $later = temp-dir;
     init(:dir($later), :for-what('Sign-in codes.'), :for-who('People signing in.'), :namespace('shop.example.com'));
     iz4($later, 'add', 'invariant', 'A code works once and only once.', '--when=it applies', '--established', '--name=single-use-codes', "--namespace=$NS",
-        '--because=A code that works twice lets someone else sign in as you.');
+        '--protects=A code that works twice lets someone else sign in as you.');
     my $coached = "a code is sent\nA code is only ever sent to its owner.\ny\nA code sent to anyone else lets a stranger sign in as you.\ny\n";
     my ($rc, $out, $err) = iz4-talk($later, $coached ~ "owner-only-codes\n", 'add');
     like $out, /'Name it:' .* 'Added PROMISE owner-only-codes.shop.example.com'/, 'a short name goes under the namespace the file records' or diag $err;
@@ -93,7 +93,7 @@ like $err, /'iz4 add promise'/, 'and shows the fast path instead';
 
 # ---- add: a name is a person's choice, the namespace is said once ----------------
 my @private = 'add', 'invariant', 'Private profiles never appear in public search.', '--when=a profile is private', '--established',
-    '--because=A hidden search for work can cost someone their current job.';
+    '--protects=A hidden search for work can cost someone their current job.';
 my $untouched = $dir.add('IZ4').slurp;
 ($rc, $out, $err) = iz4($dir, |@private);
 ok $rc == 1 && $err.contains('an invariant needs a name') && $err.contains('--name='), 'in a script an invariant without --name is refused: a name is never made up';
@@ -119,7 +119,7 @@ unlike $out, /'✓' <-[\n]>* 'keeps its invariants'/, 'no green tick for somethi
 like $out, /"✗ evidence: private-stay-private.shop.example.com has no test naming it - 'iz4 test' scaffolds one"/, 'an untested invariant is a cross with a remedy';
 ok $out.ends-with("OK IZ4 (1 to remedy above)\n"), 'and the summary counts it';
 
-($rc, $out, $err) = iz4($dir, 'add', 'invariant', 'Employers cannot contact someone first.', '--when=it applies', '--established', '--name=no-first-contact', '--because=Job seekers get no new inbox.');
+($rc, $out, $err) = iz4($dir, 'add', 'invariant', 'Employers cannot contact someone first.', '--when=it applies', '--established', '--name=no-first-contact', '--protects=Job seekers get no new inbox.');
 ok $rc == 0 && $out.starts-with('iz4 ') && $out.contains("Added PROMISE no-first-contact.$NS,"), 'a later add takes the namespace from the file';
 ($rc, $out, $err) = iz4($dir, 'check');
 ok $out.ends-with("OK IZ4 (1 to remedy above)\n"), 'crosses are counted, and never fail the check';
@@ -175,25 +175,25 @@ for <behaviour constraint decision> -> $kind {
 
 # ---- names: no numbers, nothing reserved, nothing invalid, not even with --force --
 $untouched = $dir.add('IZ4').slurp;
-($rc, $out, $err) = iz4($dir, 'add', 'invariant', 'Sneaky.', '--when=it applies', '--established', '--name=sneaky.iz4.you', '--force', '--because=Someone relies on it.');
+($rc, $out, $err) = iz4($dir, 'add', 'invariant', 'Sneaky.', '--when=it applies', '--established', '--name=sneaky.iz4.you', '--force', '--protects=Someone relies on it.');
 ok $rc == 1 && $err.contains("names directly under iz4.you are the foundation's"), 'not even --force can take a reserved name under iz4.you';
-($rc, $out, $err) = iz4($dir, 'add', 'invariant', 'Sneaky.', '--when=it applies', '--established', '--name=honesty.iz4.you', '--force', '--because=Someone relies on it.');
+($rc, $out, $err) = iz4($dir, 'add', 'invariant', 'Sneaky.', '--when=it applies', '--established', '--name=honesty.iz4.you', '--force', '--protects=Someone relies on it.');
 ok $rc == 1 && $err.contains('part of the foundation'), "nor a foundation invariant's own name";
 for 'Bad_Name', 'Shouting', 'trailing-', 'has space' -> $bad {
-    ($rc, $out, $err) = iz4($dir, 'add', 'invariant', 'Sneaky.', '--when=it applies', '--established', "--name=$bad", '--force', '--because=Someone relies on it.');
+    ($rc, $out, $err) = iz4($dir, 'add', 'invariant', 'Sneaky.', '--when=it applies', '--established', "--name=$bad", '--force', '--protects=Someone relies on it.');
     ok $rc == 1 && $err.contains('is not a name an invariant can have'), "'$bad' is not a name an invariant can have";
 }
-($rc, $out, $err) = iz4($dir, 'add', 'invariant', 'Sneaky.', '--when=it applies', '--established', '--name=no-first-contact', '--force', '--because=Someone relies on it.');
+($rc, $out, $err) = iz4($dir, 'add', 'invariant', 'Sneaky.', '--when=it applies', '--established', '--name=no-first-contact', '--force', '--protects=Someone relies on it.');
 ok $rc == 1 && $err.contains("PROMISE no-first-contact.$NS is already in IZ4"), 'a name in use is refused';
 is $dir.add('IZ4').slurp, $untouched, 'and none of those wrote anything';
-($rc, $out, $err) = iz4($dir, 'add', 'invariant', 'Prices are never changed without the owner.', '--when=it applies', '--established', '--name=owner-adjusted.prices', '--force', '--because=Someone relies on it.');
+($rc, $out, $err) = iz4($dir, 'add', 'invariant', 'Prices are never changed without the owner.', '--when=it applies', '--established', '--name=owner-adjusted.prices', '--force', '--protects=Someone relies on it.');
 ok $rc == 0 && $out.starts-with('iz4 ') && $out.contains("Added PROMISE owner-adjusted.prices.$NS,"), 'a short name may carry an area, and still goes under the namespace';
-($rc, $out, $err) = iz4($dir, 'add', 'invariant', 'A whole name is taken as it is.', '--when=it applies', '--established', "--name=whole-name.$NS", '--force', '--because=Someone relies on it.');
+($rc, $out, $err) = iz4($dir, 'add', 'invariant', 'A whole name is taken as it is.', '--when=it applies', '--established', "--name=whole-name.$NS", '--force', '--protects=Someone relies on it.');
 ok $rc == 0 && $out.starts-with('iz4 ') && $out.contains("Added PROMISE whole-name.$NS,"), 'a whole name under the namespace is taken as it is';
 {
     my $envd = temp-dir;
     init(:dir($envd), :for-what('x'), :for-who('y'), :namespace('shop.example.com'));
-    my ($rc, $out, $err) = iz4($envd, 'add', 'invariant', 'Something stays true.', '--when=it applies', '--established', '--name=stays-true', '--force', '--because=Someone relies on it.', :env(%( IZ4_NAMESPACE => $NS )));
+    my ($rc, $out, $err) = iz4($envd, 'add', 'invariant', 'Something stays true.', '--when=it applies', '--established', '--name=stays-true', '--force', '--protects=Someone relies on it.', :env(%( IZ4_NAMESPACE => $NS )));
     ok $rc == 0 && $out.starts-with('iz4 ') && $out.contains("Added PROMISE stays-true.$NS,"), 'IZ4_NAMESPACE gives a script the namespace';
 }
 
@@ -238,7 +238,7 @@ ok $rc == 1 && $err.contains('nothing was added'), 'a failing agent adds nothing
     my $wd = temp-dir();
     minimal-iz4(:dir($wd), :domain($NS));
     my $id = "nothing-unexplained.$NS";
-    iz4($wd, 'add', 'invariant', 'Nothing is sold unexplained.', '--when=it applies', '--established', '--name=nothing-unexplained', "--namespace=$NS", '--because=A confidently wrong price sells work at a loss.');
+    iz4($wd, 'add', 'invariant', 'Nothing is sold unexplained.', '--when=it applies', '--established', '--name=nothing-unexplained', "--namespace=$NS", '--protects=A confidently wrong price sells work at a loss.');
     $wd.add('t').mkdir;
     $wd.add('t/nothing-unexplained.t').spurt("# INVARIANT $id: nothing is sold unexplained\n");
     # a longer name that merely contains this one is a different invariant's
@@ -264,7 +264,7 @@ ok $rc == 1 && $err.contains('nothing was added'), 'a failing agent adds nothing
     ($rc, $out, $err) = iz4($wd, 'withdraw', $id, '--force');
     is $rc, 1, 'withdrawing it again is refused';
     like $err, /'already withdrawn'/, 'because it already was';
-    ($rc, $out, $err) = iz4($wd, 'add', 'invariant', 'Something different altogether.', '--when=it applies', '--established', '--name=nothing-unexplained', '--because=A different reason entirely.', '--force');
+    ($rc, $out, $err) = iz4($wd, 'add', 'invariant', 'Something different altogether.', '--when=it applies', '--established', '--name=nothing-unexplained', '--protects=A different reason entirely.', '--force');
     ok $rc == 1 && $err.contains('used before') && $err.contains('never reused'), 'the retired name cannot be given to a different invariant';
     unlike $wd.add('IZ4').slurp, /^^ "PROMISE $id" $$/, 'and nothing was added under it';
     for 'humans-first.iz4.you', 'binding.iz4.you', 'honesty' -> $f {
@@ -272,7 +272,7 @@ ok $rc == 1 && $err.contains('nothing was added'), 'a failing agent adds nothing
         is $rc, 1, "the foundation's $f is refused even with --force";
         like $err, /'cannot be withdrawn'/, 'because the foundation is not the project\'s';
     }
-    iz4($wd, 'add', 'invariant', 'Refunds go back the way they came.', '--when=it applies', '--established', '--name=refunds-return', '--because=Money should not change shape on the way back.');
+    iz4($wd, 'add', 'invariant', 'Refunds go back the way they came.', '--when=it applies', '--established', '--name=refunds-return', '--protects=Money should not change shape on the way back.');
     ($rc, $out, $err) = iz4($wd, 'withdraw', 'refunds-return', '--force');
     is $rc, 0, '--force withdraws in a script' or diag $err;
     like $out, /"Withdrew PROMISE refunds-return.$NS"/, 'and says so';
@@ -287,9 +287,9 @@ if have-git() {
     g('init', '-q'); g('config', 'user.email', 't@t'); g('config', 'user.name', 'T');
     minimal-iz4(:dir($wd), :domain($NS));
     my ($gone, $stays, $second) = "goes-away.$NS", "stays-put.$NS", "second-one.$NS";
-    iz4($wd, 'add', 'invariant', 'Nothing is sold unexplained to anyone.', '--when=it applies', '--established', '--name=goes-away', "--namespace=$NS", '--because=A confidently wrong price sells work at a loss.');
-    iz4($wd, 'add', 'invariant', 'Refunds go back the way they came.', '--when=it applies', '--established', '--name=stays-put', '--because=Money should not change shape on the way back.');
-    iz4($wd, 'add', 'invariant', 'A receipt is always sent to the buyer.', '--when=it applies', '--established', '--name=second-one', '--because=People need proof of what they paid.');
+    iz4($wd, 'add', 'invariant', 'Nothing is sold unexplained to anyone.', '--when=it applies', '--established', '--name=goes-away', "--namespace=$NS", '--protects=A confidently wrong price sells work at a loss.');
+    iz4($wd, 'add', 'invariant', 'Refunds go back the way they came.', '--when=it applies', '--established', '--name=stays-put', '--protects=Money should not change shape on the way back.');
+    iz4($wd, 'add', 'invariant', 'A receipt is always sent to the buyer.', '--when=it applies', '--established', '--name=second-one', '--protects=People need proof of what they paid.');
     $wd.add('t').mkdir;
     $wd.add('t/only-one.t').spurt("# INVARIANT $gone\nok 1\n");
     $wd.add('t/only-two.t').spurt("# another test of $gone alone\nok 1\n");
@@ -374,7 +374,7 @@ else { skip 'git not available', 24 }
     ok $out.starts-with("FOUNDATION humans-first.iz4.you\n"), "and so is 'Invariant 0'";
     ($rc, $out, $err) = iz4($d, 'show', 'invariant', '5');
     ok $rc == 1 && $err.contains('named, not numbered'), 'there is no Invariant 5: a project\'s own invariants have names and no numbers';
-    ($rc, $out, $err) = iz4($d, 'add', 'invariant', 'Orders are never charged twice for anyone.', '--when=it applies', '--established', '--name=5', '--namespace=shop.example.com', '--because=A customer charged twice loses money and trust.');
+    ($rc, $out, $err) = iz4($d, 'add', 'invariant', 'Orders are never charged twice for anyone.', '--when=it applies', '--established', '--name=5', '--namespace=shop.example.com', '--protects=A customer charged twice loses money and trust.');
     ok $rc == 1 && !$d.add('IZ4').slurp.contains('charged twice'), 'and a number is never accepted as the name of one';
     ($rc, $out, $err) = iz4($d, 'withdraw', '0', '--force');
     ok $rc == 1 && $err.contains('part of the foundation') && $d.add('IZ4').slurp.contains('FOUNDATION humans-first.iz4.you'), 'the order is for looking up: Invariant Zero cannot be withdrawn by it';

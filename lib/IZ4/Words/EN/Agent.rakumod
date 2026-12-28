@@ -29,9 +29,6 @@ my %in-english =
     'agent.hooks-via' =>
         'hooks via 321 {version}, for every harness it knows:',
 
-    'agent.can-adopt-now' =>
-        '321 {version} can adopt this wiring: 321 iz4 install',
-
     'agent.no-iz4-found' =>
         '  IZ4: none found in this directory or its parents',
 
@@ -44,9 +41,6 @@ my %in-english =
     # Within only-encourage.
     'agent.only-encourage.a-hook-can-prove' =>
         '; a hook can prove the packet was delivered and a report written, never that an invariant was honoured.',
-
-    'agent.earlier-hooks-untouched' =>
-        'hooks: the Claude Code hooks an earlier iz4 wrote ({legacy}) are untouched and still active; 321 {driver-min-version} or later can adopt them (321 iz4 install)',
 
     'agent.hooks-are-the-drivers-job' =>
         'hooks: none installed. Driving an agent harness is 321\'s job: with 321 {driver-min-version} or later ({launcher-releases}), run 321 iz4 install',
@@ -75,25 +69,6 @@ my %in-english =
     'agent.no-driver-here.any-other-environment-can' =>
         '  Any other environment can call iz4 itself: iz4 context, iz4 check action, iz4 check change, iz4 verify (docs/drivers.md).',
 
-    # Within no-driver-here.
-    'agent.no-driver-here.the-claude-code-hooks' =>
-        '  The Claude Code hooks an earlier iz4 wrote here ({legacy}) are untouched and still active.',
-
-    'agent.can-adopt-later.or-later-can-adopt' =>
-        '321 {driver-min-version} or later can adopt this wiring; ',
-
-    # Within can-adopt-later.
-    'agent.can-adopt-later.the-here-is' =>
-        'the 321 here is {launcher-version}',
-
-    # Within can-adopt-later.
-    'agent.can-adopt-later.no-is-installed' =>
-        'no 321 is installed',
-
-    # Within can-adopt-later.
-    'agent.can-adopt-later.nothing-needs-doing-until' =>
-        '. Nothing needs doing until then.',
-
     'agent.the-iz4-is.iz' =>
         '  IZ4: {name} - ',
 
@@ -105,8 +80,8 @@ my %in-english =
         '321 {version} is installed, but wiring a harness needs {driver-min-version} or later',
 
     # Within too-old-to-wire.
-    'agent.too-old-to-wire.iz-finds-no-hooks' =>
-        ': iz4 finds no hooks of its own here, and wires none itself',
+    'agent.too-old-to-wire.iz-wires-none' =>
+        ': iz4 wires none itself',
 
     'agent.no-launcher.an-agent-launcher-is' =>
         '  321, an agent launcher, is not installed: ',
@@ -120,8 +95,8 @@ my %in-english =
         'suggest, review and test drafting need it, or your own IZ4_AGENT_CMD',
 
     # Within no-launcher.
-    'agent.no-launcher.and-iz-finds-no' =>
-        ', and iz4 finds no hooks of its own here (iz4 leaves agent environments to a driver: docs/drivers.md)',
+    'agent.no-launcher.drivers-wire-agents' =>
+        ' (iz4 leaves agent environments to a driver: docs/drivers.md)',
 
     'agent.what-is-wired.an-agent-launcher-is' =>
         '321 {version}, an agent launcher, is installed: agent runs, suggest, review and test drafting go through it,',

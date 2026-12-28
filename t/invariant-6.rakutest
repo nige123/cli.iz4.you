@@ -29,7 +29,7 @@ my ($rc, $out, $err) = iz4($dir, 'add', 'requirement', 'Search shows 20 results.
 ok $rc == 1 && $err.contains('does not record requirements'), 'through the CLI too';
 
 # the fast path challenges implementation detail rather than storing it
-($rc, $out, $err) = iz4($dir, 'add', 'invariant', 'We use PostgreSQL.', '--when=it applies', '--established', '--because=It is fast.');
+($rc, $out, $err) = iz4($dir, 'add', 'invariant', 'We use PostgreSQL.', '--when=it applies', '--established', '--protects=It is fast.');
 ok $rc == 1 && !$iz4.slurp.contains('PostgreSQL'), 'an implementation choice is not written without the owner overriding';
 
 # suggestions to an agent are capped and told to keep the file small

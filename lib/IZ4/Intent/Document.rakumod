@@ -10,8 +10,7 @@ unit class IZ4::Intent::Document;
 #| restated in docs/format.md.  This class parses a file with that
 #| grammar, keeps what it found, and judges it: which of the grammar's
 #| forgiving productions are errors, which are warnings, and what the
-#| cards must add up to.  A file still in an earlier form is told so and
-#| left as it is: it is not read, because reading it wrongly would be worse.
+#| cards must add up to.
 #|
 #| Every invariant has a stable, human-readable, namespaced identity:
 #| humans-first.iz4.you, owner-adjusted.prices.honeywillow.com.  The name
@@ -29,9 +28,6 @@ use IZ4::Settings;
 use IZ4::Intent::CardGrammar;
 use IZ4::Intent::Words;
 use IZ4::Words;
-
-#| The last iz4 that reads the earlier forms and moves them to cards.
-constant LAST-TO-MIGRATE is export = '0.37.0';
 
 # ------------------------------------------------------------ foundation
 
@@ -322,18 +318,17 @@ class Problem {
     method Str(--> Str) { ($!warning ?? 'warning: ' !! '') ~ $!message }
 }
 
-#| One invariant, a project's own promise.  Its identity is its name.  The
-#| attribute names are the words of earlier forms, kept as they are: reach
-#| is WHEN, text is ALWAYS, because is PROTECTS.
+#| One invariant, a project's own promise.  Its identity is its name, and
+#| each field is named for the card's word for it.
 class Invariant {
     has Str $.id;                         # undefined when the block has no name
-    has Str $.reach;                      # WHEN: the situation it applies in
-    has Int $.reach-line;
-    has Int $.rule-line;
-    has Str $.text    is required;        # ALWAYS; the card's items joined by '; ' when it is a list
-    has Str $.because;                    # PROTECTS; undefined when none given
+    has Str $.when;                       # WHEN: the situation it applies in
+    has Int $.when-line;
+    has Int $.always-line;
+    has Str $.always  is required;        # ALWAYS; the card's items joined by '; ' when it is a list
+    has Str $.protects;                   # PROTECTS; undefined when none given
     has Int $.line    is required;        # its heading line
-    has Int $.because-line;
+    has Int $.protects-line;
     has Int $.last-line is rw;            # last line of the card
     has Str $.kind;                       # PROMISE | FOUNDATION
     has Str @.always-items;               # the ALWAYS items (one when it is a statement)
@@ -345,7 +340,7 @@ class Invariant {
     #| Is this a promise anyone may edit: still exploring?
     method exploring(--> Bool) { ($!change // '') eq CHANGE-FREE }
     #| The exact words its digest covers.
-    method canonical(--> Str) { canonical-card($!id // '', $!reach // '', @!always-items, @!protects-items) }
+    method canonical(--> Str) { canonical-card($!id // '', $!when // '', @!always-items, @!protects-items) }
 }
 
 #| A block as written (named Part: Block is a core type).
@@ -412,18 +407,18 @@ class Written {
         Invariant.new(
             id             => $!name,
             kind           => $!kind,
-            reach          => self.statement('WHEN'),
-            text           => (@always ?? joined(@always) !! ''),
-            because        => (@protects ?? joined(@protects) !! Str),
+            when           => self.statement('WHEN'),
+            always         => (@always ?? joined(@always) !! ''),
+            protects       => (@protects ?? joined(@protects) !! Str),
             always-items   => @always,
             protects-items => @protects,
             change         => $change,
             checks         => @checks,
             line           => $!line,
             last-line      => $!last-line,
-            reach-line     => self.line-of('WHEN'),
-            rule-line      => self.line-of('ALWAYS'),
-            because-line   => self.line-of('PROTECTS'),
+            when-line     => self.line-of('WHEN'),
+            always-line      => self.line-of('ALWAYS'),
+            protects-line   => self.line-of('PROTECTS'),
             change-line    => self.line-of('CHANGES REQUIRE'),
             checks-line    => self.line-of('CHECKED WITH'),
         );
@@ -442,7 +437,8 @@ has Problem   @.problems;
 has Str       @.lines;
 has Int       $.header-line;
 has Bool      $.foundation-intact = False;   # every foundation invariant present, each word for word, none twice
-has Str       $.form = 'card';               # card, or earlier: a file in a form iz4 no longer reads
+has Str       $.form = 'card';               # the form the file is written in: promise cards, the only one there is
+has Bool      $!a-line-is-unread = False;    # a line the cards could not place: nothing may write to the file
 has Str       $.domain;                      # the namespace the header names
 has Str       @.retired;                     # identities the file's own comments say were withdrawn
 has           @.foundation-spans;            # (first line, last line) of every foundation block, in any state
@@ -472,7 +468,7 @@ method ok(--> Bool) { !self.errors }
 method unnamed-invariants(--> List) { @!invariants.grep({ !.id.defined }).List }
 
 #| Project invariants with no PROTECTS, in file order.
-method unexplained-invariants(--> List) { @!invariants.grep({ !(.because // '').trim }).List }
+method unexplained-invariants(--> List) { @!invariants.grep({ !(.protects // '').trim }).List }
 
 #| One project invariant by identity.
 method invariant(Str $id) { @!invariants.first({ (.id // '') eq $id }) }
@@ -493,6 +489,12 @@ method vibe(--> Bool) { self.exploring }
 #| reads it: 'vibe' (exploring: a change waits for nobody, a failing test
 #| is reported), or 'solid' (established: a change waits for a signed yes,
 #| a failing test holds).  It is what the card's CHANGES REQUIRE says; the
+#| Whether every line was read as part of the file: a heading, a field, a
+#| question, a comment or a blank.  A line the cards could not place is
+#| words the tool does not understand, so it writes nothing to the file
+#| until a person puts that line right.
+method every-line-is-read(--> Bool) { not $!a-line-is-unread }
+
 #| foundation is always solid.  Unknown names take the file's standing.
 method protection-of(Str $id --> Str) {
     return 'solid' if is-foundation-id($id);
@@ -537,13 +539,11 @@ method fixes(--> List) {
 # ----------------------------------------------------------------- parse
 
 #| Parse with the card grammar: every item a Part or a problem, then
-#| judged for what the blocks add up to.  A file in an earlier form is one
-#| problem, said once, and none of its words are read.
+#| judged for what the blocks add up to.
 method !parse() {
     @!lines = $!source.lines;
     self!report-invisible-characters;
     $!text = $!source.ends-with("\n") || $!source eq '' ?? $!source !! $!source ~ "\n";
-    return self!say-it-is-in-an-earlier-form if earlier-form($!text);
     with IZ4::Intent::CardGrammar.parse($!text) -> $match { return self!parse-card($match) }
     self!say-it-does-not-begin-as-an-iz4;
 }
@@ -567,23 +567,12 @@ sub is-invisible(Int $o --> Bool) {
         || (0x200B <= $o <= 0x200F) || (0x202A <= $o <= 0x202E) || (0x2060 <= $o <= 0x2064) || (0x2066 <= $o <= 0x2069) || $o == 0xFEFF;
 }
 
-method !say-it-is-in-an-earlier-form() {
-    $!form = 'earlier';
-    self!found(1, in-an-earlier-form(LAST-TO-MIGRATE));
-}
-
 method !say-it-does-not-begin-as-an-iz4() {
+    $!a-line-is-unread = True;
     my $first = @!lines.first({ .trim ne '' && !.trim.starts-with('#') }, :k);
     self!found($first.defined ?? $first + 1 !! 1, does-not-begin-as-an-iz4(:empty(!$first.defined)));
 }
 
-#| Whether a text is in a form from before promise cards: no card anywhere,
-#| and what the earlier forms wrote where cards would be.  A card file with
-#| a mistake in it is never one: its problems are reported by line.
-sub earlier-form(Str $text --> Bool) {
-    return False if $text ~~ / ^^ [ 'PROMISE' | 'FOUNDATION' ] \h+ \S /;
-    so $text ~~ / ^^ [ 'INVARIANT' <!before \w> | 'BECAUSE' \h* $$ | \h* [ 'WHERE' | 'ALWAYS' | 'PROTECTS' | 'RULE' | 'HOLDS' | 'FOR' ] ':' | <[a..z 0..9]> <[\w.\-]>* ':' \h* $$ ] /;
-}
 
 #| Whether a heading's label is a number, as the oldest files wrote it:
 #| not a name, so history never retires it.
@@ -669,12 +658,14 @@ method !read-a-purpose($purpose) {
 }
 
 method !say-a-field-has-no-heading($field) {
+    $!a-line-is-unread = True;
     my $line  = self!line-of($field);
     my $label = ~$field<label>;
     self!found($line, a-field-without-a-heading($label, $line, $!domain));
 }
 
 method !say-what-a-stray-line-is($stray) {
+    $!a-line-is-unread = True;
     my $line  = self!line-of($stray);
     my $words = (~$stray).trim;
     return self!found($line, unknown-block($words, $line, ELSEWHERE)) if $words ~~ / ^ <[A..Z]>+ [ \h <[A..Z]>+ ]* \h* '?'? $ /;

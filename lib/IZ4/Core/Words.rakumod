@@ -44,11 +44,11 @@ sub a-promise-needs-a-protects() is export { phrase('core.a-promise-needs-a-prot
 # ------------------------------------------------------------ what an agent is asked
 
 #| What every drafting prompt says about length.
-sub the-brevity-rule($words, $because-words --> Str) is export {
+sub the-brevity-rule($words, $protects-words --> Str) is export {
     qq:to/END/;
     Be brief.  An IZ4 is not a specification: it is read before every
     change, and a long line is skimmed.  Each invariant is one plain
-    sentence of at most $words words, and each reason at most $because-words.  State the
+    sentence of at most $words words, and each reason at most $protects-words.  State the
     one promise and stop: no lists, exceptions, examples or mechanisms.
     If it needs an 'and', it is probably two invariants; give the stronger.
     Too long: phrase('core.the-brevity-rule.customer-payment-details-including')
@@ -66,7 +66,7 @@ sub a-line-to-shorten($n, $limit, $words --> Str) is export { "$n (at most $limi
 sub ask-for-the-purpose() is export { phrase('core.ask-for-the-purpose') }
 
 #| The prompt for new words for an invariant the software no longer keeps.
-sub ask-to-reword($id, $text, $because, $failure, $words --> Str) is export {
+sub ask-to-reword($id, $text, $protects, $failure, $words --> Str) is export {
     qq:to/END/;
     A system's IZ4 file holds the few things that must stay true of it.
     One of them no longer matches the software, and its owner has decided
@@ -74,7 +74,7 @@ sub ask-to-reword($id, $text, $because, $failure, $words --> Str) is export {
 
     PROMISE $id
       ALWAYS    $text
-      PROTECTS  {$because || '(nothing said)'}
+      PROTECTS  {$protects || '(nothing said)'}
 
     What its test reported:
     {$failure || '(nothing)'}

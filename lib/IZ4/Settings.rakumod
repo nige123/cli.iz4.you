@@ -46,8 +46,8 @@ constant ENVIRONMENT-PATHS-READ is export = 2000;
 #| a lost one.  The budget is for drafts only: a person's own words are
 #| theirs to keep at any length.
 constant DRAFT-WORDS         is export = 25;
-constant DRAFT-BECAUSE-WORDS is export = 20;
-constant DRAFT-REACH-WORDS   is export = 15;
+constant DRAFT-PROTECTS-WORDS is export = 20;
+constant DRAFT-WHEN-WORDS   is export = 15;
 
 #| Candidates kept from an agent's reply: a handful a person can weigh.
 constant SUGGESTIONS-KEPT       is export = 5;

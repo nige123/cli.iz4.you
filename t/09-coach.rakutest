@@ -61,8 +61,8 @@ is $r<outcome>, 'not-iz4', 'a task is not added';
 is $r<outcome>, 'add', 'Argon2 is refined rather than rejected';
 is $r<text>, 'Credentials are never stored in a form from which the original can be recovered.',
     'what is added is the enduring intent beneath the mechanism';
-ok $r<because>.defined, 'with its PROTECTS';
-is $r<reach>, 'a credential is kept', 'and its WHEN';
+ok $r<protects>.defined, 'with its PROTECTS';
+is $r<when>, 'a credential is kept', 'and its WHEN';
 
 ($r, $said) = coach(['', ], candidate => 'We use server-side rendering.');
 is $r<outcome>, 'not-iz4', 'SSR with nothing beneath it stays out: no invariant is manufactured';
@@ -77,7 +77,7 @@ is $r<outcome>, 'add', 'a requirement people would miss can be kept as written';
 is $r<outcome>, 'add', 'a genuine invariant is added';
 like $said, /'rewritten tomorrow'/, 'after the golden test';
 like $said, /'WHEN' .* 'PROTECTS'/, 'then what it covers and whose what it protects';
-is $r<because>, 'A hidden search for work can cost someone their current job.', 'PROTECTS kept';
+is $r<protects>, 'A hidden search for work can cost someone their current job.', 'PROTECTS kept';
 nok $r<name>.defined || $r<id>.defined || $r<number>.defined, 'the coach settles the words; it never makes up a name';
 ($r, $said) = coach(['y', 'a profile is private', 'A hidden search for work can cost someone their current job.', 'y'],
     candidate => 'Private profiles never appear in public search.',
@@ -95,21 +95,21 @@ like $said, /:i 'owner'/, 'and names who can settle it';
 is $r<outcome>, 'needs-human', 'uncertainty about an implementation choice goes to the owner too';
 
 # ---- meaningless reasons are challenged ------------------------------------
-is assess-because('Private profiles are private.', 'They must be private.'), 'circular',
+is assess-protects('Private profiles are private.', 'They must be private.'), 'circular',
     'a PROTECTS that restates the invariant is circular';
-is assess-because('People control whether their profile is visible.',
+is assess-protects('People control whether their profile is visible.',
     'Looking for work should not mean surrendering privacy.'), 'ok', 'a real reason is not';
 ($r, $said) = coach(['y', 'a profile is private', 'They must be private.', 'They are private.', 'y'], candidate => 'Private profiles are private.');
 like $said, /'restates ALWAYS'/, 'a PROTECTS that restates ALWAYS is questioned';
 is $r<outcome>, 'add', 'but never refused: the person decides';
-is $r<because>, 'They are private.', 'and their second answer stands';
+is $r<protects>, 'They are private.', 'and their second answer stands';
 ($r, $said) = coach(['y', 'a profile is private', 'They must be private.', '', 'y'], candidate => 'Private profiles are private.');
-is $r<because>, 'They must be private.', 'enter keeps it as written';
+is $r<protects>, 'They must be private.', 'enter keeps it as written';
 ($r, $said) = coach(['y', 'a profile is private', 'They must be private.', '', 'y'],
     candidate         => 'Private profiles are private.',
-    suggested-because => 'A person looking for work keeps it from their employer.');
+    suggested-protects => 'A person looking for work keeps it from their employer.');
 like $said, /'suggestion: A person looking for work'/, 'a suggestion that explains something is offered';
-is $r<because>, 'A person looking for work keeps it from their employer.', 'and enter takes it';
+is $r<protects>, 'A person looking for work keeps it from their employer.', 'and enter takes it';
 ($r, $said) = coach(['y', 'a profile is private', 'They must be private.', 'They are private.', 'n'], candidate => 'Private profiles are private.');
 is $r<outcome>, 'skipped', 'declining at the confirmation still adds nothing';
 
@@ -153,35 +153,35 @@ is split-reason('Nothing mutates before pre-flight passes, so a failed worker ne
 ($r, $said) = coach(['y', 'a profile is private', '', 'y'], candidate => 'Private profiles never appear in public search, because a hidden search can cost someone their job.');
 is $r<outcome>, 'add', 'a candidate with its reason folded in is added';
 is $r<text>, 'Private profiles never appear in public search.', 'as the invariant alone';
-is $r<because>, 'A hidden search can cost someone their job.', 'with the folded reason offered and taken as PROTECTS';
+is $r<protects>, 'A hidden search can cost someone their job.', 'with the folded reason offered and taken as PROTECTS';
 
 # ---- the fast path challenges the same things -----------------------------
 my $dir  = temp-dir;
 my $path = minimal-iz4(:$dir, :domain<shop.example.com>);
-my ($rc, $out, $err) = iz4($dir, 'add', 'invariant', 'We use PostgreSQL.', '--when=it applies', '--established', '--name=postgres', '--because=It is fast.');
+my ($rc, $out, $err) = iz4($dir, 'add', 'invariant', 'We use PostgreSQL.', '--when=it applies', '--established', '--name=postgres', '--protects=It is fast.');
 is $rc, 1, 'the fast path refuses an implementation choice';
 like $err, /'--force'/, 'and says the owner can overrule it';
 nok $path.slurp.contains('PostgreSQL'), 'nothing is written';
-($rc, $out, $err) = iz4($dir, 'add', 'invariant', 'Profiles are private.', '--when=it applies', '--established', '--name=profiles-private', '--because=They must be private.');
+($rc, $out, $err) = iz4($dir, 'add', 'invariant', 'Profiles are private.', '--when=it applies', '--established', '--name=profiles-private', '--protects=They must be private.');
 is $rc, 1, 'the fast path refuses a circular PROTECTS';
 ($rc, $out, $err) = iz4($dir, 'add', 'invariant', 'We use PostgreSQL.', '--when=it applies', '--established', '--name=postgres',
-    '--because=Our hosting contract requires it.', '--force');
+    '--protects=Our hosting contract requires it.', '--force');
 is $rc, 0, '--force: the owner decides';
 ($rc, $out, $err) = iz4($dir, 'add', 'invariant', 'Private profiles never appear in public search.', '--when=a profile is private',
-    '--name=private-profiles', '--because=A hidden search for work can cost someone their job.');
+    '--name=private-profiles', '--protects=A hidden search for work can cost someone their job.');
 ok $rc == 0 && $out.starts-with('iz4 ') && $out.contains("Added PROMISE private-profiles.shop.example.com,"),
     'a genuine invariant goes straight in, under the domain the file names';
 my $before = $path.slurp;
 ($rc, $out, $err) = iz4($dir, 'add', 'invariant', 'Employers cannot message a person first.', '--when=it applies', '--established', '--name=no-first-message');
 is $rc, 1, 'adding without a PROTECTS is refused';
 like $err, /'--protects'/, 'and says how to give it';
-($rc, $out, $err) = iz4($dir, 'add', 'invariant', 'Employers cannot message a person first.', '--name=no-first-message', '--because=A person who never asked gets no message.');
+($rc, $out, $err) = iz4($dir, 'add', 'invariant', 'Employers cannot message a person first.', '--name=no-first-message', '--protects=A person who never asked gets no message.');
 is $rc, 1, 'adding without a WHEN is refused';
 like $err, /'--when'/, 'and says how to give it';
 
 # a name is a person's choice: a script must give it, and is never asked
 ($rc, $out, $err) = iz4($dir, 'add', 'invariant', 'Applications are never shared with a third party.', '--when=it applies',
-    '--because=People apply to one employer, not to a market.');
+    '--protects=People apply to one employer, not to a market.');
 is $rc, 1, 'without a terminal, adding without --name exits 1';
 like $err, /'an invariant needs a name'/, 'and says a name is needed';
 is $path.slurp, $before, 'and neither refusal writes anything';

@@ -28,7 +28,7 @@ sub agent-suggest(IO::Path $dir = $*CWD, Str :$cmd, Str :$current = '' --> Hash)
     # every drafted line a person is about to read, with the most it may run to
     my (@where, @items);
     my sub slot(%c, $key, $limit) { @where.push: (%c, $key); @items.push: (%c{$key} // '', $limit) }
-    for %s<strong>.list   -> %c { slot(%c, 'text', DRAFT-WORDS); slot(%c, 'because', DRAFT-BECAUSE-WORDS) }
+    for %s<strong>.list   -> %c { slot(%c, 'text', DRAFT-WORDS); slot(%c, 'protects', DRAFT-PROTECTS-WORDS) }
     for %s<possible>.list -> %c { slot(%c, 'text', DRAFT-WORDS) }
     my @short = shorter(@items, :root($dir), :$cmd);
     for @where.kv -> $i, ($c, $key) { $c{$key} = @short[$i] }
@@ -63,9 +63,9 @@ sub agent-purpose(IO::Path $dir = $*CWD, Str :$cmd --> Hash) is export {
 
 #| New words for an invariant the software has moved on from.  Str when
 #| the agent could not say; dies when it fails.
-sub agent-reword(IO::Path $root, Str :$id!, Str :$text!, Str :$because = '', Str :$failure = '', Str :$cmd --> Str) is export {
+sub agent-reword(IO::Path $root, Str :$id!, Str :$text!, Str :$protects = '', Str :$failure = '', Str :$cmd --> Str) is export {
     die NO-AGENT-RUNNER unless agent-reachable(:$cmd);
-    my $new = parse-reword(ask-agent(reword-prompt(:$id, :$text, :$because, :$failure, evidence => gather-context($root)), :$root, :$cmd));
+    my $new = parse-reword(ask-agent(reword-prompt(:$id, :$text, :$protects, :$failure, evidence => gather-context($root)), :$root, :$cmd));
     return $new without $new;
     # words that were already long may stay as long as they were, never longer
     shorter((($new, max(DRAFT-WORDS, draft-words($text))),), :$root, :$cmd)[0];

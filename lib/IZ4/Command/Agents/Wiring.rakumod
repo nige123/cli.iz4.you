@@ -9,18 +9,10 @@ use IZ4;
 use IZ4::CLI::Help;
 use IZ4::Agents::Launcher;
 use IZ4::Agents::Integrations;
-use IZ4::Agents::LegacyHook;
 use IZ4::CLI::Talk;
 use IZ4::Command::Agents::Words;
 use IZ4::Words;
 
-#| How the hooks an earlier iz4 wrote can be handed to a driver, given
-#| what is installed here.
-sub legacy-migration(--> Str) {
-    my $launcher = launcher-binary();
-    return phrase('agent.can-adopt-now', version => launcher-version(driver-binary())) if driver-binary().defined;
-    can-adopt-later($launcher.defined ?? launcher-version($launcher) !! Str);
-}
 
 class Wiring is export {
     has IO::Path $.path;               # the IZ4; undefined where there is none
@@ -29,31 +21,19 @@ class Wiring is export {
     has          $.launcher;           # a 321 on this machine, whatever its version
     has          $.driver;             # a 321 new enough to wire a harness
     has          %.enforcement;        # what that driver says is wired
-    has          @.legacy;             # hooks an earlier iz4 wrote itself
 
     #| What is wired into a harness is the driver's to say; iz4 reads no
-    #| harness's configuration.  The one thing iz4 does read is wiring an
-    #| earlier iz4 wrote itself, so that hooks still firing are never
-    #| reported as absent.
+    #| harness's configuration.
     method here(IO::Path $path, IO::Path $root) {
         my %status      = agent-status($path, :$root);
         my $launcher    = launcher-binary();
         my $driver      = driver-binary();
         my %enforcement = $driver.defined ?? ((try driver($driver, 'status', :$root)) // %()) !! %();
-        my @legacy      = legacy-hooks(:$root);
 
         with $launcher { %status<launcher> = %( binary => $_, version => launcher-version($_) ) }
-        %status<hooks> = %enforcement ?? driver-level(%enforcement) !! @legacy ?? 'aware' !! 'unknown';
-        %status<legacy_hooks> = %(
-            harness     => 'claude_code',
-            file        => LEGACY-SETTINGS,
-            events      => [ |@legacy ],
-            managed_by  => 'legacy iz4 wiring',
-            enforcement => 'aware',
-            migration   => legacy-migration(),
-        ) if @legacy;
+        %status<hooks> = %enforcement ?? driver-level(%enforcement) !! 'unknown';
         %status<enforcement> = %enforcement if %enforcement;
-        self.new(:$path, :$root, :%status, :$launcher, :$driver, :%enforcement, :@legacy);
+        self.new(:$path, :$root, :%status, :$launcher, :$driver, :%enforcement);
     }
 
     #| Whether anything here is not as it should be: --strict fails on it.
@@ -72,7 +52,6 @@ class Wiring is export {
         self!say-the-entry-points;
         say '';
         self!say-the-driver;
-        if @!legacy { .say for legacy-hooks-lines(@!legacy, :migration(legacy-migration())) }
         say '';
         say %!status<note>;
         say '';
@@ -102,10 +81,10 @@ class Wiring is export {
         my $driver  = $!driver;
         return self!say-what-is-wired($version) if %!enforcement;
         return say phrase('agent.status-failed', driver => $driver) if $driver.defined;
-        return say too-old-to-wire($version, :legacy(so @!legacy)) if $!launcher.defined;
+        return say too-old-to-wire($version) if $!launcher.defined;
 
         my $own-agent = %*ENV<IZ4_AGENT_CMD>;
-        say no-launcher($own-agent, :legacy(so @!legacy));
+        say no-launcher($own-agent);
     }
 
     method !say-what-is-wired($version) {

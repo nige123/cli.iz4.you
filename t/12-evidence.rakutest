@@ -19,8 +19,8 @@ my $EXPIRE = EXPIRE;
 
 my $repo = temp-dir;
 my $iz4  = minimal-iz4(:dir($repo));
-add-invariant($iz4, 'A code works once and only once.', :name(ONCE), :reach('it applies'), :established, :because('A code that works twice lets someone else sign in as you.'));
-add-invariant($iz4, 'Codes expire within ten minutes.', :name(EXPIRE), :reach('it applies'), :established, :because('A stale code in an inbox is a key under the mat.'));
+add-invariant($iz4, 'A code works once and only once.', :name(ONCE), :when('it applies'), :established, :protects('A code that works twice lets someone else sign in as you.'));
+add-invariant($iz4, 'Codes expire within ten minutes.', :name(EXPIRE), :when('it applies'), :established, :protects('A stale code in an inbox is a key under the mat.'));
 my $doc = check-doc($iz4);
 
 # ---- nothing yet --------------------------------------------------------------
@@ -76,7 +76,7 @@ ok  is-test-path('spec/models/order_spec.rb'), 'but a spec file there still is';
 {
     my $mixed = temp-dir;
     my $mp = minimal-iz4(:dir($mixed), :domain<shop.example.com>);
-    add-invariant($mp, 'An order is recorded once.', :name<recorded-once.shop.example.com>, :reach('an order arrives'), :because("A buyer's money."));
+    add-invariant($mp, 'An order is recorded once.', :name<recorded-once.shop.example.com>, :when('an order arrives'), :protects("A buyer's money."));
     $mixed.add('t').mkdir;
     $mixed.add('t/a.t').spurt("# INVARIANT recorded-once.shop.example.com\nuse Test::More;\nok 1;\ndone_testing;\n");
     $mixed.add('docs/specs').mkdir;
@@ -145,7 +145,7 @@ my constant CONTACT = 'no-first-contact.shop.example.com';
 my $CONTACT = CONTACT;
 my $cli = temp-dir;
 my $f = minimal-iz4(:dir($cli));
-add-invariant($f, 'Private profiles never appear in public search.', :name(SEARCH), :reach('it applies'), :established, :because('A hidden search can cost someone their job.'));
+add-invariant($f, 'Private profiles never appear in public search.', :name(SEARCH), :when('it applies'), :established, :protects('A hidden search can cost someone their job.'));
 $cli.add('package.json').spurt(Q[{}] ~ "\n");
 my ($rc, $out, $err) = iz4($cli, 'check');
 like $out, /"✗ evidence: {$SEARCH} has no test naming it - 'iz4 test' scaffolds one"/, 'check says which invariants have no test';
@@ -206,8 +206,8 @@ is marked-draft('sh', "#!/bin/sh\nexit 1\n").lines[0..1], ("#!/bin/sh", "# {$DRA
 
 my $agent = temp-dir;
 my $g = minimal-iz4(:dir($agent));
-add-invariant($g, 'Private profiles never appear in public search.', :name(SEARCH), :reach('it applies'), :established, :because('A hidden search can cost someone their job.'));
-add-invariant($g, 'Employers cannot contact someone first.', :name(CONTACT), :reach('it applies'), :established, :because('Job seekers should not acquire another unsolicited inbox.'));
+add-invariant($g, 'Private profiles never appear in public search.', :name(SEARCH), :when('it applies'), :established, :protects('A hidden search can cost someone their job.'));
+add-invariant($g, 'Employers cannot contact someone first.', :name(CONTACT), :when('it applies'), :established, :protects('Job seekers should not acquire another unsolicited inbox.'));
 $agent.add('package.json').spurt(Q[{}] ~ "\n");
 my $reply-file = $agent.add('reply.txt');
 $reply-file.spurt($reply);

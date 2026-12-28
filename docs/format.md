@@ -147,14 +147,12 @@ who may change the promise's words, and what the gate does with a failing
 linked test. Passing checks are evidence about the checks that ran; they do
 not prove the software is correct, and `iz4 status` never says it is.
 
-## Earlier forms
+## A line iz4 cannot read
 
-Files written by earlier versions, with `WHERE:`, `ALWAYS:` and `PROTECTS:`
-clauses under a short name, or `INVARIANT` and `BECAUSE` blocks, are refused,
-not read: `iz4 check` says so and changes nothing. iz4 0.37.0 is the last
-version that moves such a file to cards, with `iz4 migrate`: every word stays,
-and what the file's mode and heading words said about protection is written
-on each card. A commit that moves a file is one the gate asks you to agree to.
+A line that is not a heading, a field, a question, a comment or a blank is
+reported by line, and nothing iz4 does writes to the file until a person
+puts that line right: writing to words the tool does not understand could
+lose them.
 
 ## For tools
 

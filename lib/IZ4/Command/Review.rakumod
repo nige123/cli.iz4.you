@@ -59,14 +59,14 @@ sub consider-the-candidates(IO::Path $path, @candidates) {
     for @candidates -> %candidate {
         say '';
         say phrase('review.candidate-invariant', class => %candidate<class>.lc, text => %candidate<text>);
-        say phrase('review.it-would-protect', because => %candidate<because>) if %candidate<because>;
+        say phrase('review.it-would-protect', protects => %candidate<protects>) if %candidate<protects>;
         say phrase('review.evidence-that-would-show', evidence => %candidate<evidence>) if %candidate<evidence>;
         next unless interactive();
 
         my $answer = yes-no-or-quit(phrase('review.consider-the-candidate'));
         last if $answer eq 'quit';
         next if $answer eq 'no';
-        coach-into($path, :candidate(%candidate<text>), :suggested-because(%candidate<because>));
+        coach-into($path, :candidate(%candidate<text>), :suggested-protects(%candidate<protects>));
     }
     say phrase('review.nothing-was-added') unless interactive();
 }

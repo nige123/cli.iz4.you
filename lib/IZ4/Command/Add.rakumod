@@ -16,12 +16,12 @@ use IZ4::CLI::Naming;
 use IZ4::Command::Add::Words;
 use IZ4::Words;
 
-sub add-command(Str $kind?, Str $text?, Str :$file, Str :$because, Str :$name, Str :$namespace,
-                Str :$where, Str :$when, Str :$protects, Bool :$replace = False, Bool :$force = False, Bool :$established = False) is export {
+sub add-command(Str $kind?, Str $text?, Str :$file, Str :$name, Str :$namespace,
+                Str :$when, Str :$protects, Bool :$replace = False, Bool :$force = False, Bool :$established = False) is export {
     my $path = resolve-target($file);
     given ($kind // 'promise').lc {
         when 'invariant' | 'invariants' | 'promise' | 'promises' {
-            add-a-promise($path, $text, :$because, :$name, :$namespace, :$where, :$when, :$protects, :$force, :$established);
+            add-a-promise($path, $text, :$name, :$namespace, :$when, :$protects, :$force, :$established);
         }
         when 'for-what' | 'what' | 'is-for-what' { answer-is-for($path, 'IS FOR WHAT', 'for-what', phrase('add.what-is-this-for'), $text, :$replace) }
         when 'for-who' | 'who' | 'is-for-who'    { answer-is-for($path, 'IS FOR WHO', 'for-who', phrase('add.who-is-this-for'), $text, :$replace) }
@@ -32,15 +32,15 @@ sub add-command(Str $kind?, Str $text?, Str :$file, Str :$because, Str :$name, S
 
 #| A promise: coached on a terminal when nothing but its words was given,
 #| and otherwise added in one line.
-sub add-a-promise(IO::Path $path, Str $text, Str :$because, Str :$name, Str :$namespace,
-                  Str :$where, Str :$when, Str :$protects, Bool :$force, Bool :$established) {
-    my $only-its-words = !($because, $name, $where, $when, $protects).first(*.defined).defined;
+sub add-a-promise(IO::Path $path, Str $text, Str :$name, Str :$namespace,
+                  Str :$when, Str :$protects, Bool :$force, Bool :$established) {
+    my $only-its-words = !($name, $when, $protects).first(*.defined).defined;
     if interactive() and $only-its-words {
         head('add', phrase('add.one-promise-at-a-time'));
         return coach-into($path, :candidate($text), :$namespace);
     }
     user-error(phrase('add.coached-on-a-terminal')) without $text;
-    fast-add($path, $text, :because($protects // $because), :$name, :$namespace, :$force, :reach($when // $where), :$established);
+    fast-add($path, $text, :$protects, :$name, :$namespace, :$force, :$when, :$established);
 }
 
 #| What the software is for, or who it is for.
@@ -68,10 +68,10 @@ sub next-for-a-new-promise(Str $id, Bool :$established = False --> List) {
 
 #| Coach one promise into $path.  Always exit 0: deciding not to add
 #| something is a good outcome, not an error.
-sub coach-into(IO::Path $path, Str :$candidate, Str :$suggested-because, Str :$name, Str :$namespace --> Int) is export {
+sub coach-into(IO::Path $path, Str :$candidate, Str :$suggested-protects, Str :$name, Str :$namespace --> Int) is export {
     my $doc = cards-of($path);
     my %coached = coach-invariant(
-        :&ask, :&tell, :$candidate, :$suggested-because,
+        :&ask, :&tell, :$candidate, :$suggested-protects,
         for-what => $doc.for-what,
         for-who  => $doc.for-who);
     given %coached<outcome> {
@@ -83,7 +83,7 @@ sub coach-into(IO::Path $path, Str :$candidate, Str :$suggested-because, Str :$n
 
 sub add-what-was-coached(IO::Path $path, %coached, Str :$name, Str :$namespace) {
     my ($id, $) = choose-identity($path, $name, :$namespace, :text(%coached<text>));
-    add-invariant($path, %coached<text>, :name($id), :because(%coached<because>), :reach(%coached<reach>));
+    add-invariant($path, %coached<text>, :name($id), :protects(%coached<protects>), :when(%coached<when>));
     say '';
     say pretty(phrase('add.added-while-coached', id => $id, file => display-name($path)));
     say '';
@@ -96,24 +96,24 @@ sub add-what-was-coached(IO::Path $path, %coached, Str :$name, Str :$namespace) 
 
 #| The fast path: no questions, but the same challenges as the coach, as
 #| a refusal the person can overrule with --force.  They decide.
-sub fast-add(IO::Path $path, Str $text, Str :$because, Str :$name, Str :$namespace, Bool :$force, Str :$reach, Bool :$established = False) {
+sub fast-add(IO::Path $path, Str $text, Str :$protects, Str :$name, Str :$namespace, Bool :$force, Str :$when, Bool :$established = False) {
     cards-of($path);
-    user-error(phrase('add.say-when-it-applies')) if ($reach // '').trim eq '';
-    user-error(phrase('add.say-whose-what', nothing-protected => phrase('coach.nothing-protected'))) if ($because // '').trim eq '';
-    challenge-as-the-coach-would($text, $because) unless $force;
+    user-error(phrase('add.say-when-it-applies')) if ($when // '').trim eq '';
+    user-error(phrase('add.say-whose-what', nothing-protected => phrase('coach.nothing-protected'))) if ($protects // '').trim eq '';
+    challenge-as-the-coach-would($text, $protects) unless $force;
 
     my ($id, $) = choose-identity($path, $name, :$namespace, :$text);
-    add-invariant($path, $text, :name($id), :$because, :$reach, :$established);
+    add-invariant($path, $text, :name($id), :$protects, :$when, :$established);
     answer('add', 'a promise',
         [pretty(added($id, :$established)), |para(how-it-is-held(:$established)), phrase('add.intention-recorded')],
         next-for-a-new-promise($id, :$established));
     0;
 }
 
-sub challenge-as-the-coach-would(Str $text, Str $because) {
+sub challenge-as-the-coach-would(Str $text, Str $protects) {
     my %assessed = assess-candidate($text);
     with not-an-invariant(%assessed<kind> // '', %assessed<signal>) -> $why { user-error(phrase('add.not-added', why => $why)) }
-    user-error(phrase('add.protects-restates-always')) if ($because // '').trim and assess-because($text, $because) eq 'circular';
+    user-error(phrase('add.protects-restates-always')) if ($protects // '').trim and assess-protects($text, $protects) eq 'circular';
 }
 
 # ------------------------------------------------------------ from elsewhere
@@ -135,8 +135,8 @@ sub add-from-command(Str $source, Str $which?, Str :$name, Str :$namespace, Str 
         // user-error(holds-no-promise-named($label, $which, @offered));
 
     my ($id, $) = choose-identity($path, $name // %take<short>, :$namespace);
-    add-invariant($path, %take<always>.join('; '), :name($id), :reach(%take<when>),
-                  :always(%take<always>.list), :protects(%take<protects>.list));
+    add-invariant($path, %take<always>.join('; '), :name($id), :when(%take<when>),
+                  :always-items(%take<always>.list), :protects-items(%take<protects>.list));
     answer('add from', $label,
         [pretty(added($id)), |para(phrase('add.copied-in-from', origin => %take<origin>)), phrase('add.intention-recorded')],
         next-for-a-new-promise($id));
@@ -181,7 +181,7 @@ sub promises-of-file(IZ4::Intent::Document $doc --> List) {
     $doc.invariants.grep({ .id.defined && (.kind // '') eq 'PROMISE' }).map({
         %( short    => short-of(.id),
            id       => .id,
-           when     => .reach // '',
+           when     => .when // '',
            always   => .always-items.List,
            protects => .protects-items.List,
            origin   => .id )

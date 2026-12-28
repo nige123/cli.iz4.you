@@ -415,20 +415,20 @@ sub show-text(IO::Path $path, Str $part? is copy --> Str) is export {
 }
 
 #| One promise as a reader sees it: its card.
-sub invariant-block(Str $label, :$reach, :@always, :@protects, Str :$change --> Str) {
-    card-lines((is-foundation-id($label) ?? 'FOUNDATION' !! 'PROMISE'), $label, $reach // '', @always, @protects, $change // CHANGE-SIGNED).join("\n") ~ "\n";
+sub invariant-block(Str $label, :$when, :@always, :@protects, Str :$change --> Str) {
+    card-lines((is-foundation-id($label) ?? 'FOUNDATION' !! 'PROMISE'), $label, $when // '', @always, @protects, $change // CHANGE-SIGNED).join("\n") ~ "\n";
 }
 
 sub project-invariants-text(IZ4::Intent::Document $doc --> Str) {
     return phrase('core.no-promises-yet') unless $doc.invariants;
     $doc.invariants.map({
-        invariant-block(.id, :reach(.reach), :always(.always-items), :protects(.protects-items), :change(.change))
+        invariant-block(.id, :when(.when), :always(.always-items), :protects(.protects-items), :change(.change))
     }).join("\n");
 }
 
 #| The foundation as a reader sees it.
 sub foundation-text(--> Str) is export {
-    FOUNDATION-CARD.map({ invariant-block(.<id>, :reach(.<when>), :always(.<always>.list), :protects(.<protects>.list), :change(CHANGE-FOUNDATION)) }).join("\n");
+    FOUNDATION-CARD.map({ invariant-block(.<id>, :when(.<when>), :always(.<always>.list), :protects(.<protects>.list), :change(CHANGE-FOUNDATION)) }).join("\n");
 }
 
 #| The effective invariant set: the foundation, then the
@@ -472,9 +472,9 @@ sub invariant-text(IO::Path $path, Str $ref --> Str) is export {
     my $id = resolve-identity($doc, $ref)
         // user-error(no-invariant-by-that-name($ref, $path.basename, own-names($doc), foundation-ids()));
     with FOUNDATION-CARD.first({ .<id> eq $id }) -> %f {
-        return invariant-block($id, :reach(%f<when>), :always(%f<always>.list), :protects(%f<protects>.list), :change(CHANGE-FOUNDATION));
+        return invariant-block($id, :when(%f<when>), :always(%f<always>.list), :protects(%f<protects>.list), :change(CHANGE-FOUNDATION));
     }
-    with $doc.invariant($id) { return invariant-block($id, :reach(.reach), :always(.always-items), :protects(.protects-items), :change(.change)) }
+    with $doc.invariant($id) { return invariant-block($id, :when(.when), :always(.always-items), :protects(.protects-items), :change(.change)) }
     with withdrawn-in($path, $id) -> $when {
         return withdrawn-in-commit($id, $when);
     }
@@ -598,12 +598,14 @@ sub check-doc(IO::Path $path --> IZ4::Intent::Document) is export {
     IZ4::Intent::Document.load($path);
 }
 
-#| The file, to act on: one in an earlier form is refused, its words
-#| untouched, because nothing here can read them.
+#| The file, to act on.  One with a line the cards could not place is
+#| refused, its words untouched: writing to words the tool does not
+#| understand could lose them.
 sub cards-of(IO::Path $path --> IZ4::Intent::Document) is export {
     my $doc = IZ4::Intent::Document.load($path);
-    user-error(phrase('core.what-the-parser-said', file => $path.basename, said => $doc.errors[0].message)) if $doc.form eq 'earlier';
-    $doc;
+    return $doc if $doc.every-line-is-read;
+    my $first = $doc.errors.first({ .fix ne '' }) // $doc.errors[0];
+    user-error(phrase('core.cannot-read-every-line', file => $path.basename, line => $first.line, said => $first.message, fix => $first.fix));
 }
 
 # ---------------------------------------------------------------- add
@@ -699,22 +701,22 @@ sub check-new-name(IO::Path $path, IZ4::Intent::Document $doc, Str $id) is expor
 }
 
 #| Add one of the project's own promises under the name $name: $text is
-#| its ALWAYS, :reach its WHEN and :because its PROTECTS; :established
+#| its ALWAYS, :when its WHEN and :protects its PROTECTS; :established
 #| says what its changes require.  The name is the full identity.  The
 #| foundation's names, names in use and names the file has ever used are
 #| refused.  Returns the name written.  Existing text is never touched:
 #| the new card goes before the foundation, which is read last.
-sub add-invariant(IO::Path $path, Str $text, Str :$name!, Str :$because, Str :$reach, Bool :$established = False,
-                  :@always, :@protects --> Str) is export {
+sub add-invariant(IO::Path $path, Str $text, Str :$name!, Str :$protects, Str :$when, Bool :$established = False,
+                  :@always-items, :@protects-items --> Str) is export {
     # a promise taken from another IZ4 may say ALWAYS or PROTECTS as a list: its items arrive as they were
-    my @a = @always.map(*.trim).grep(* ne '');
-    my @p = @protects.map(*.trim).grep(* ne '');
+    my @a = @always-items.map(*.trim).grep(* ne '');
+    my @p = @protects-items.map(*.trim).grep(* ne '');
     my $value = @a ?? @a.join('; ') !! $text.trim;
     user-error(phrase('core.nothing-to-add')) if $value eq '';
     my $doc = cards-of($path);
     check-new-name($path, $doc, $name);
-    my $reason = @p ?? @p.join('; ') !! ($because // '').trim;
-    my $r = ($reach // '').trim;
+    my $reason = @p ?? @p.join('; ') !! ($protects // '').trim;
+    my $r = ($when // '').trim;
     user-error(phrase('core.a-promise-needs-a-when'))     if $r eq '';
     user-error(a-promise-needs-a-protects()) if $reason eq '';
     my @lines = $doc.lines;
@@ -735,16 +737,16 @@ sub add-invariant(IO::Path $path, Str $text, Str :$name!, Str :$because, Str :$r
     @lines.pop while @lines and @lines[*-1].trim eq '';
     my $was = $path.slurp;
     $path.spurt(@lines.join("\n") ~ "\n");
-    written-as-meant($path, $name, :text($value), :because($reason), :reach($r), :$was);
+    written-as-meant($path, $name, :text($value), :protects($reason), :when($r), :$was);
     $name;
 }
 
 #| After a write, the words read back as they were meant, or the file goes
 #| back to what it was: the tool never keeps a file that lost a word.
-sub written-as-meant(IO::Path $path, Str $id, Str :$text!, Str :$because = '', Str :$reach, Str :$was!) {
+sub written-as-meant(IO::Path $path, Str $id, Str :$text!, Str :$protects = '', Str :$when, Str :$was!) {
     my $got = cards-of($path).invariant($id);
-    my $ok = $got.defined && normalised($got.text) eq normalised($text) && normalised($got.because // '') eq normalised($because)
-        && (!$reach.defined || normalised($got.reach // '') eq normalised($reach));
+    my $ok = $got.defined && normalised($got.always) eq normalised($text) && normalised($got.protects // '') eq normalised($protects)
+        && (!$when.defined || normalised($got.when // '') eq normalised($when));
     return if $ok;
     $path.spurt($was);
     user-error(phrase('core.would-not-read-back', id => $id));
@@ -753,13 +755,13 @@ sub written-as-meant(IO::Path $path, Str $id, Str :$text!, Str :$because = '', S
 # --------------------------------------------------------------- protects
 
 #| Set the PROTECTS of one of the project's own promises.  An existing one needs :replace.  Returns its name.
-sub set-because(IO::Path $path, Str $ref, Str $text, Bool :$replace = False --> Str) is export {
+sub set-protects(IO::Path $path, Str $ref, Str $text, Bool :$replace = False --> Str) is export {
     my $reason = $text.trim;
     user-error(phrase('core.the-reason-is-empty')) if $reason eq '';
     my $doc = cards-of($path);
     my $inv = invariant-or-die($doc, $path, $ref);
-    user-error(phrase('core.already-protects', id => $inv.id)) if ($inv.because // '').trim and not $replace;
-    rewrite-invariant($path, $doc, $inv, $inv.text, $reason);
+    user-error(phrase('core.already-protects', id => $inv.id)) if ($inv.protects // '').trim and not $replace;
+    rewrite-invariant($path, $doc, $inv, $inv.always, $reason);
     $inv.id;
 }
 
@@ -786,7 +788,7 @@ sub rewrite-invariant(IO::Path $path, IZ4::Intent::Document $doc, $inv, Str $cla
     for @edits.sort({ -$_[0] }) -> ($from, $to, @new) { @lines.splice($from - 1, $to - $from + 1, @new) }
     my $was = $path.slurp;
     $path.spurt(@lines.join("\n") ~ "\n");
-    written-as-meant($path, $inv.id, :text($claim), :because($reason.trim), :$was);
+    written-as-meant($path, $inv.id, :text($claim), :protects($reason.trim), :$was);
 }
 
 #| Greedy word wrap; a single over-long word stays on its own line.
@@ -805,18 +807,18 @@ sub wrap(Str $text, Int $width) is export {
 # ------------------------------------------------------------------- when
 
 #| Set the WHEN of one of the project's own promises.  Returns its name.
-sub set-reach(IO::Path $path, Str $ref, Str $text --> Str) is export {
-    my $reach = $text.trim;
-    user-error(phrase('core.the-when-is-empty')) if $reach eq '';
+sub set-when(IO::Path $path, Str $ref, Str $text --> Str) is export {
+    my $when = $text.trim;
+    user-error(phrase('core.the-when-is-empty')) if $when eq '';
     my $doc = cards-of($path);
     my $inv = invariant-or-die($doc, $path, $ref);
     my @lines = $doc.lines;
     my $part = $doc.blocks.first({ .kind eq 'WHEN' && .line > $inv.line && .line <= $inv.last-line });
-    if $part { @lines.splice($part.line - 1, $part.last-line - $part.line + 1, card-field-lines('WHEN', ($reach,))) }
-    else     { @lines.splice($inv.line + 1, 0, card-field-lines('WHEN', ($reach,))) }
+    if $part { @lines.splice($part.line - 1, $part.last-line - $part.line + 1, card-field-lines('WHEN', ($when,))) }
+    else     { @lines.splice($inv.line + 1, 0, card-field-lines('WHEN', ($when,))) }
     my $was = $path.slurp;
     $path.spurt(@lines.join("\n") ~ "\n");
-    written-as-meant($path, $inv.id, :text($inv.text), :because($inv.because // ''), :$reach, :$was);
+    written-as-meant($path, $inv.id, :text($inv.always), :protects($inv.protects // ''), :$when, :$was);
     $inv.id;
 }
 
@@ -829,7 +831,7 @@ sub draft-words(Str $text --> Int) is export { $text.words.elems }
 sub too-long(Str $text, Int $limit = DRAFT-WORDS --> Bool) is export { draft-words($text) > $limit }
 
 #| What every drafting prompt says about length.
-sub brevity-rule(--> Str) is export { the-brevity-rule(DRAFT-WORDS, DRAFT-BECAUSE-WORDS) }
+sub brevity-rule(--> Str) is export { the-brevity-rule(DRAFT-WORDS, DRAFT-PROTECTS-WORDS) }
 
 #| The prompt that asks for drafts to be said again, shorter.  Each item
 #| is a pair of the words and the most they may run to.
@@ -866,8 +868,8 @@ sub parse-purpose(Str $reply --> Hash) is export {
 
 #| The prompt for new words for an invariant that the software no longer
 #| keeps: what is true of the software now, said as an invariant.
-sub reword-prompt(Str :$id!, Str :$text!, Str :$because = '', Str :$failure = '', Str :$evidence = '' --> Str) is export {
-    ask-to-reword($id, $text, $because, $failure, DRAFT-WORDS) ~ $evidence ~ "\n";
+sub reword-prompt(Str :$id!, Str :$text!, Str :$protects = '', Str :$failure = '', Str :$evidence = '' --> Str) is export {
+    ask-to-reword($id, $text, $protects, $failure, DRAFT-WORDS) ~ $evidence ~ "\n";
 }
 
 #| The new words out of a reply, or Str.
@@ -882,7 +884,7 @@ sub revise-invariant(IO::Path $path, Str $ref, Str $text --> Str) is export {
     my $doc = check-doc($path);
     my $inv = invariant-or-die($doc, $path, $ref);
     user-error(phrase('core.an-invariant-needs-words')) if $text.trim eq '';
-    rewrite-invariant($path, $doc, $inv, $text.trim, $inv.because // '');
+    rewrite-invariant($path, $doc, $inv, $text.trim, $inv.protects // '');
     $inv.id;
 }
 
@@ -915,7 +917,7 @@ sub suggestion-on(Str $raw) {
     my $text  = @fields[1];
     my $label = @fields[0].uc.subst(/<[\-_]>/, ' ', :g).words.join(' ');
     given $label {
-        when 'STRONG'         { strong         => %( :$text, because => (@fields[2] // '').subst(/:i^ 'because' ':'? \s* /, ''), evidence => @fields[3] // '' ) }
+        when 'STRONG'         { strong         => %( :$text, protects => (@fields[2] // '').subst(/:i^ 'protects' ':'? \s* /, ''), evidence => @fields[3] // '' ) }
         when 'POSSIBLE'       { possible       => %( :$text, question => @fields[2] // '' ) }
         when 'IMPLEMENTATION' { implementation => %( :$text, belongs => @fields[2] // '' ) }
         when 'NOT IZ4' | 'DOES NOT BELONG' | 'NOT IN IZ4' { not-iz4 => %( :$text, belongs => @fields[2] // '' ) }

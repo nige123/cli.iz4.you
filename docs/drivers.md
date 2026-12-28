@@ -82,7 +82,7 @@ account, 321, or anything but Git.
 Does an IZ4 govern this directory? Never an error: no IZ4 is an answer.
 
 ```json
-{"schema":"iz4-discover/2","present":true,"file":"/repo/IZ4","sha256":"b083...",
+{"schema":"iz4-discover/3","present":true,"file":"/repo/IZ4","sha256":"b083...",
  "valid":true,"errors":[],"format":"card","namespace":"honeywillow.com",
  "invariants":[{"id":"humans-first.iz4.you","foundation":true,"summary":"Help people thrive, on their own terms.","digest":"c2a8..."},
    {"id":"owner-adjusted.prices.honeywillow.com","foundation":false,"summary":"A live shop price changes only by human decision.","digest":"3d8c..."}],
@@ -96,9 +96,8 @@ An invariant is identified by `id`, its full name, and a driver treats it
 as an opaque string and compares it whole. The foundation's five come
 first, then the project's own in file order. `digest` says which wording
 of the invariant this is (rule `iz4-invariant/5`, in
-[format.md](format.md#for-tools)); each entry carries `reach`, its `WHEN`.
-`namespace` is the domain the project's own names share. `format` is `card`;
-a file in an earlier form says `earlier`, is not valid, and lists no invariants.
+[format.md](format.md#for-tools)); each entry carries `when`, its `WHEN`.
+`namespace` is the domain the project's own names share. `format` is `card`.
 
 ### `iz4 context`
 
@@ -256,7 +255,7 @@ awareness, never approval.
 {"schema":"iz4-check/2","check":"change","result":"needs_human",
  "reason":"the change alters what the project commits to, or what protects it; a person must agree",
  "invariants_considered":["owner-adjusted.prices.honeywillow.com"],
- "evidence":{"gate":{"schema":"iz4-gate/2","outcome":"agreement-required"}},
+ "evidence":{"gate":{"schema":"iz4-gate/3","outcome":"agreement-required"}},
  "proposed_invariant_change":{"kind":"change","summary":"1 commitment change(s), 0 protection change(s)",
    "changes":[{"kind":"revised","id":"owner-adjusted.prices.honeywillow.com",
      "before_digest":"3d8c...","after_digest":"ab6a..."}],"proposal_digest":"...",

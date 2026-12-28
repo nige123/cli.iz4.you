@@ -24,7 +24,7 @@ my $n = 0;
 #| Stage one more invariant: a change that needs agreement.
 sub change(IO::Path $r) {
     $n++;
-    my ($rc, $out, $err) = iz4($r, 'add', 'invariant', "Thing $n is never lost.", '--when=it applies', '--established', "--name=kept-$n", '--namespace=shop.example.com', "--because=Reason $n.", '--force');
+    my ($rc, $out, $err) = iz4($r, 'add', 'invariant', "Thing $n is never lost.", '--when=it applies', '--established', "--name=kept-$n", '--namespace=shop.example.com', "--protects=Reason $n.", '--force');
     die "could not add: $out $err" if $rc != 0;
     g($r, 'add', '-A');
 }
@@ -222,7 +222,7 @@ subtest 'a changed test is one question, shown with what changed in it', {
     g($t, 'init', '-q'); g($t, 'config', 'user.email', 't@test'); g($t, 'config', 'user.name', 'Test');
     my $sp = minimal-iz4(:dir($t), :domain('shop.example.com'));
     my @ids = <first second third>.map({ $_ ~ '-kept.shop.example.com' });
-    add-invariant($sp, "The {$_} thing is kept.", :name($_ ~ '-kept.shop.example.com'), :reach('it applies'), :established, :because('A buyer\'s order.')) for <first second third>;
+    add-invariant($sp, "The {$_} thing is kept.", :name($_ ~ '-kept.shop.example.com'), :when('it applies'), :established, :protects('A buyer\'s order.')) for <first second third>;
     $t.add('tests').mkdir;
     $t.add('layout.txt').spurt("layout: mind\nlayout: terrain\n");
     my $head = "#!/bin/sh\n" ~ @ids.map({ "# INVARIANT $_\n" }).join;

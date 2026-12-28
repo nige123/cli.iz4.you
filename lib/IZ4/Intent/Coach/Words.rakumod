@@ -19,6 +19,6 @@ sub what-it-protects($hint --> Str) is export {
     phrase('coach.what-it-protects.protects', protects-question => protects-question()) ~ ($hint ne '' ?? phrase('coach.what-it-protects.enter-to-use-the', hint => $hint) !! '') ~ "\n> ";
 }
 
-sub the-card-to-confirm($reach, $always, $protects --> List) is export {
-    ("WHEN      $reach", "ALWAYS    $always", "PROTECTS  $protects");
+sub the-card-to-confirm($when, $always, $protects --> List) is export {
+    ("WHEN      $when", "ALWAYS    $always", "PROTECTS  $protects");
 }

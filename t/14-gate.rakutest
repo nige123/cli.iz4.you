@@ -52,7 +52,7 @@ my constant TEST    = 'tests/visible-by-choice.sh';
 my $TEST = TEST;
 my $r = repo;
 my $sp = minimal-iz4(:dir($r));
-add-invariant($sp, 'People control whether their profile is visible.', :name(VIS), :reach('it applies'), :established, :because('Privacy.'));
+add-invariant($sp, 'People control whether their profile is visible.', :name(VIS), :when('it applies'), :established, :protects('Privacy.'));
 $r.add('lib').mkdir; $r.add('tests').mkdir;
 $r.add('lib/profile.txt').spurt("visible: private\n");
 $r.add(TEST).spurt("#!/bin/sh\n# INVARIANT {$VIS}\ngrep -q 'visible: private' lib/profile.txt\n");
@@ -61,7 +61,7 @@ g($r, 'add', '-A');
 # ---- an initial tree: everything in it is a new commitment -----------------
 my ($rc, $out, $err) = gate($r, '--staged', '--json');
 is $rc, 0, 'advisory gate exits 0 whatever the outcome';
-is json($out, 'schema'), 'iz4-gate/2', 'the result is versioned';
+is json($out, 'schema'), 'iz4-gate/3', 'the result is versioned';
 is json($out, 'outcome'), 'agreement-required', 'an initial IZ4 is a commitment change: agreement required';
 is json($out, 'base'), 'none', 'with no base, since HEAD is unborn';
 is json($out, 'selection'), 'staged', 'the staged tree was compared';
@@ -105,7 +105,7 @@ is json($out, 'outcome'), 'pass', 'an unstaged IZ4 edit is not in the candidate 
 g($r, 'checkout', '--', 'IZ4');
 
 # ---- a new invariant needs agreement; a revision and a removal too --------
-add-invariant($sp, 'Employers cannot contact someone first.', :name(CONTACT), :reach('it applies'), :established, :because('No new inbox.'));
+add-invariant($sp, 'Employers cannot contact someone first.', :name(CONTACT), :when('it applies'), :established, :protects('No new inbox.'));
 g($r, 'add', 'IZ4');
 ($rc, $out, $err) = gate($r, '--staged', '--enforce');
 is $rc, 2, 'a new project invariant requires agreement';
@@ -511,7 +511,7 @@ is $hook.slurp, "#!/bin/sh\necho mine\n", 'and is left alone';
         /"PROMISE {$VIS} revised" \n '  before: People control whether their profile is visible. PROTECTS Privacy.' \n '  after:  Staff control whether a profile is visible. PROTECTS Privacy.'/,
         'a person reads it as a revision of that name';
     @c = commitment-changes($base, named(block(VIS, 'People control whether their profile is visible.', 'It is theirs.'), $contact));
-    ok kinds(@c) eq 'revised' && @c[0]<id> eq VIS && @c[0]<before_because> eq 'Privacy.' && @c[0]<after_because> eq 'It is theirs.',
+    ok kinds(@c) eq 'revised' && @c[0]<id> eq VIS && @c[0]<before_protects> eq 'Privacy.' && @c[0]<after_protects> eq 'It is theirs.',
         'a changed PROTECTS is a revision of the same name too';
     # a revision in a file that was also reordered is still found by name
     @c = commitment-changes($base, named($contact, block(VIS, 'Staff control whether a profile is visible.', 'Privacy.')));
@@ -565,7 +565,7 @@ is $rc, 1, 'a repository without an IZ4 is told so (the gate needs one to find t
 subtest 'a rewritten protecting test is a question; a tidied one is not; a removed IZ4 is a proposal, not an error', {
     my $r = repo;
     my $sp = minimal-iz4(:dir($r));
-    add-invariant($sp, 'People control whether their profile is visible.', :name(VIS), :reach('it applies'), :established, :because('Privacy.'));
+    add-invariant($sp, 'People control whether their profile is visible.', :name(VIS), :when('it applies'), :established, :protects('Privacy.'));
     $r.add('lib').mkdir; $r.add('tests').mkdir;
     $r.add('lib/profile.txt').spurt("visible: private\n");
     $r.add(TEST).spurt("#!/bin/sh\n# INVARIANT {$VIS}\ngrep -q 'visible: private' lib/profile.txt\n");
@@ -604,7 +604,7 @@ subtest 'a rewritten protecting test is a question; a tidied one is not; a remov
 subtest 'checks added with every line kept pass; anything that could fence off the old ones is a question', {
     my $r = repo;
     my $sp = minimal-iz4(:dir($r));
-    add-invariant($sp, 'People control whether their profile is visible.', :name(VIS), :reach('it applies'), :established, :because('Privacy.'));
+    add-invariant($sp, 'People control whether their profile is visible.', :name(VIS), :when('it applies'), :established, :protects('Privacy.'));
     $r.add('lib').mkdir; $r.add('tests').mkdir;
     $r.add('lib/profile.txt').spurt("visible: private\nowner: sam\n");
     my $head = "#!/bin/sh\n# INVARIANT {$VIS}\n";
@@ -632,7 +632,7 @@ subtest 'checks added with every line kept pass; anything that could fence off t
 subtest 'an IZ4 edited but not staged is said to be unjudged, never passed over as "nothing changed"', {
     my $r = repo;
     my $sp = minimal-iz4(:dir($r));
-    add-invariant($sp, 'People control whether their profile is visible.', :name(VIS), :reach('it applies'), :established, :because('Privacy.'));
+    add-invariant($sp, 'People control whether their profile is visible.', :name(VIS), :when('it applies'), :established, :protects('Privacy.'));
     $r.add('lib').mkdir; $r.add('tests').mkdir;
     $r.add('lib/profile.txt').spurt("visible: private\n");
     $r.add(TEST).spurt("#!/bin/sh\n# INVARIANT {$VIS}\ngrep -q 'visible: private' lib/profile.txt\n");

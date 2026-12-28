@@ -209,11 +209,11 @@ sub scaffold(Str $lang, $inv --> List) is export {
     die there-is-no-scaffold-for($lang, LANGUAGES) unless so $lang eq any(LANGUAGES);
     my $id   = $inv.id;
     my $slug = identity-slug($id);
-    my $said = $inv.text.subst('"', "'", :g);          # its words, safe between double quotes
-    my $why  = $inv.because // "(no PROTECTS yet)";
+    my $said = $inv.always.subst('"', "'", :g);          # its words, safe between double quotes
+    my $why  = $inv.protects // "(no PROTECTS yet)";
     my $mark = $lang eq any(<go rust typescript javascript>) ?? '//' !! '#';
     # the promise's name on a line of its own, then its words and what it protects
-    my $head = "$mark {$inv.kind} $id\n" ~ comment-lines($mark, $inv.text) ~ "\n" ~ comment-lines($mark, "PROTECTS $why");
+    my $head = "$mark {$inv.kind} $id\n" ~ comment-lines($mark, $inv.always) ~ "\n" ~ comment-lines($mark, "PROTECTS $why");
     given $lang {
         when 'raku'       { raku-scaffold($id, $head) }
         when 'perl'       { perl-scaffold($id, $head) }
@@ -350,9 +350,9 @@ sub write-scaffolds(IZ4::Intent::Document $doc, IO::Path $root, Str :$lang = det
 #| It must refuse rather than fake: a test that cannot fail is worse than
 #| none.
 sub draft-prompt($doc, $inv, Str :$lang!, Str :$path!, Str :$example = '', Str :$layout = '' --> Str) is export {
-    my $because = $inv.because // phrase('gate.not-said-what-it-protects');
+    my $protects = $inv.protects // phrase('gate.not-said-what-it-protects');
     my ($heading, $label) = $inv.kind, 'PROTECTS';
-    my $promise = "$heading {$inv.id}\nWHEN {$inv.reach // ''}\nALWAYS {$inv.text}\nPROTECTS $because\n\n";
+    my $promise = "$heading {$inv.id}\nWHEN {$inv.when // ''}\nALWAYS {$inv.always}\nPROTECTS $protects\n\n";
     ask-for-a-test()
     ~ how-the-test-is-found($heading, $label)
     ~ phrase('gate.the-language-and-file', lang => $lang, path => $path)

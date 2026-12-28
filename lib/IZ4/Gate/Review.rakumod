@@ -128,12 +128,12 @@ sub touched-invariants(IZ4::Intent::Document $doc, Str $diff --> List) is export
     my %in = diff-terms($diff);
     my @out;
     for $doc.invariants -> $inv {
-        my $terms = invariant-terms($inv.text);
+        my $terms = invariant-terms($inv.always);
         my @hit = $terms.keys.grep({ %in{$_}:exists }).sort;
         my $specific = @hit.grep(*.chars >= 8);
         next if not @hit >= 2 and not $specific;
         next without $inv.id;
-        @out.push: %( id => $inv.id, text => $inv.text, because => $inv.because, terms => @hit );
+        @out.push: %( id => $inv.id, text => $inv.always, protects => $inv.protects, terms => @hit );
     }
     @out;
 }
@@ -155,7 +155,7 @@ sub what-it-touches(IZ4::Intent::Document $doc, @touched --> List) {
     my @lines = this-change-touches(@touched.map({ label($doc, .<id>) }));
     for @touched -> %t {
         @lines.push: "  {label($doc, %t<id>)}: {short(%t<text>)}";
-        @lines.push: "    PROTECTS {short(%t<because>)}" if %t<because>;
+        @lines.push: "    PROTECTS {short(%t<protects>)}" if %t<protects>;
         @lines.push: "    matched: {%t<terms>.join(', ')}";
     }
     @lines.List;
@@ -172,7 +172,7 @@ sub short(Str $s --> Str) { $s.chars > CHANGED-LINE ?? $s.substr(0, CHANGED-LINE
 #| protocol's vocabulary, and for candidates only where the change
 #| reveals enduring intent - fewer, stronger, none is fine.  A candidate
 #| is a promise in the making: what must remain true, and whose what it
-#| protects; the reply form carries the latter after BECAUSE:, which is
+#| protects; the reply form carries the latter after PROTECTS:, which is
 #| what parse-review reads.
 sub review-prompt(Str :$effective!, Str :$diff!, Str :$what = phrase('gate-review.review-prompt.this-change') --> Str) is export {
     phrase('gate-review.review-prompt.you-are-reviewing-a') ~ $effective.trim ~ phrase('gate-review.review-prompt.the-change', what => $what) ~ $diff.trim ~ phrase('gate-review.review-prompt.end-of-change');
@@ -202,16 +202,16 @@ sub assessment-on(@fields) {
     %( :$id, :$level, evidence => @fields[2] // '' );
 }
 
-#| "CANDIDATE | STRONG or POSSIBLE | words | BECAUSE: ... | EVIDENCE: ...",
+#| "CANDIDATE | STRONG or POSSIBLE | words | PROTECTS: ... | EVIDENCE: ...",
 #| or nothing.
 sub candidate-on(@fields) {
     return Nil unless @fields[0] ~~ /:i^ 'candidate' $/;
     return Nil unless @fields >= 3;
     my $class = @fields[1].uc;
     return Nil unless $class eq 'STRONG' | 'POSSIBLE';
-    my %candidate = :$class, text => @fields[2], because => '', evidence => '';
+    my %candidate = :$class, text => @fields[2], protects => '', evidence => '';
     for @fields[3 .. *] -> $part {
-        %candidate<because>  = ~$0 if $part ~~ /:i^ 'because' ':'? \s* (.*) $/;
+        %candidate<protects> = ~$0 if $part ~~ /:i^ 'protects' ':'? \s* (.*) $/;
         %candidate<evidence> = ~$0 if $part ~~ /:i^ 'evidence' ':'? \s* (.*) $/;
     }
     %candidate;

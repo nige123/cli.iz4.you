@@ -14,7 +14,6 @@ use IZ4::CLI::Help;
 use IZ4::CLI::Screen;
 use IZ4::Gate::Evidence;
 use IZ4::Agents::Launcher;
-use IZ4::Agents::LegacyHook;
 use IZ4::CLI::Talk;
 use IZ4::CLI::Naming;
 use IZ4::CLI::Progress;
@@ -51,7 +50,6 @@ class Standing is export {
     has Str $!launcher-version;
     has     $!wiring;                     # a Promise of what the driver says is wired
     has     %!enforcement;
-    has     @!legacy;                     # hooks an earlier iz4 wrote
     has     @!unseen;
     has Str $!hook;
 
@@ -151,20 +149,19 @@ class Standing is export {
         %!change<approval>    = %gate<approval><status>;
     }
 
-    #| How agents are held to the IZ4: the level a driver reports, else what
-    #| an earlier iz4 wired.  What was just run is remembered with it.
+    #| How agents are held to the IZ4: the level a driver reports.  What was
+    #| just run is remembered with it.
     method hear-about-the-wiring() {
         %!enforcement = await $!wiring;
         record-checks(self.root, @!checks, :tree($!tree), :enforcement(%!enforcement),
                       :launcher($!launcher-version), :cmd($!cmd // '')) if $!ran;
-        @!legacy = legacy-hooks(:root(self.root));
         @!unseen = unseen-of(self.root)<items>.keys.sort;
         $!hook   = commit-hook-state(self.root);
     }
 
     # ------------------------------------------------------------ what was found
 
-    method level(--> Str) { %!enforcement ?? driver-level(%!enforcement) !! @!legacy ?? 'aware' !! 'none' }
+    method level(--> Str) { %!enforcement ?? driver-level(%!enforcement) !! 'none' }
 
     #| How many of its own stand at each mark.
     method counts(--> Hash) {

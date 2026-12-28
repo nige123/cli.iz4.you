@@ -54,29 +54,29 @@ sub cells-of(Int $n --> List) {
 
 sub cells-worked-out(Int $n --> List) {
     my $half  = $n / 2;
-    my $reach = $half - 0.3;                            # to a head's tip, just inside the mark's edge
+    my $when = $half - 0.3;                            # to a head's tip, just inside the mark's edge
     my @cells;
     for (^mark-rows($n) X ^$n) -> ($row, $col) {
-        my $part = part-at($reach, $col - $half + 0.5, 2 * $row - $half + 1);     # at the cell's middle
+        my $part = part-at($when, $col - $half + 0.5, 2 * $row - $half + 1);     # at the cell's middle
         @cells.push(($row, $col, $part)) if $part.defined;
     }
     @cells.List;
 }
 
 #| The part of the mark at a point, if any: a person's, else the heart's.
-sub part-at($reach, $x, $y) { person-at($reach, $x, $y) // heart-or-not($reach, $x, $y) }
+sub part-at($when, $x, $y) { person-at($when, $x, $y) // heart-or-not($when, $x, $y) }
 
 #| The part of a person at a point.  Each person's arms and legs reach
 #| halfway along each side, to meet their neighbours'.
-sub person-at($reach, $x, $y) {
-    for heads($reach).kv -> $k, ($cx, $cy) {
-        my $d = (abs($x - $cx) + abs($y - $cy)) / $reach;
+sub person-at($when, $x, $y) {
+    for heads($when).kv -> $k, ($cx, $cy) {
+        my $d = (abs($x - $cx) + abs($y - $cy)) / $when;
         next if $d > HEAD-OUTER;
-        return on-a-line($d * $reach, HEAD-OUTER * $reach - LINE-CELLS / 2) ?? "head-{$k + 1}" !! Nil;     # a hollow diamond
+        return on-a-line($d * $when, HEAD-OUTER * $when - LINE-CELLS / 2) ?? "head-{$k + 1}" !! Nil;     # a hollow diamond
     }
     my $from-the-middle = abs($x) + abs($y);
-    return "arms-{whose($x, $y)}" if on-a-line($from-the-middle, ARMS * $reach);
-    return Nil unless on-a-line($from-the-middle, LEGS * $reach);
+    return "arms-{whose($x, $y)}" if on-a-line($from-the-middle, ARMS * $when);
+    return Nil unless on-a-line($from-the-middle, LEGS * $when);
     return Nil if abs(abs($x) - abs($y)) < FEET-CELLS;           # where two people's feet meet
     "legs-{whose($x, $y)}";
 }
@@ -93,13 +93,13 @@ sub whose($x, $y --> Int) {
 }
 
 #| The heart at a point: 0 inside its diamond.
-sub heart-or-not($reach, $x, $y) {
-    abs($x) + abs($y) <= HEART-REACH * $reach ?? 0 !! Nil;
+sub heart-or-not($when, $x, $y) {
+    abs($x) + abs($y) <= HEART-REACH * $when ?? 0 !! Nil;
 }
 
 #| The four heads' middles, top, right, bottom and left.
-sub heads($reach --> List) {
-    my $m = HEAD-MIDDLE * $reach;
+sub heads($when --> List) {
+    my $m = HEAD-MIDDLE * $when;
     ((0, -$m), ($m, 0), (0, $m), (-$m, 0));
 }
 

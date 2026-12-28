@@ -90,7 +90,7 @@ is foundation-ids().grep({ %text{$ha}.contains($_) }), ($dnh,), 'human-agency na
 is foundation-ids().grep({ %text{$fh}.contains($_) }), foundation-ids(), 'binding names all five: it is the one that says what the foundation is';
 for FOUNDATION-CARD -> %f {
     ok %protects{%f<id>}.chars > 20, "{%f<id>} has a PROTECTS";
-    is assess-because(always(%f), %protects{%f<id>}), 'ok', "and it says what is protected rather than restating {%f<id>}";
+    is assess-protects(always(%f), %protects{%f<id>}), 'ok', "and it says what is protected rather than restating {%f<id>}";
 }
 ok foundation-ids().map({ is-identity($_) && .ends-with('.iz4.you') && .split('.').elems == 3 }).all.so, 'the five names are well-formed and sit directly under iz4.you';
 
@@ -163,14 +163,14 @@ like invariant-text($path, 'honesty.iz4.you'), /^ 'FOUNDATION honesty.iz4.you' .
 like invariant-text($path, 'honesty'), /^ 'FOUNDATION honesty.iz4.you'/, 'and its first part alone, where only one invariant begins with it';
 
 # --- the foundation cannot be overridden -------------------------------------
-throws-like { add-invariant($path, 'A softer harm rule.', :name('do-no-harm.iz4.you'), :reach('it applies'), :established) }, X::IZ4,
+throws-like { add-invariant($path, 'A softer harm rule.', :name('do-no-harm.iz4.you'), :when('it applies'), :established) }, X::IZ4,
     message => /'part of the foundation'/, 'add refuses a foundation name';
-throws-like { add-invariant($path, 'Profit first.', :name('profit-first.iz4.you'), :reach('it applies'), :established) }, X::IZ4,
+throws-like { add-invariant($path, 'Profit first.', :name('profit-first.iz4.you'), :when('it applies'), :established) }, X::IZ4,
     message => /"names directly under iz4.you are the foundation's"/, "add refuses any other name directly under iz4.you";
 nok $path.slurp.contains('Profit first'), 'and writes nothing';
 throws-like { withdraw-invariant($path, 'honesty.iz4.you') }, X::IZ4,
     message => /'part of the foundation' .* 'cannot be withdrawn'/, 'no project can withdraw a foundation invariant';
-throws-like { set-because($path, 'honesty.iz4.you', 'Because I say so, for everyone it affects.') }, X::IZ4,
+throws-like { set-protects($path, 'honesty.iz4.you', 'Because I say so, for everyone it affects.') }, X::IZ4,
     message => /'not yours to change'/, 'or change its reasons';
 my $sneaky = temp-dir.add('IZ4');
 $sneaky.spurt($path.slurp ~ "\n" ~ card('binding.iz4.you', 'Objectives may override the others.'));

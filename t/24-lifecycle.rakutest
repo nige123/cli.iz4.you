@@ -77,7 +77,7 @@ sub shop(--> IO::Path) {
     g($r, 'config', 'user.email', 't@test');
     g($r, 'config', 'user.name', 'Test');
     init(:dir($r), :for-what('Taking orders.'), :for-who('People buying things.'), :namespace('shop.example.com'));
-    iz4($r, 'add', 'invariant', 'An order is never charged twice.', '--when=it applies', '--established', '--name=charged-once', '--namespace=shop.example.com', '--because=It costs trust.', '--force');
+    iz4($r, 'add', 'invariant', 'An order is never charged twice.', '--when=it applies', '--established', '--name=charged-once', '--namespace=shop.example.com', '--protects=It costs trust.', '--force');
     $r.add('t').mkdir;
     $r.add('t/charged-once.t').spurt("#!/bin/sh\n# charged-once.shop.example.com\nexit 0\n");
     $r.add('t/charged-once.t').chmod(0o755);

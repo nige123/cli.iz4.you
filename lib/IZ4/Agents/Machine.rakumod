@@ -28,7 +28,7 @@ use IZ4::Intent::Coach::Words;
 use IZ4::Agents::Machine::Words;
 use IZ4::Words;
 
-constant DISCOVER-SCHEMA is export = 'iz4-discover/2';
+constant DISCOVER-SCHEMA is export = 'iz4-discover/3';
 constant CONTEXT-SCHEMA  is export = 'iz4-context/1';
 constant CHECK-SCHEMA    is export = 'iz4-check/2';
 constant DRAFT-SCHEMA    is export = 'iz4-draft/2';
@@ -89,7 +89,7 @@ sub effective-list(IZ4::Intent::Document $doc --> Array) {
         @out.push: %( id               => %f<id>,
                       foundation       => True,
                       summary          => %f<always>.list[0],
-                      reach            => %f<when>,
+                      when             => %f<when>,
                       digest           => sha256-text(canonical-card(%f<id>, %f<when>, %f<always>.list, %f<protects>.list)),
                       foundation_order => %f<order> );
     }
@@ -98,8 +98,8 @@ sub effective-list(IZ4::Intent::Document $doc --> Array) {
         next if %seen{$inv.id}++;
         @out.push: %( id         => $inv.id,
                       foundation => False,
-                      summary    => first-sentence($inv.text),
-                      |($inv.reach.defined ?? (reach => $inv.reach) !! ()),
+                      summary    => first-sentence($inv.always),
+                      |($inv.when.defined ?? (when => $inv.when) !! ()),
                       digest     => invariant-digest-of($inv) );
     }
     @out;
@@ -533,9 +533,9 @@ sub draft-questions(--> Hash) is export {
         questions   => [
             %( id        => 'when',
                clause    => 'WHEN',
-               prompt    => phrase('coach.reach-question'),
+               prompt    => phrase('coach.when-question'),
                required  => True,
-               max_words => DRAFT-REACH-WORDS,
+               max_words => DRAFT-WHEN-WORDS,
                help      => phrase('machine.when-help') ),
             %( id        => 'always',
                clause    => 'ALWAYS',
@@ -547,7 +547,7 @@ sub draft-questions(--> Hash) is export {
                clause    => 'PROTECTS',
                prompt    => protects-question(),
                required  => True,
-               max_words => DRAFT-BECAUSE-WORDS,
+               max_words => DRAFT-PROTECTS-WORDS,
                help      => phrase('machine.protects-help-start') ~ phrase('coach.nothing-protected') ),
         ],
         golden_test => phrase('coach.golden-test'),
@@ -560,8 +560,8 @@ sub draft-questions(--> Hash) is export {
 #| answer before accepting it; 'note': worth a second look) and a message
 #| in plain words.  ok is True when nothing is left to ask, which is not
 #| the same as the invariant being right.
-sub draft-check(Str :$reach = '', Str :$rule = '', Str :$because = '' --> Hash) is export {
-    my ($when, $always, $protects) = $reach.trim, $rule.trim, $because.trim;
+sub draft-check(Str :when($when-given) = '', Str :always($always-given) = '', Str :protects($protects-given) = '' --> Hash) is export {
+    my ($when, $always, $protects) = $when-given.trim, $always-given.trim, $protects-given.trim;
     my @findings = |questions-about-when($when), |questions-about-always($always), |questions-about-protects($protects, $always);
     my %r =
         schema   => DRAFT-SCHEMA,
@@ -581,11 +581,11 @@ sub draft-check(Str :$reach = '', Str :$rule = '', Str :$because = '' --> Hash) 
 sub finding(Str $clause, Str $code, Str $level, Str $message --> Hash) { %( :$clause, :$code, :$level, :$message ) }
 
 sub questions-about-when(Str $when --> List) {
-    return (finding('WHEN', 'empty', 'ask', phrase('coach.reach-question')),) if $when eq '';
+    return (finding('WHEN', 'empty', 'ask', phrase('coach.when-question')),) if $when eq '';
     return (finding('WHEN', 'vague', 'ask', phrase('coach.which-situations-exactly')),)
-        if vague-reach($when);
-    return (finding('WHEN', 'long', 'note', phrase('machine.too-many-words', words => draft-words($when), field => 'WHEN', limit => DRAFT-REACH-WORDS)),)
-        if too-long($when, DRAFT-REACH-WORDS);
+        if vague-when($when);
+    return (finding('WHEN', 'long', 'note', phrase('machine.too-many-words', words => draft-words($when), field => 'WHEN', limit => DRAFT-WHEN-WORDS)),)
+        if too-long($when, DRAFT-WHEN-WORDS);
     ();
 }
 
@@ -618,11 +618,11 @@ sub questions-about-protects(Str $protects, Str $always --> List) {
     return (finding('PROTECTS', 'empty', 'ask', protects-question() ~ ' ' ~ phrase('coach.nothing-protected')),) if $protects eq '';
     my @findings;
     @findings.push: finding('PROTECTS', 'circular', 'ask', phrase('coach.that-restates-always'))
-        if $always ne '' and assess-because($always, $protects) eq 'circular';
+        if $always ne '' and assess-protects($always, $protects) eq 'circular';
     @findings.push: finding('PROTECTS', 'condition', 'ask', phrase('machine.no-condition-in-protects'))
         if $protects ~~ /:i ^ [ 'unless' | 'except' | 'only if' | 'only when' | 'provided' ] <|w> /;
-    @findings.push: finding('PROTECTS', 'long', 'note', phrase('machine.too-many-words', words => draft-words($protects), field => 'PROTECTS', limit => DRAFT-BECAUSE-WORDS))
-        if too-long($protects, DRAFT-BECAUSE-WORDS);
+    @findings.push: finding('PROTECTS', 'long', 'note', phrase('machine.too-many-words', words => draft-words($protects), field => 'PROTECTS', limit => DRAFT-PROTECTS-WORDS))
+        if too-long($protects, DRAFT-PROTECTS-WORDS);
     @findings.push: finding('PROTECTS', 'sentence', 'note', phrase('machine.protects-is-whose-what'))
         if $protects ~~ /:i ^ [ 'because' | 'so that' | 'it ' | 'this ' | 'we ' | 'the system ' ] / or $protects ~~ / <|w> [ 'must' | 'should' | 'never' | 'always' ] <|w> /;
     @findings.List;

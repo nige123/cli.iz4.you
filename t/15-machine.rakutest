@@ -40,7 +40,7 @@ my $TEST = TEST;
 my @FIVE = <humans-first.iz4.you do-no-harm.iz4.you human-agency.iz4.you honesty.iz4.you binding.iz4.you>;
 my $r = repo;
 my $sp = minimal-iz4(:dir($r), :domain<shop.example.com>);
-add-invariant($sp, 'People control whether their profile is visible.', :name(VIS), :reach('it applies'), :established, :because('Privacy.'));
+add-invariant($sp, 'People control whether their profile is visible.', :name(VIS), :when('it applies'), :established, :protects('Privacy.'));
 $r.add('lib').mkdir; $r.add('tests').mkdir;
 $r.add('lib/profile.txt').spurt("visible: private\n");
 $r.add(TEST).spurt("#!/bin/sh\n# INVARIANT {$VIS}\ngrep -q 'visible: private' lib/profile.txt\n");
@@ -52,7 +52,7 @@ my ($rc, $out, $err) = iz4($r.add('lib'), 'discover', '--json');
 is $rc, 0, 'discover exits 0';
 my %d = doc($out);
 my %d-first = %d<invariants>.map({ .<id> => .<digest> });
-is %d<schema>, 'iz4-discover/2', 'discover is versioned';
+is %d<schema>, 'iz4-discover/3', 'discover is versioned';
 ok %d<present>, 'an IZ4 up the tree is found';
 is %d<file>.IO.resolve.Str, $sp.resolve.Str, 'by its path';   # a temporary directory may sit behind a symlink (macOS: /var is /private/var)
 is %d<sha256>, sha256-file($sp), 'with its content identity';
@@ -217,7 +217,7 @@ is $rc, 0, 'a normal change exits 0';
 my %ch = doc($out);
 is %ch<check>, 'change', 'check change';
 is %ch<result>, 'pass', 'a normal change passes';
-is %ch<evidence><gate><schema>, 'iz4-gate/2', 'the gate\'s own document is the evidence';
+is %ch<evidence><gate><schema>, 'iz4-gate/3', 'the gate\'s own document is the evidence';
 is %ch<evidence><gate><candidate_ref>, 'worktree', 'and it looked at the working directory';
 is g($r, 'diff', '--cached', '--name-only'), '', 'the caller\'s index was not touched';
 
@@ -329,17 +329,17 @@ is $out.lines.elems, 1, 'a JSON result is one line';
 {
     my $c = repo;
     my $sp = minimal-iz4(:dir($c));
-    add-invariant($sp, 'People control whether their profile is visible.', :name(VIS), :reach('it applies'), :established, :because('Privacy.'));
+    add-invariant($sp, 'People control whether their profile is visible.', :name(VIS), :when('it applies'), :established, :protects('Privacy.'));
     g($c, 'add', '-A'); g($c, '-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'init');
     my sub keys-of($out) { doc($out).keys.sort.join(' ') }
     my sub one-doc($out, $what) { is $out.trim.lines.elems, 1, "$what prints exactly one line: one JSON document" }
 
     my ($rc, $out, $err) = iz4($c, 'discover', '--json');
     one-doc($out, 'discover');
-    is doc($out)<schema>, 'iz4-discover/2', 'discover: schema id';
+    is doc($out)<schema>, 'iz4-discover/3', 'discover: schema id';
     is keys-of($out), 'errors file format invariants namespace present schema sha256 tool valid', 'discover: keys';
-    is doc($out)<invariants>[0].keys.sort.join(' '), 'digest foundation foundation_order id reach summary', 'discover: a foundation entry';
-    is doc($out)<invariants>[5].keys.sort.join(' '), 'digest foundation id reach summary', "discover: an entry for one of the project's own";
+    is doc($out)<invariants>[0].keys.sort.join(' '), 'digest foundation foundation_order id summary when', 'discover: a foundation entry';
+    is doc($out)<invariants>[5].keys.sort.join(' '), 'digest foundation id summary when', "discover: an entry for one of the project's own";
     is keys-of(iz4(temp-dir(), 'discover', '--json')[1]), 'errors file format invariants namespace present schema sha256 tool valid', 'discover: the same keys where there is no IZ4';
 
     ($rc, $out, $err) = iz4($c, 'context', '--json');
@@ -375,8 +375,8 @@ is $out.lines.elems, 1, 'a JSON result is one line';
 {
     my $q = repo;
     my $qf = minimal-iz4(:dir($q));
-    add-invariant($qf, 'People control whether their profile is visible.', :name(VIS), :reach('it applies'), :established, :because('Privacy.'));
-    add-invariant($qf, 'Prices are shown before payment.', :name('prices-first.shop.example.com'), :reach('it applies'), :established, :because('Trust.'));
+    add-invariant($qf, 'People control whether their profile is visible.', :name(VIS), :when('it applies'), :established, :protects('Privacy.'));
+    add-invariant($qf, 'Prices are shown before payment.', :name('prices-first.shop.example.com'), :when('it applies'), :established, :protects('Trust.'));
     $q.add('tests').mkdir;
     $q.add(TEST).spurt("#!/bin/sh\n# INVARIANT {$VIS}\ntrue\n");
     g($q, 'add', '-A'); g($q, 'commit', '-qm', 'init');

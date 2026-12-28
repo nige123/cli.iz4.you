@@ -17,7 +17,7 @@ use IZ4::Agents::Words;
 use IZ4::Words;
 
 constant STATUS-SCHEMA   is export = 'iz4-agent-status/4';
-constant SECTION-VERSION is export = 8;
+constant SECTION-VERSION is export = 9;
 
 sub agent-error(Str $message) { X::IZ4.new(:$message).throw }
 
@@ -69,7 +69,7 @@ sub managed-block(--> Str) is export {
 
     '321 iz4 status' says what is enforced and what each harness cannot
     do.  iz4 installs no hooks itself; 'iz4 agent status' reports what
-    is in place, including hooks an earlier iz4 wrote.
+    is in place.
     BLOCK
 }
 

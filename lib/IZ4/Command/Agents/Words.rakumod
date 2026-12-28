@@ -16,46 +16,35 @@ sub only-encourage(Bool :$hooks-wired --> Str) is export {
         ~ ($hooks-wired ?? phrase('agent.only-encourage.a-hook-can-prove') !! '.');
 }
 
-sub earlier-hooks-untouched(@legacy --> Str) is export {
-    phrase('agent.earlier-hooks-untouched', legacy => @legacy.join(', '), driver-min-version => DRIVER-MIN-VERSION);
-}
-
 sub hooks-are-the-drivers-job() is export { phrase('agent.hooks-are-the-drivers-job', driver-min-version => DRIVER-MIN-VERSION, launcher-releases => LAUNCHER-RELEASES) }
 
 #| What is said when hooks are asked for and nothing here knows a harness.
-sub no-driver-here($launcher-version, @legacy --> List) is export {
+sub no-driver-here($launcher-version --> List) is export {
     (phrase('agent.no-driver-here.hooks-not-installed'),
      phrase('agent.no-driver-here.iz-defines-the-invariant'),
      ($launcher-version.defined
          ?? phrase('agent.no-driver-here.no-environment-driver-is', launcher-version => $launcher-version, driver-min-version => DRIVER-MIN-VERSION)
          !! phrase('agent.no-driver-here.no-environment-driver-is-2')),
      phrase('agent.no-driver-here.install-or-later-then', driver-min-version => DRIVER-MIN-VERSION, launcher-releases => LAUNCHER-RELEASES),
-     phrase('agent.no-driver-here.any-other-environment-can'),
-     |(phrase('agent.no-driver-here.the-claude-code-hooks', legacy => @legacy.join(', ')) if @legacy)).List;
+     phrase('agent.no-driver-here.any-other-environment-can')).List;
 }
 
 # ------------------------------------------------------------ agent status
-
-sub can-adopt-later($launcher-version --> Str) is export {
-    phrase('agent.can-adopt-later.or-later-can-adopt', driver-min-version => DRIVER-MIN-VERSION)
-        ~ ($launcher-version.defined ?? phrase('agent.can-adopt-later.the-here-is', launcher-version => $launcher-version) !! phrase('agent.can-adopt-later.no-is-installed'))
-        ~ phrase('agent.can-adopt-later.nothing-needs-doing-until');
-}
 
 sub the-iz4-is($name, Bool :$valid, :$errors --> Str) is export {
     phrase('agent.the-iz4-is.iz', name => $name) ~ ($valid ?? 'valid' !! phrase('agent.the-iz4-is.invalid-errors-run-iz', errors => $errors));
 }
 
-sub too-old-to-wire($version, Bool :$legacy --> Str) is export {
+sub too-old-to-wire($version --> Str) is export {
     phrase('agent.too-old-to-wire.is-installed-but-wiring', version => $version, driver-min-version => DRIVER-MIN-VERSION)
-        ~ ($legacy ?? '' !! phrase('agent.too-old-to-wire.iz-finds-no-hooks'));
+        ~ phrase('agent.too-old-to-wire.iz-wires-none');
 }
 
-sub no-launcher($own-agent, Bool :$legacy --> Str) is export {
+sub no-launcher($own-agent --> Str) is export {
     phrase('agent.no-launcher.an-agent-launcher-is')
         ~ ($own-agent ?? phrase('agent.no-launcher.agent-prompts-go-to', own-agent => $own-agent)
                       !! phrase('agent.no-launcher.suggest-review-and-test'))
-        ~ ($legacy ?? '' !! phrase('agent.no-launcher.and-iz-finds-no'));
+        ~ phrase('agent.no-launcher.drivers-wire-agents');
 }
 
 sub what-is-wired($version --> List) is export {

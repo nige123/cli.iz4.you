@@ -35,7 +35,7 @@ sub offline(*@args) {
 }
 nok $bin.add('curl').e, 'curl is not on the PATH these commands get';
 is offline('init', '--namespace=offline.example.com', '--for-what=Offline.', '--for-who=Anyone.', '--/agents')[0], 0, 'init works with no network tool';
-my ($arc, $aout, $aerr) = offline('add', 'invariant', 'The file is the source.', '--where=the project file is read', '--protects="a project\'s hold on its own intent"', '--name=file-is-source', '--because=Nothing else is.');
+my ($arc, $aout, $aerr) = offline('add', 'invariant', 'The file is the source.', '--when=the project file is read', '--protects="a project\'s hold on its own intent"', '--name=file-is-source');
 is $arc, 0, 'add works';
 like $aerr, /'so agent enforcement could not be activated.' \n 'The IZ4 intent is recorded, but harness enforcement is currently inactive.'/,
     'with no connection the driver cannot be fetched, and iz4 says enforcement is inactive: the change stands all the same';
@@ -52,7 +52,7 @@ ok $dir.add('IZ4').slurp.contains('The file is the source.'), 'and the file, pla
 # review, and fetching the environment driver once after a change of
 # intent, which the core does not depend on (above).
 for <Intent::Document Intent::CardGrammar Intent::Coach Gate::Evidence Agents::Packet Git Gate
-     Agents::Machine Gate::Review Agents::LegacyHook Agents::Integrations> -> $m {
+     Agents::Machine Gate::Review Agents::Integrations> -> $m {
     my $src = $root.add("lib/IZ4/{$m.subst('::', '/', :g)}.rakumod").slurp;
     unlike $src, /'curl' | 'http://' | 'https://iz4.you/api' | 'IO::Socket'/, "IZ4::$m makes no network call";
 }

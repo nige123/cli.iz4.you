@@ -49,7 +49,7 @@ sub draft-questions-command(--> Int) is export { print-as-json(draft-questions()
 #| Questions about a draft, as data.  With a name and a file, also whether
 #| the name can be used there, and the digest the promise would have.
 sub draft-check-command(Str :$when = '', Str :$always = '', Str :$protects = '', Str :$name, Str :$file) is export {
-    my %result = draft-check(:reach($when), :rule($always), :because($protects));
+    my %result = draft-check(:$when, :$always, :$protects);
     add-what-the-name-settles(%result, $name, resolve-target($file), :$when, :$always, :$protects) if $name.defined;
     print-as-json(%result);
 }

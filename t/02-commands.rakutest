@@ -37,30 +37,30 @@ ok check-doc($nowho).ok, 'a missing IS FOR WHO is inserted after IS FOR WHAT' or
 # ---- add: a name a person chose, BECAUSE beside it, nothing else touched ----
 my $NS = 'shop.example.com';
 my $before = $path.slurp;
-is add-invariant($path, 'People control whether their profile is visible.', :name("visible-by-choice.$NS"), :reach('it applies'), :established,
-    :because('Looking for work should not mean surrendering privacy.')), "visible-by-choice.$NS",
+is add-invariant($path, 'People control whether their profile is visible.', :name("visible-by-choice.$NS"), :when('it applies'), :established,
+    :protects('Looking for work should not mean surrendering privacy.')), "visible-by-choice.$NS",
     'add returns the name it wrote, and never a number';
 ok $path.slurp.contains("PROMISE visible-by-choice.$NS\n"), 'the promise is written under its name';
 is check-doc($path).namespace, $NS, 'and the document reads the namespace from the header';
 ok $path.slurp.index("PROMISE visible-by-choice.$NS") < $path.slurp.index('FOUNDATION humans-first'), 'before the foundation, which is read last';
 is add-invariant($path, 'Employers cannot contact someone until that person initiates contact.',
-    :name("no-first-contact.$NS"), :reach('it applies'), :established, :because('A person who never asked gets no message.')), "no-first-contact.$NS", 'a second invariant goes under the same namespace';
+    :name("no-first-contact.$NS"), :when('it applies'), :established, :protects('A person who never asked gets no message.')), "no-first-contact.$NS", 'a second invariant goes under the same namespace';
 is check-doc($path).invariants.map(*.id), ("visible-by-choice.$NS", "no-first-contact.$NS"),
     'invariants keep the order they were added in';
-throws-like { add-invariant($path, 'Clash.', :name("no-first-contact.$NS"), :reach('it applies'), :established) }, X::IZ4, message => /'already in IZ4'/, 'a used name is refused';
-throws-like { add-invariant($path, '   ', :name("empty-words.$NS"), :reach('it applies'), :established) }, X::IZ4, message => /'empty'/, 'an empty invariant is refused';
+throws-like { add-invariant($path, 'Clash.', :name("no-first-contact.$NS"), :when('it applies'), :established) }, X::IZ4, message => /'already in IZ4'/, 'a used name is refused';
+throws-like { add-invariant($path, '   ', :name("empty-words.$NS"), :when('it applies'), :established) }, X::IZ4, message => /'empty'/, 'an empty invariant is refused';
 dies-ok { add-invariant($path, 'No name.') }, 'an invariant is never added without a name';
 
 # the name is an identity: validated, and the foundation's namespace is reserved
 for 'Bad_Name.shop.example.com', 'Shouting.shop.example.com', 'two.labels', 'trailing-.shop.example.com', 'a..shop.example.com', 'version.1.2' -> $bad {
-    throws-like { add-invariant($path, 'Something true.', :name($bad), :reach('it applies'), :established) }, X::IZ4, message => /'is not a name an invariant can have'/,
+    throws-like { add-invariant($path, 'Something true.', :name($bad), :when('it applies'), :established) }, X::IZ4, message => /'is not a name an invariant can have'/,
         "'$bad' is not a name an invariant can have";
 }
-throws-like { add-invariant($path, 'Sneaky.', :name('sneaky.iz4.you'), :reach('it applies'), :established) }, X::IZ4, message => /"names directly under iz4.you are the foundation's"/,
+throws-like { add-invariant($path, 'Sneaky.', :name('sneaky.iz4.you'), :when('it applies'), :established) }, X::IZ4, message => /"names directly under iz4.you are the foundation's"/,
     'a name directly under iz4.you is reserved';
-throws-like { add-invariant($path, 'Mine now.', :name('humans-first.iz4.you'), :reach('it applies'), :established) }, X::IZ4, message => /'part of the foundation' .* 'cannot be redefined'/,
+throws-like { add-invariant($path, 'Mine now.', :name('humans-first.iz4.you'), :when('it applies'), :established) }, X::IZ4, message => /'part of the foundation' .* 'cannot be redefined'/,
     "a foundation invariant's name cannot be taken";
-is add-invariant(minimal-iz4(:dir(temp-dir)), 'A deeper name is ordinary.', :name('sample.cli.iz4.you'), :reach('it applies'), :established, :because('Only three labels are reserved.')),
+is add-invariant(minimal-iz4(:dir(temp-dir)), 'A deeper name is ordinary.', :name('sample.cli.iz4.you'), :when('it applies'), :established, :protects('Only three labels are reserved.')),
     'sample.cli.iz4.you', 'a deeper name under iz4.you is an ordinary one';
 is full-identity('owner-adjusted', $NS), "owner-adjusted.$NS", 'a short name goes under the namespace';
 is full-identity('owner-adjusted.prices', $NS), "owner-adjusted.prices.$NS", 'a short name may carry an area';
@@ -69,12 +69,12 @@ ok namespace-problem('iz4.you') eq '' && namespace-problem($NS) eq '', "iz4.you 
 
 $doc = check-doc($path);
 ok $doc.ok, 'the file stays valid' or diag $doc.report.join("\n");
-is $doc.invariant("visible-by-choice.$NS").because, 'Looking for work should not mean surrendering privacy.', 'PROTECTS written on its card';
-throws-like { add-invariant($path, 'Nothing protected.', :name("nothing-protected.$NS"), :reach('it applies'), :established) }, X::IZ4, message => /'needs a PROTECTS'/, 'a promise is never added without one';
+is $doc.invariant("visible-by-choice.$NS").protects, 'Looking for work should not mean surrendering privacy.', 'PROTECTS written on its card';
+throws-like { add-invariant($path, 'Nothing protected.', :name("nothing-protected.$NS"), :when('it applies'), :established) }, X::IZ4, message => /'needs a PROTECTS'/, 'a promise is never added without one';
 my $long = ('word' xx 40).join(' ');
-add-invariant($path, $long, :name("long-words.$NS"), :reach('it applies'), :established, :because($long));
+add-invariant($path, $long, :name("long-words.$NS"), :when('it applies'), :established, :protects($long));
 ok $path.slurp.lines.grep({ .chars > 80 && !.starts-with('#') }) == 0, 'text is wrapped at 80 columns';
-is check-doc($path).invariant("long-words.$NS").text, $long, 'and reads back unchanged';
+is check-doc($path).invariant("long-words.$NS").always, $long, 'and reads back unchanged';
 
 # old specification kinds have somewhere else to go
 for <behaviour constraint decision direction reference requirement task> -> $kind {
@@ -101,12 +101,12 @@ is show-text($path), $path.slurp, 'show prints the whole file';
 # ---- withdraw -------------------------------------------------------------------
 {
     my $w = minimal-iz4(:dir(temp-dir));
-    add-invariant($w, 'Prices are shown before checkout.', :name("prices-shown.$NS"), :reach('it applies'), :established, :because('A surprise at the till is a broken promise.'));
-    add-invariant($w, 'Refunds go back the way they came.', :name("refunds-return.$NS"), :reach('it applies'), :established, :because('Money should not change shape on the way back.'));
-    add-invariant($w, 'Nothing is sold unexplained.', :name("nothing-unexplained.$NS"), :reach('it applies'), :established, :because('People rely on it.'));
+    add-invariant($w, 'Prices are shown before checkout.', :name("prices-shown.$NS"), :when('it applies'), :established, :protects('A surprise at the till is a broken promise.'));
+    add-invariant($w, 'Refunds go back the way they came.', :name("refunds-return.$NS"), :when('it applies'), :established, :protects('Money should not change shape on the way back.'));
+    add-invariant($w, 'Nothing is sold unexplained.', :name("nothing-unexplained.$NS"), :when('it applies'), :established, :protects('People rely on it.'));
     my $before = $w.slurp;
     my $gone = withdraw-invariant($w, "refunds-return.$NS");
-    is $gone.text, 'Refunds go back the way they came.', 'withdraw returns the invariant as it was';
+    is $gone.always, 'Refunds go back the way they came.', 'withdraw returns the invariant as it was';
     is $gone.id, "refunds-return.$NS", 'under its name';
     my $after = check-doc($w);
     is $after.invariants.map(*.id), ("prices-shown.$NS", "nothing-unexplained.$NS"), 'the others keep their names';
@@ -117,7 +117,7 @@ is show-text($path), $path.slurp, 'show prints the whole file';
         'one comment line stands where it was, and nothing else changed';
     is withdrawn-in-text($w), ("refunds-return.$NS",), 'the comment is how a file without Git history remembers';
     is $after.retired, ("refunds-return.$NS",), 'and the document reads the retired name from it';
-    throws-like { add-invariant($w, 'Later.', :name("refunds-return.$NS"), :reach('it applies'), :established, :because('Why.')) }, X::IZ4, message => /'used before' .* 'never reused'/,
+    throws-like { add-invariant($w, 'Later.', :name("refunds-return.$NS"), :when('it applies'), :established, :protects('Why.')) }, X::IZ4, message => /'used before' .* 'never reused'/,
         'so the name is never given to a different invariant';
     is $w.slurp.comb("PROMISE refunds-return.$NS").elems, 1, 'and the refused add wrote nothing';
     {
@@ -127,7 +127,7 @@ is show-text($path), $path.slurp, 'show prints the whole file';
         ok !$r.ok && $r.errors.first({ .message.contains('reuses a withdrawn name') }).defined,
             'a retired name written back in by hand is an error too';
     }
-    is add-invariant($w, 'Later.', :name("later.$NS"), :reach('it applies'), :established, :because('Why.')), "later.$NS", 'a new name is fine';
+    is add-invariant($w, 'Later.', :name("later.$NS"), :when('it applies'), :established, :protects('Why.')), "later.$NS", 'a new name is fine';
     withdraw-invariant($w, 'later');
     withdraw-invariant($w, "nothing-unexplained.$NS");
     ok $w.slurp.contains("# PROMISE later.$NS was withdrawn on {Date.today}; its name is retired.\n"), 'withdrawing the last one leaves its comment';
@@ -152,7 +152,7 @@ like $prompt, /'at most 3 STRONG'/, 'strong candidates are capped in the prompt'
 like $prompt, /'STRONG' .* 'POSSIBLE' .* 'IMPLEMENTATION' .* 'NOT IZ4'/, 'the four confidence classes are asked for';
 like $prompt, /'rewritten tomorrow'/, 'the golden test is in the prompt';
 
-my $flood = (1..47).map({ "STRONG | Behaviour $_ holds. | because $_ | t/$_.t" }).join("\n")
+my $flood = (1..47).map({ "STRONG | Behaviour $_ holds. | protects $_ | t/$_.t" }).join("\n")
     ~ "\n- POSSIBLE | Applications are never shared. | Is sharing with partners ever acceptable?"
     ~ "\nIMPLEMENTATION | Uses Mojolicious | README"
     ~ "\nNOT-IZ4 | Search shows 20 results | tests"
@@ -162,7 +162,7 @@ is %s<found><strong>, 47, 'the parser counts everything the agent proposed';
 is %s<strong>.elems, 5, 'but a flood is capped before it reaches a person';
 is %s<possible>[0]<question>, 'Is sharing with partners ever acceptable?', 'possible candidates keep the question for the owner';
 is %s<implementation>.elems + %s<not-iz4>.elems, 2, 'implementation and not-IZ4 items are recognised';
-is %s<strong>[0]<because>, '1', "a leading 'because' is stripped from the suggested BECAUSE";
+is %s<strong>[0]<protects>, '1', "a leading 'protects' is stripped from the suggested PROTECTS";
 
 # ---- drafts are brief: the prompts say so, and a long one is asked for again --
 like $prompt, /'at most 25 words'/, 'the agent is given a word budget for an invariant';
@@ -179,20 +179,20 @@ is-deeply parse-shorter("1: Short now.\n2: $wordy\n3: Not asked for.\nchatter", 
     my $d = temp-dir;
     my $count = $d.add('asked');
     # an agent that drafts long, and says it shorter when asked to
-    my $cmd = "echo x >> $count; if grep -q 'They are too long'; then echo '1: Payments stay private.'; echo '2: People trust it.'; else echo 'STRONG | $wordy | BECAUSE: $wordy | README'; echo 'POSSIBLE | Short one. | Is it?'; fi";
+    my $cmd = "echo x >> $count; if grep -q 'They are too long'; then echo '1: Payments stay private.'; echo '2: People trust it.'; else echo 'STRONG | $wordy | PROTECTS: $wordy | README'; echo 'POSSIBLE | Short one. | Is it?'; fi";
     my %got = agent-suggest($d, :$cmd);
     is %got<strong>[0]<text>, 'Payments stay private.', 'a long drafted invariant comes back shorter';
-    is %got<strong>[0]<because>, 'People trust it.', 'and so does a long reason';
+    is %got<strong>[0]<protects>, 'People trust it.', 'and so does a long reason';
     is %got<possible>[0]<text>, 'Short one.', 'a draft that was already brief is left alone';
     is $count.lines.elems, 2, 'which takes one more pass, not one per line';
     # an agent that cannot say it shorter: the first draft stands
     $count.unlink;
-    %got = agent-suggest($d, cmd => "echo x >> $count; cat >/dev/null; echo 'STRONG | $wordy | BECAUSE: why | README'");
+    %got = agent-suggest($d, cmd => "echo x >> $count; cat >/dev/null; echo 'STRONG | $wordy | PROTECTS: why | README'");
     is %got<strong>[0]<text>, $wordy, 'when the agent will not shorten it, the first draft stands for the person to cut';
     is $count.lines.elems, 2, 'after one try, not a loop';
     # brief drafts cost no second pass
     $count.unlink;
-    agent-suggest($d, cmd => "echo x >> $count; cat >/dev/null; echo 'STRONG | Brief. | BECAUSE: why | README'");
+    agent-suggest($d, cmd => "echo x >> $count; cat >/dev/null; echo 'STRONG | Brief. | PROTECTS: why | README'");
     is $count.lines.elems, 1, 'brief drafts are not sent back';
     is-deeply agent-purpose($d, cmd => "if grep -q 'They are too long'; then echo '1: Keeping promises.'; else echo 'FOR WHAT: $wordy'; echo 'FOR WHO: Developers.'; fi"),
         %( for-what => 'Keeping promises.', for-who => 'Developers.' ), 'a long answer to what it is for is shortened too';

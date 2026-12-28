@@ -33,7 +33,7 @@ is $iz4.slurp, $before, 'the file is untouched after a coached no';
 
 # suggestions and reviews only show candidates; nothing is written without a person
 my $reply = $dir.add('reply.txt');
-$reply.spurt("STRONG | A price never reaches the shop without its calculation. | BECAUSE: a wrong price sells at a loss | EVIDENCE: a test\n");
+$reply.spurt("STRONG | A price never reaches the shop without its calculation. | PROTECTS: a wrong price sells at a loss | EVIDENCE: a test\n");
 my %env-agent = IZ4_AGENT_CMD => "cat {$reply}";
 {
     temp %*ENV<IZ4_AGENT_CMD> = "cat {$reply}";
@@ -46,7 +46,7 @@ my %env-agent = IZ4_AGENT_CMD => "cat {$reply}";
 
 # a test an agent drafts is evidence about intent too: it is written only on
 # a person's yes, and never counted as evidence until they have reviewed it
-add-invariant($iz4, 'Private profiles never appear in public search.', :name('private-profiles.shop.example.com'), :reach('it applies'), :established, :because('A hidden search can cost someone their job.'));
+add-invariant($iz4, 'Private profiles never appear in public search.', :name('private-profiles.shop.example.com'), :when('it applies'), :established, :protects('A hidden search can cost someone their job.'));
 $dir.add('package.json').spurt(Q[{}] ~ "\n");
 $reply.spurt("// PROMISE private-profiles.shop.example.com\n// Private profiles never appear in public search.\ntest('x', () => expect(search('private')).toEqual([]));\n");
 ($rc, $out, $err) = iz4-talk($dir, "n\n", 'test', :env(%env-agent));
@@ -61,17 +61,17 @@ like $out, /'✗ evidence: private-profiles.shop.example.com has an agent-drafte
 $before = $iz4.slurp;
 
 # the fast path refuses to store what looks like implementation unless the owner overrides
-($rc, $out, $err) = iz4($dir, 'add', 'invariant', 'We use PostgreSQL.', '--when=it applies', '--established', '--because=fast');
+($rc, $out, $err) = iz4($dir, 'add', 'invariant', 'We use PostgreSQL.', '--when=it applies', '--established', '--protects=fast');
 ok $rc == 1 && $err.contains('--force'), 'a challenged candidate is refused, and the override is named';
 is $iz4.slurp, $before, 'nothing written';
 
 # the tool never fills in the two answers or the foundation's reasons for anyone
 throws-like { init(:dir(temp-dir), :for-what(''), :for-who('y'), :namespace('shop.example.com')) }, X::IZ4, 'init will not write an IZ4 without the owner saying what it is for';
-throws-like { set-because($iz4, 'human-agency.iz4.you', 'Mine.') }, X::IZ4, message => /'part of the foundation'/, "and the foundation's reasons are not the tool's to set";
+throws-like { set-protects($iz4, 'human-agency.iz4.you', 'Mine.') }, X::IZ4, message => /'part of the foundation'/, "and the foundation's reasons are not the tool's to set";
 
 # a name is the owner's to choose as well: the tool never makes one up
 $before = $iz4.slurp;
-($rc, $out, $err) = iz4($dir, 'add', 'invariant', 'Orders are never charged twice.', '--when=it applies', '--established', '--because=A customer charged twice loses money and trust.');
+($rc, $out, $err) = iz4($dir, 'add', 'invariant', 'Orders are never charged twice.', '--when=it applies', '--established', '--protects=A customer charged twice loses money and trust.');
 ok $rc == 1 && $err.contains('an invariant needs a name'), 'with no name and nobody to ask, nothing is added';
 is $iz4.slurp, $before, 'and nothing is written';
 done-testing;

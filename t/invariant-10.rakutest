@@ -11,7 +11,7 @@ use IZ4::Intent::Document;
 
 my $dir = temp-dir;
 my $iz4 = init(:$dir, :for-what('Editable.'), :for-who('People with an editor.'), :namespace('shop.example.com'));
-add-invariant($iz4, 'Nothing here needs a tool.', :name('no-tool.shop.example.com'), :because('An editor is enough.'), :reach('someone opens the file'));
+add-invariant($iz4, 'Nothing here needs a tool.', :name('no-tool.shop.example.com'), :protects('An editor is enough.'), :when('someone opens the file'));
 
 # what the tool writes is plain, short-lined UTF-8 text with no markup
 my $text = $iz4.slurp;
@@ -48,7 +48,7 @@ $hand.spurt($hand.slurp.subst("IS FOR WHO?\nMe.\n", "IS FOR WHO?\nMe.\n\n" ~ fou
 my $doc = IZ4::Intent::Document.load($hand);
 ok $doc.ok, 'a hand-written file with its own line breaks is valid';
 is $doc.for-what, 'A thing I typed by hand, over three lines.', 'and reads as the person meant it';
-is $doc.invariant('keeps-working.shop.example.com').because, 'I said so.', 'with its PROTECTS';
+is $doc.invariant('keeps-working.shop.example.com').protects, 'I said so.', 'with its PROTECTS';
 
 # nothing in the tool's output for a person depends on a terminal feature
 my ($rc, $out, $err) = iz4($dir, 'invariants');

@@ -162,10 +162,6 @@ my %in-english =
         ', via 321 {version}',
 
     # Within agents-wired.
-    'status.agents-wired.hooks-an-earlier-iz' =>
-        ', hooks an earlier iz4 wrote',
-
-    # Within agents-wired.
     'status.agents-wired.iz-agent-status-has' =>
         'iz4 agent status has the detail',
 

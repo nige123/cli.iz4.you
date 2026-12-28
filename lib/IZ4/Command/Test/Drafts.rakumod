@@ -65,7 +65,7 @@ class Drafts is export {
     method !offer($inv, :$layout, Str :$place --> Str) {
         my $file = scaffold($!language, $inv)[0];
         $!chunks.next;
-        say "PROMISE {$inv.id}: {$inv.text}";
+        say "PROMISE {$inv.id}: {$inv.always}";
 
         my $began = now;
         my $draft = draft-from-the-agent($!doc, $inv, $!root, :language($!language), :$file, :$layout, :$place);

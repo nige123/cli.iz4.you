@@ -293,8 +293,6 @@ sub help-for(@words, Bool :$command = False --> List) is export {
     return (help-index(), True) if $asked eq '';
     return (help-more(), True) if $asked eq 'more' | 'all';
     return (help-machine(), True) if $asked eq 'machine' | 'tools';
-    # a command that has gone: say what took its place
-    $asked = 'protects' if $asked eq 'because';
     with topic($asked) { return (help-topic($_), True) }
     # 'iz4 help gate install': the action is part of the command it belongs to
     my @w = $asked.words;

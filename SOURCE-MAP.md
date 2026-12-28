@@ -62,8 +62,6 @@ the full screen.
 | `lib/IZ4/Agents/Assist.rakumod` | asking an agent for an opinion: suggestions, a review, a test draft |
 | `lib/IZ4/Agents/Integrations.rakumod` | the files that point an agent tool at `iz4 agent` |
 | `lib/IZ4/Agents/Launcher.rakumod` | 321 under iz4: finding it, installing it, handing it work |
-| `lib/IZ4/Agents/LegacyHook.rakumod` | the hook command and wiring an earlier iz4 wrote, still answered |
-| `lib/IZ4/Agents/LegacyHook/Words.rakumod` | choosing what the wiring an earlier iz4 wrote says: the packet it delivers, the edit it refuses once, how it is described; the sentences are in `lib/IZ4/Words/EN/LegacyHook.rakumod` |
 | `lib/IZ4/Agents/Machine.rakumod` | the answers a driver is given, as documents: discover, context, check action, check change, verify, draft |
 | `lib/IZ4/Agents/Machine/Words.rakumod` | choosing what a driver is answered: what an agent is told before it works, and the reasons and limits of the check and draft documents; the sentences are in `lib/IZ4/Words/EN/Machine.rakumod` |
 | `lib/IZ4/Agents/Packet.rakumod` | the packet an agent is told before it works |
@@ -168,7 +166,6 @@ the full screen.
 | `lib/IZ4/Words/EN/Help.rakumod` | the sentences of `lib/IZ4/CLI/Help/Words.rakumod`, in English, under the key `help.` |
 | `lib/IZ4/Words/EN/Init.rakumod` | the sentences of `lib/IZ4/Command/Init/Words.rakumod`, in English, under the key `init.` |
 | `lib/IZ4/Words/EN/Intent.rakumod` | the sentences of `lib/IZ4/Intent/Words.rakumod`, in English, under the key `intent.` |
-| `lib/IZ4/Words/EN/LegacyHook.rakumod` | the sentences of `lib/IZ4/Agents/LegacyHook/Words.rakumod`, in English, under the key `legacy-hook.` |
 | `lib/IZ4/Words/EN/Machine.rakumod` | the sentences of `lib/IZ4/Agents/Machine/Words.rakumod`, in English, under the key `machine.` |
 | `lib/IZ4/Words/EN/Promise.rakumod` | the sentences of `lib/IZ4/Command/Promise/Words.rakumod`, in English, under the key `promise.` |
 | `lib/IZ4/Words/EN/Read.rakumod` | the sentences of `lib/IZ4/Command/Read/Words.rakumod`, in English, under the key `read.` |
@@ -192,7 +189,7 @@ What reads this repo from outside, and what must not move without telling its re
 
 - This checkout is the hook. The `iz4` on this machine's path runs these files, and every session's commit and Stop hooks call it: a parser that will not compile stops them all. A change to `lib/IZ4/Intent/CardGrammar.rakumod` or `lib/IZ4/Intent/Document.rakumod` is tried in a worktree first.
 - It has to compile under Rakudo as well as Raku++. The released file is built with Raku++, and raku.land installs the source under Rakudo: check both before shipping.
-- 321 reads iz4's machine forms, never a screen: the `--json` documents (`iz4-check/2`, `iz4-discover/2`, `iz4-context/1`, `iz4-draft/1`, `iz4-gate/2`, `iz4-status/1`) and the `--brief` records. `docs/drivers.md` is the contract and `t/15-machine.rakutest` pins it. A field is added, never renamed or moved.
+- 321 reads iz4's machine forms, never a screen: the `--json` documents (`iz4-check/2`, `iz4-discover/3`, `iz4-context/1`, `iz4-draft/2`, `iz4-gate/3`, `iz4-status/1`) and the `--brief` records. `docs/drivers.md` is the contract and `t/15-machine.rakutest` pins it. A field is added, never renamed or moved.
 - iz4 calls 321 through `lib/IZ4/Agents/Launcher.rakumod` and nowhere else. `t/16-layering.rakutest` holds that, and puts every module in one layer: a new module is added there and to `META6.json`.
 - The register reads the report and the digest: `iz4-report/2` and `iz4-digest/1`, built in `lib/IZ4/Register.rakumod` and `lib/IZ4.rakumod`.
 - A starter pack's words are the register's. They are changed there first, then copied into `lib/IZ4/Intent/Pack.rakumod`, never reworded here.
