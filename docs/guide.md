@@ -51,7 +51,9 @@ not telling the people and agents rebuilding it this? If not, it is not an
 invariant. Uses PostgreSQL, shows 20 results, runs the tests before deploy:
 not invariants. Private data is deleted when an account is deleted: yes.
 
-`iz4 suggest` asks your agent for a few candidates from the repository;
+`iz4 suggest` asks your agent for a few candidates from the repository,
+each drafted whole: a name under your domain, WHEN, ALWAYS and PROTECTS.
+You add one as it is, edit it in your `$EDITOR` first, or leave it;
 nothing is added without your yes. `iz4 withdraw NAME` takes one out, with
 the tests that exist only for it; the name is retired for good.
 

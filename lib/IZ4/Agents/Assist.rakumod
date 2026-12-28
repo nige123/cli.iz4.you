@@ -28,8 +28,11 @@ sub agent-suggest(IO::Path $dir = $*CWD, Str :$cmd, Str :$current = '' --> Hash)
     # every drafted line a person is about to read, with the most it may run to
     my (@where, @items);
     my sub slot(%c, $key, $limit) { @where.push: (%c, $key); @items.push: (%c{$key} // '', $limit) }
-    for %s<strong>.list   -> %c { slot(%c, 'text', DRAFT-WORDS); slot(%c, 'protects', DRAFT-PROTECTS-WORDS) }
-    for %s<possible>.list -> %c { slot(%c, 'text', DRAFT-WORDS) }
+    for |%s<strong>, |%s<possible> -> %c {
+        slot(%c, 'text', DRAFT-WORDS);
+        slot(%c, 'protects', DRAFT-PROTECTS-WORDS);
+        slot(%c, 'when', DRAFT-WHEN-WORDS);
+    }
     my @short = shorter(@items, :root($dir), :$cmd);
     for @where.kv -> $i, ($c, $key) { $c{$key} = @short[$i] }
     %s;

@@ -914,15 +914,39 @@ sub suggestion-on(Str $raw) {
     my @fields = $line.split(/\s* '|' \s*/)».trim;
     return Nil unless @fields >= 2;
     return Nil if @fields[1] eq '';
-    my $text  = @fields[1];
-    my $label = @fields[0].uc.subst(/<[\-_]>/, ' ', :g).words.join(' ');
+    my $text   = @fields[1];
+    my $label  = @fields[0].uc.subst(/<[\-_]>/, ' ', :g).words.join(' ');
+    my %card   = card-fields-in(@fields[2..*]);
+    my @plain  = @fields[2..*].grep({ not field-label-of($_) }).List;
     given $label {
-        when 'STRONG'         { strong         => %( :$text, protects => (@fields[2] // '').subst(/:i^ 'protects' ':'? \s* /, ''), evidence => @fields[3] // '' ) }
-        when 'POSSIBLE'       { possible       => %( :$text, question => @fields[2] // '' ) }
+        when 'STRONG' {
+            strong => %( :$text, |%card,
+                         protects => %card<protects> // (@plain[0] // '').subst(/:i^ 'protects' ':'? \s* /, ''),
+                         evidence => %card<evidence> // @plain[1] // '' );
+        }
+        when 'POSSIBLE' {
+            possible => %( :$text, |%card, question => %card<question> // @plain[0] // '' );
+        }
         when 'IMPLEMENTATION' { implementation => %( :$text, belongs => @fields[2] // '' ) }
         when 'NOT IZ4' | 'DOES NOT BELONG' | 'NOT IN IZ4' { not-iz4 => %( :$text, belongs => @fields[2] // '' ) }
         default               { Nil }
     }
+}
+
+#| The labelled fields of a candidate's line (WHEN: ..., NAME: ...), by
+#| the key a draft keeps them under.  Unlabelled fields are read by place.
+sub card-fields-in(@fields --> Hash) {
+    my %card;
+    for @fields -> $field {
+        my $label = field-label-of($field) // next;
+        %card{$label.lc} = $field.substr($label.chars).subst(/^ ':' \s* /, '').trim;
+    }
+    %card;
+}
+
+sub field-label-of(Str $field --> Str) {
+    my $label = <WHEN NAME PROTECTS EVIDENCE QUESTION>.first({ $field.uc.starts-with("$_:") }) // return Str;
+    $label;
 }
 
 #| Bounded evidence for the agent: the codebase's own account of itself

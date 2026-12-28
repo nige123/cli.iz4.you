@@ -233,6 +233,45 @@ like $out, /"Let's review the strongest one first"/, 'on a terminal it reviews o
 ($rc, $out, $err) = iz4($sug, 'suggest');
 ok $rc == 1 && $err.contains('nothing was added'), 'a failing agent adds nothing and says so';
 
+# ---- suggest: each candidate comes whole, as a card to add, edit or leave ----------
+{
+    my $d = temp-dir;
+    minimal-iz4(:dir($d), :domain($NS));
+    my $reply = $d.add('reply.txt');
+    $reply.spurt("STRONG | A charge is never taken twice. | PROTECTS: a double charge costs a customer money | README | WHEN: a customer pays | NAME: charged-once\n");
+    my %env = IZ4_AGENT_CMD => "cat {$reply}";
+    my $before = $d.add('IZ4').slurp;
+
+    my ($rc, $out, $err) = iz4-talk($d, "\n\n\n", 'suggest', :%env);
+    like $out, /'1 of 1, a strong candidate'/, 'a candidate is shown as a draft';
+    like $out, /'NAME' \s+ "charged-once.$NS"/, 'with a name under the project\'s domain';
+    like $out, /'WHEN' \s+ 'a customer pays'/, 'and when it applies';
+    like $out, /'PROTECTS' \s+ 'a double charge'/, 'and what it protects, all at once';
+    is $d.add('IZ4').slurp, $before, 'Enter alone adds nothing: adding takes a letter';
+
+    ($rc, $out, $err) = iz4-talk($d, "a\n", 'suggest', :%env);
+    my $file = $d.add('IZ4').slurp;
+    ok $file.contains("PROMISE charged-once.$NS"), 'a adds the draft under its suggested name' or diag $out ~ $err;
+    ok $file.contains('a customer pays') && $file.contains('A charge is never taken twice.'), 'with its WHEN and ALWAYS as drafted';
+    like $out, /'Added 1'/, 'and says so';
+
+    $d.add('IZ4').spurt($before);
+    my $editor = $d.add('editor.sh');
+    $editor.spurt("#!/bin/sh\nsed -i -e 's/^ALWAYS .*/ALWAYS    A customer is charged once for each order./' -e 's/^NAME .*/NAME      one-charge/' \"\$1\"\n");
+    $editor.chmod(0o755);
+    ($rc, $out, $err) = iz4-talk($d, "e\na\n", 'suggest', :env(%( |%env, VISUAL => $editor.Str )));
+    $file = $d.add('IZ4').slurp;
+    ok $file.contains("PROMISE one-charge.$NS"), 'e opens the draft in the editor, and its name is changed there' or diag $out ~ $err;
+    ok $file.contains('A customer is charged once for each order.'), 'what was saved in the editor is what goes in';
+    nok $file.contains('A charge is never taken twice.'), 'and the first draft does not';
+
+    $d.add('IZ4').spurt($before);
+    $reply.spurt("STRONG | A charge is never taken twice. | PROTECTS: money | README\n");
+    ($rc, $out, $err) = iz4-talk($d, "a\n", 'suggest', :%env);
+    like $out, /'needs WHEN'/, 'a draft without WHEN says what it needs';
+    is $d.add('IZ4').slurp, $before, 'and is not added';
+}
+
 # ---- withdraw: a person says yes, a script says --force, the foundation never --------
 {
     my $wd = temp-dir();

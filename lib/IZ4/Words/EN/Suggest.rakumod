@@ -55,14 +55,40 @@ my %in-english =
     'suggest.possible-candidate' =>
         '' ~ "\n" ~ 'Possible, needs your intent: {text}',
 
+    'suggest.it-applies-when-line' =>
+        '  WHEN: {when}',
+
     'suggest.it-protects-line' =>
         '  PROTECTS: {protects}',
 
     'suggest.strongest-first' =>
         'Let\'s review the strongest one first.',
 
-    'suggest.consider-it' =>
-        'Consider it?',
+    # The choice under a draft card.  Adding takes a letter: Enter alone
+    # asks again.
+    'suggest.what-now' =>
+        'a add it  ·  e edit it in your editor  ·  n leave it  ·  q stop: ',
+
+    'suggest.choose-a-letter' =>
+        'Type a, e, n or q.',
+
+    # Shown in place of a field the draft leaves empty.
+    'suggest.draft-empty' =>
+        '(empty)',
+
+    'suggest.draft-needs' =>
+        'A promise needs {fields} before it can go in: e edits it.',
+
+    'suggest.coach-doubts' =>
+        'The coach doubts it: {why}. Yours to judge.',
+
+    'suggest.not-added-yet' =>
+        'Not added yet: {why}. e edits it, n leaves it.',
+
+    # The help at the top of the file a person edits a draft in.  Each line
+    # becomes a comment, which is ignored when it is read back.
+    'suggest.draft-help' =>
+        'A promise for your IZ4, drafted by an agent: the words are yours to change.' ~ "\n" ~ 'NAME is a few words joined by hyphens; the project\'s domain is added to it.' ~ "\n" ~ 'A field carries on over the lines under it. Save and close to come back.',
 
     'suggest.give-it-a-test' =>
         'give what you added its test',
@@ -105,15 +131,15 @@ my %in-english =
     'suggest.nothing-was-added.nothing-was-added-run' =>
         'Nothing was added. Run \'iz4 init\' first, then \'iz4 suggest\' again.',
 
-    'suggest.candidate-line.candidate' =>
-        'Candidate: {text}',
+    'suggest.draft-heading.strong' =>
+        '{at} of {of}, a strong candidate, as the agent drafted it:',
 
-    # Within candidate-line.
-    'suggest.candidate-line.possible' =>
-        'Possible: {text}',
+    # Within draft-heading.
+    'suggest.draft-heading.possible' =>
+        '{at} of {of}, possible: it depends on what you intend.',
 
     'suggest.how-it-went' =>
-        'Added {added}, left out {left-out}, not reached {not-reached}. What went in is in your words.',
+        'Added {added}, left out {left-out}, not reached {not-reached}. What went in is exploring: its words are yours to change.',
 
 ;
 

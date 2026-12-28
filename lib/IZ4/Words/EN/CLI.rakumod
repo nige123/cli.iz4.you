@@ -14,6 +14,9 @@ my %in-english =
     'cli.cannot-be-a-namespace' =>
         '\'{ns}\' cannot be a namespace: {why}',
 
+    'cli.the-editor-failed' =>
+        'note: {editor} did not finish cleanly, so the draft is as it was. $VISUAL or $EDITOR names your editor.',
+
     'cli.outside-the-namespace' =>
         'note: {name} is outside this project\'s namespace ({known}); taken as the whole name',
 

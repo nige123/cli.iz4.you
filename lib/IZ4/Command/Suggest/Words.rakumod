@@ -39,7 +39,13 @@ sub nothing-was-added(Bool :$there-is-an-iz4 --> Str) is export {
         !! phrase('suggest.nothing-was-added.nothing-was-added-run');
 }
 
-sub candidate-line(Str $kind, Str $text --> Str) is export { $kind eq 'strong' ?? phrase('suggest.candidate-line.candidate', text => $text) !! phrase('suggest.candidate-line.possible', text => $text) }
+#| The line above a draft: where it is in the queue, and how sure the
+#| agent was of it.
+sub draft-heading(Str $kind, Int $at, Int $of --> Str) is export {
+    $kind eq 'strong'
+        ?? phrase('suggest.draft-heading.strong',   :$at, :$of)
+        !! phrase('suggest.draft-heading.possible', :$at, :$of);
+}
 
 sub how-it-went(Int $added, Int $left-out, Int $not-reached --> Str) is export {
     phrase('suggest.how-it-went', added => $added, left-out => $left-out, not-reached => $not-reached);

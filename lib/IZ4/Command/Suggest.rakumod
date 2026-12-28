@@ -13,6 +13,12 @@ use IZ4::CLI::Talk;
 use IZ4::CLI::Progress;
 use IZ4::Command::Add;
 use IZ4::Command::Suggest::Words;
+use IZ4::Command::Suggest::Draft;
+use IZ4::Command::Add::Words;
+use IZ4::Intent::Coach;
+use IZ4::CLI::Editor;
+use IZ4::CLI::Naming;
+use IZ4::Settings;
 use IZ4::Words;
 
 sub suggest-command(Str :$file) is export {
@@ -111,6 +117,7 @@ sub list-the-candidates(%found, Bool :$there-is-an-iz4) {
     for %found<strong>.list -> %candidate {
         say phrase('suggest.strong-candidate', text => %candidate<text>);
         say "  {long-note-for(%candidate<text>)}" if too-long(%candidate<text>);
+        say phrase('suggest.it-applies-when-line', when => %candidate<when>) if %candidate<when>;
         say phrase('suggest.it-protects-line', protects => %candidate<protects>) if %candidate<protects>;
     }
     for %found<possible>.list -> %candidate {
@@ -122,27 +129,129 @@ sub list-the-candidates(%found, Bool :$there-is-an-iz4) {
     say nothing-was-added(:$there-is-an-iz4);
 }
 
-#| One at a time, the strongest first; each one the person wants is
-#| coached in, so what goes in the file is in their words.
+#| One at a time, the strongest first.  Each comes whole, as the agent
+#| drafted it, and the person adds it, edits it in their editor, or leaves
+#| it.  Nothing is added without their word.
 sub go-through-the-candidates(%found, IO::Path $path) {
     say phrase('suggest.strongest-first');
     my @queue = |%found<strong>.map({ %( |$_, kind => 'strong' ) }),
                 |%found<possible>.map({ %( |$_, kind => 'possible' ) });
-    my $before = +check-doc($path).invariants;
-    my $seen   = 0;
-    for @queue -> %candidate {
-        say '';
-        say candidate-line(%candidate<kind>, %candidate<text>);
-        say long-note-for(%candidate<text>) if too-long(%candidate<text>);
-        say only-you-can-say(%candidate<question>) if %candidate<question>;
-        my $answer = yes-no-or-quit(phrase('suggest.consider-it'));
-        last if $answer eq 'quit';
+    my ($added, $seen) = 0, 0;
+    for @queue.kv -> $i, %candidate {
+        my $outcome = review-the-draft($path, %candidate, at => $i + 1, of => +@queue);
+        last if $outcome eq 'quit';
         $seen++;
-        next if $answer eq 'no';
-        coach-into($path, :candidate(%candidate<text>), :suggested-protects(%candidate<protects>));
+        $added++ if $outcome eq 'added';
     }
-    my $added = +check-doc($path).invariants - $before;
     say '';
     say how-it-went($added, $seen - $added, +@queue - $seen);
     say next-line('iz4 test', phrase('suggest.give-it-a-test')) if $added > 0;
+}
+
+#| One draft, shown whole, then the person's choice until they add it,
+#| leave it or stop: 'added', 'left' or 'quit'.
+sub review-the-draft(IO::Path $path, %candidate, Int :$at!, Int :$of! --> Str) {
+    my $draft = Draft.from-candidate(%candidate);
+    show-the-draft($path, $draft, %candidate, :$at, :$of);
+    loop {
+        given what-to-do-with-it() {
+            when 'add'  { return 'added' if added-the-draft($path, $draft) }
+            when 'no'   { return 'left' }
+            when 'quit' { return 'quit' }
+            when 'edit' { $draft = edited($path, $draft, %candidate, :$at, :$of) }
+        }
+    }
+}
+
+#| The draft after the person has had it in their editor, shown again.
+sub edited(IO::Path $path, Draft $draft, %candidate, Int :$at!, Int :$of! --> Draft) {
+    my $saved = $draft.from-text(edit-in-the-editor($draft.as-text));
+    show-the-draft($path, $saved, %candidate, :$at, :$of);
+    $saved;
+}
+
+#| The draft as a card: its heading, each field under the card's word for
+#| it, and anything the person should know before they decide.
+sub show-the-draft(IO::Path $path, Draft $draft, %candidate, Int :$at!, Int :$of!) {
+    say '';
+    say draft-heading(%candidate<kind>, $at, $of);
+    say '';
+    my $domain = project-namespace($path) // '';
+    for DRAFT-FIELDS.list -> $heading {
+        my $value = $heading eq 'NAME' ?? name-to-show($draft.name, $domain) !! $draft.field($heading);
+        say field-lines($heading, $value || phrase('suggest.draft-empty'));
+    }
+    say '';
+    my @notes = notes-on($draft, %candidate);
+    return unless @notes;
+    .say for @notes;
+    say '';
+}
+
+#| What the person is told beside a draft: the owner's question, a draft
+#| that runs long, a field still empty, and what the coach would say.
+sub notes-on(Draft $draft, %candidate --> List) {
+    my @notes;
+    @notes.push: only-you-can-say(%candidate<question>) if %candidate<question>;
+    @notes.push: long-note-for($draft.always) if too-long($draft.always);
+    @notes.push: phrase('suggest.draft-needs', fields => $draft.what-is-missing.join(', ')) unless $draft.is-whole;
+    with coach-note-on($draft.always) { @notes.push: $_ }
+    @notes.map({ "  $_" }).List;
+}
+
+#| The coach's doubt about the words, as a note: the owner still decides.
+sub coach-note-on(Str $always --> Str) {
+    return Str if $always eq '';
+    my %assessed = assess-candidate($always);
+    my $why = not-an-invariant(%assessed<kind> // '', %assessed<signal>) // return Str;
+    phrase('suggest.coach-doubts', why => $why);
+}
+
+sub name-to-show(Str $name, Str $domain --> Str) {
+    return '' if $name eq '';
+    return $name if $name.contains('.') or $domain eq '';
+    "$name.$domain";
+}
+
+#| One field of the card, its words wrapped under its value.
+sub field-lines(Str $heading, Str $value --> Str) {
+    my @lines = wrap($value, PARAGRAPH-WIDTH - 12);
+    my $first = sprintf('  %-10s%s', $heading, @lines.shift // '');
+    ($first, |@lines.map({ ' ' x 12 ~ $_ })).join("\n");
+}
+
+#| The person's choice for a draft.  Enter alone asks again, since adding
+#| takes their word; no answer at all stops, as a closed terminal should.
+sub what-to-do-with-it(--> Str) {
+    for ^3 {
+        my $answer = (ask(phrase('suggest.what-now')) // 'q').trim.lc;
+        given $answer.substr(0, 1) {
+            when 'a' | 'y' { return 'add'  }
+            when 'e'       { return 'edit' }
+            when 'n' | 's' { return 'no'   }
+            when 'q'       { return 'quit' }
+        }
+        say phrase('suggest.choose-a-letter');
+    }
+    'no';
+}
+
+#| Add the draft as it stands.  False, with the reason said, when it
+#| cannot go in yet, so the person can edit it or leave it.
+sub added-the-draft(IO::Path $path, Draft $draft --> Bool) {
+    unless $draft.is-whole {
+        say phrase('suggest.draft-needs', fields => $draft.what-is-missing.join(', '));
+        return False;
+    }
+    my $id = try add-the-draft($path, $draft);
+    return True with $id;
+    say phrase('suggest.not-added-yet', why => $!.message.lines.head);
+    False;
+}
+
+sub add-the-draft(IO::Path $path, Draft $draft --> Str) {
+    my ($id, $) = choose-identity($path, ($draft.name || Str), :text($draft.always));
+    add-invariant($path, $draft.always, :name($id), :protects($draft.protects), :when($draft.when));
+    say pretty(phrase('add.added-while-coached', id => $id, file => display-name($path)));
+    $id;
 }

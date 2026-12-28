@@ -363,7 +363,7 @@ my %in-english =
 
     # Within help-topics.
     'help.help-topics.it-reads-the-repository' =>
-        'It reads the repository and proposes a few. You decide; nothing is added without your yes. saas and sovereignty read out a starter pack instead, with no agent: SaaS Essentials, seven promises for software people pay for, and Human Sovereignty, four for software that puts agents to work. Ideas to think with, none of them added.',
+        'It reads the repository and drafts a few promises whole: name, WHEN, ALWAYS and PROTECTS. Add one, edit it in your editor first, or leave it; nothing is added without your yes. saas and sovereignty read out a starter pack instead, with no agent: SaaS Essentials, seven promises for software people pay for, and Human Sovereignty, four for software that puts agents to work.',
 
     # Within help-topics.
     'help.help-topics.iz-suggest-2' =>

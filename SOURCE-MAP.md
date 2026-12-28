@@ -21,6 +21,7 @@ Keyed by what someone wants to change, in the words they would use.
 | how a signed approval is made or judged | `lib/IZ4/Gate.rakumod` | `t/14-gate.rakutest`, `t/23-approve.rakutest` | `docs/gate.md` |
 | how a promise is questioned as it is written | `lib/IZ4/Intent/Coach.rakumod` | `t/09-coach.rakutest`, `t/invariant-14.rakutest` | |
 | what `iz4 add` and `iz4 add from` do, or say | `lib/IZ4/Command/Add.rakumod`; its sentences in `lib/IZ4/Words/EN/Add.rakumod` | `t/02-commands.rakutest`, `t/29-human-first.rakutest` | |
+| what the agent is asked for in `iz4 suggest`, and how each draft is shown and edited | the prompt in `lib/IZ4/Words/EN/Core.rakumod` and its reading in `lib/IZ4.rakumod`; the draft card in `lib/IZ4/Command/Suggest/Draft.rakumod`; the walk in `lib/IZ4/Command/Suggest.rakumod` | `t/02-commands.rakutest`, `t/04-cli.rakutest`, `t/invariant-14.rakutest` | |
 | what `iz4 init` asks, or says | `lib/IZ4/Command/Init.rakumod`; its sentences in `lib/IZ4/Words/EN/Init.rakumod` | `t/02-commands.rakutest`, `t/24-lifecycle.rakutest` | |
 | the status screen | `lib/IZ4/Command/Status/Standing.rakumod`; its sentences in `lib/IZ4/Words/EN/Status.rakumod` | `t/28-status.rakutest` | |
 | the mark before an invariant's name | `lib/IZ4/CLI/Marks.rakumod` | `t/28-status.rakutest` | |
@@ -77,6 +78,7 @@ the full screen.
 | `lib/IZ4/CLI/Repository.rakumod` | the Git repository round an IZ4, and the record of the last run of its tests |
 | `lib/IZ4/CLI/Screen.rakumod` | one result said three ways: a screen, records, a document |
 | `lib/IZ4/CLI/Talk.rakumod` | asking, telling, the pipeline form, and the one-line refusal |
+| `lib/IZ4/CLI/Editor.rakumod` | handing text to the person's own editor (`$VISUAL`, `$EDITOR`, vi) and taking back what they saved |
 | `lib/IZ4/CLI/Unseen.rakumod` | the record of exploring changes no person has seen yet |
 | `lib/IZ4/CLI/Words.rakumod` | choosing what the shared parts say: naming a promise, running a command, asking a person, finding the repository; the sentences are in `lib/IZ4/Words/EN/CLI.rakumod` |
 | `lib/IZ4/Command/Add.rakumod` | `iz4 add`: a promise put in, coached, in one line, or copied from elsewhere |
@@ -110,6 +112,7 @@ the full screen.
 | `lib/IZ4/Command/Status/Words.rakumod` | choosing what `iz4 status` says; the sentences are in `lib/IZ4/Words/EN/Status.rakumod` |
 | `lib/IZ4/Command/Suggest.rakumod` | `iz4 suggest`: candidates from an agent's reading, or from a starter pack |
 | `lib/IZ4/Command/Suggest/Words.rakumod` | choosing what `iz4 suggest` says, and how each pack is introduced; the sentences are in `lib/IZ4/Words/EN/Suggest.rakumod` |
+| `lib/IZ4/Command/Suggest/Draft.rakumod` | a promise an agent drafted, whole: its name, WHEN, ALWAYS and PROTECTS, as the card a person edits |
 | `lib/IZ4/Command/TUI.rakumod` | `iz4 tui`, and `iz4` alone at a terminal in a project: the full screen, its demo, and its welcome again |
 | `lib/IZ4/Command/Test.rakumod` | `iz4 test`: a test for each invariant that has none |
 | `lib/IZ4/Command/Test/Drafts.rakumod` | a test drafted with an agent, shown, and written only on a yes |
