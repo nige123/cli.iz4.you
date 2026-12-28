@@ -257,7 +257,8 @@ ok $rc == 1 && $err.contains('nothing was added'), 'a failing agent adds nothing
 
     $d.add('IZ4').spurt($before);
     my $editor = $d.add('editor.sh');
-    $editor.spurt("#!/bin/sh\nsed -i -e 's/^ALWAYS .*/ALWAYS    A customer is charged once for each order./' -e 's/^NAME .*/NAME      one-charge/' \"\$1\"\n");
+    # an editor that works the same on every system: BSD sed takes -i differently
+    $editor.spurt("#!/bin/sh\nsed -e 's/^ALWAYS .*/ALWAYS    A customer is charged once for each order./' -e 's/^NAME .*/NAME      one-charge/' \"\$1\" > \"\$1.new\" && mv \"\$1.new\" \"\$1\"\n");
     $editor.chmod(0o755);
     ($rc, $out, $err) = iz4-talk($d, "e\na\n", 'suggest', :env(%( |%env, VISUAL => $editor.Str )));
     $file = $d.add('IZ4').slurp;
