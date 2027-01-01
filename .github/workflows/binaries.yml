@@ -15,6 +15,9 @@ permissions:
   contents: write
 env:
   RAKUPP_VERSION: v5.12.0
+  # The Cosign whose signing and checking the tests have seen (COSIGN-TESTED in
+  # lib/IZ4/Settings.rakumod): the signing tests run against it on Linux x86_64.
+  COSIGN_VERSION: v3.1.7
 jobs:
   build:
     name: build ${{ matrix.target }}
@@ -125,6 +128,16 @@ jobs:
           "$bin" report --dry-run | grep -q '"outcome":"passed"'
           "$bin" agent install
           "$bin" agent install | grep -qi unchanged
+
+      - name: fetch Cosign and verify its checksum (Linux x86_64)
+        if: matrix.target == 'linux-x86_64'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "$COSIGN_VERSION" -R sigstore/cosign -D cosign -p cosign-linux-amd64 -p cosign_checksums.txt
+          (cd cosign && grep ' cosign-linux-amd64$' cosign_checksums.txt | sha256sum -c -)
+          chmod +x cosign/cosign-linux-amd64
+          echo "IZ4_COSIGN=$PWD/cosign/cosign-linux-amd64" >> "$GITHUB_ENV"
 
       - name: full test suite against the file
         if: runner.os != 'Windows'

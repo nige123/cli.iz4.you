@@ -8,12 +8,17 @@ unit module IZ4::Command::Evidence;
 
 use IZ4;
 use IZ4::Git;
+use IZ4::Settings;
 use IZ4::Intent::Document;
 use IZ4::Evidence::JSON;
 use IZ4::Evidence::PromiseRef;
 use IZ4::Evidence::Statement;
 use IZ4::Evidence::Pack;
 use IZ4::Evidence::Links;
+use IZ4::Evidence::Cosign;
+use IZ4::Evidence::Trust;
+use IZ4::Evidence::Packing;
+use IZ4::Intent::Coach;
 use IZ4::Register;
 use IZ4::CLI::Talk;
 use IZ4::CLI::Naming;
@@ -58,17 +63,22 @@ sub print-json(%document --> Int) { say json-encode(%document); 0 }
 #| standard output or a file.  The revision the person reviewed is given
 #| back and checked again: if the words changed since, nothing is written.
 sub promise-statement-command(Str $which, Str :$revision, Str :$out, Str :$file --> Int) is export {
+    my ($, $, $bytes) = reviewed-statement($which, $revision, $file);
+    return write-statement($bytes, $out.IO) if $out.defined;
+    $*OUT.write($bytes);
+    0;
+}
+
+#| The promise, its reference and its statement's bytes, when the words
+#| are still the ones the person reviewed and a commit holds them.
+sub reviewed-statement(Str $which, Str $revision, Str $file --> List) {
     user-error(phrase('evidence.statement-needs-revision')) without $revision;
     my ($path, $doc, $promise) = the-promise($which, $file);
     my $ref = promise-ref($path, $doc, $promise);
     user-error(phrase('evidence.revision-moved', id => $promise.id, given => $revision, now => $ref.Hash<revision>))
         unless $ref.Hash<revision> eq $revision;
     user-error(phrase('evidence.uncommitted', file => $path.basename)) unless is-committed($path);
-
-    my $bytes = exact-bytes(promise-statement($ref));
-    return write-statement($bytes, $out.IO) if $out.defined;
-    $*OUT.write($bytes);
-    0;
+    ($path, $promise, exact-bytes(promise-statement($ref)));
 }
 
 #| The file is exactly as its last commit holds it, so the statement
@@ -91,14 +101,29 @@ sub write-statement(Blob $bytes, IO::Path $out --> Int) {
 #| What an evidence pack establishes, checked here with nothing fetched.
 #| Exit 0 when every signature checked, 4 while any could not be, 3 when
 #| the pack or a bundle in it is refused.
-sub evidence-verify-command(Str $dir, Bool :$json = False --> Int) is export {
-    my %result = check-pack($dir.IO);
+sub evidence-verify-command(Str $dir, Str :$trust, Bool :$json = False --> Int) is export {
+    my %result = check-pack($dir.IO, signature-check => signature-check-for($trust));
     %result<schema>  = 'iz4-evidence-verify/1';
     %result<offline> = True;
     my $code = exit-code-of(%result<status>);
     print-json(%result) if $json;
     show-verdict($dir, %result) unless $json;
     $code;
+}
+
+#| With a trust file, each signature is checked by Cosign against the keys
+#| it names; without one, none is, and every signature is unavailable.
+sub signature-check-for(Str $trust --> Callable) {
+    return Callable without $trust;
+    my @keys = try trusted-keys($trust.IO);
+    user-error($!.message) without @keys[0];
+    signature-check-by(the-cosign(), @keys);
+}
+
+sub the-cosign(--> CosignTool) {
+    my $cosign = CosignTool.found // user-error(phrase('evidence.no-cosign'));
+    user-error(phrase('evidence.untested-cosign', version => $cosign.version, tested => COSIGN-TESTED.join(', '))) unless $cosign.is-tested;
+    $cosign;
 }
 
 sub exit-code-of(Str $status --> Int) {
@@ -139,8 +164,8 @@ sub short-type(Str $type --> Str) { predicate-short($type) // $type }
 #| What implements a promise and who relies on it, as a pack says, each
 #| with the standing its evidence earns.  The promise is one of this
 #| project's own, or named in full as the pack names it.
-sub promise-links-command(Str $which, Str :$pack!, Str :$revision, Str :$file, Bool :$json = False --> Int) is export {
-    my %read = read-pack($pack.IO);
+sub promise-links-command(Str $which, Str :$pack!, Str :$revision, Str :$trust, Str :$file, Bool :$json = False --> Int) is export {
+    my %read = read-pack($pack.IO, signature-check => signature-check-for($trust));
     user-error(phrase('evidence.pack-refused', reasons => %read<refusal><reasons>.join(', '))) if %read<refusal>;
     my %ref   = the-ref-for($which, %read<findings>, :$revision, :$file);
     my %links = links-of(%ref, %read<findings>);
@@ -188,4 +213,41 @@ sub link-rows(@links --> List) {
 
 sub other-revisions-line(Int $count --> List) {
     $count ?? (phrase('evidence.other-revisions', :$count),) !! ();
+}
+
+# ------------------------------------------------------------ sign
+
+#| Sign the promise/v1 statement for the revision a person reviewed, on
+#| this machine, with their key, into a local pack.  The person sees what
+#| will be signed and says yes first.  Nothing leaves the machine, and no
+#| public record is made: publishing is a separate, deliberate step.
+sub promise-sign-command(Str $which, Str :$revision, Str :$key, Str :$out = 'evidence', Str :$file, Bool :$yes = False --> Int) is export {
+    user-error(phrase('evidence.sign-needs-key')) without $key;
+    user-error(phrase('evidence.no-such-key', key => $key)) unless $key.IO.f;
+    my ($path, $promise, $bytes) = reviewed-statement($which, $revision, $file);
+    my $cosign = the-cosign();
+    show-what-will-be-signed($promise, $revision, $path, $key, $out, $cosign);
+    return 2 unless $yes || the-person-agrees();
+
+    my $bundle = try $cosign.sign($bytes, key => $key.IO);
+    user-error($!.message) without $bundle;
+    my $digest = add-to-pack($out.IO, :$bundle, statement => $bytes, objects => [$path.slurp(:bin)]);
+    answer('promise sign', $promise.id,
+        [phrase('evidence.signed', id => $promise.id, folder => $out, bundle => $digest.substr(0, 12))],
+        [phrase('evidence.nothing-left')],
+        [next-line("iz4 evidence verify $out --trust TRUST-FILE")]);
+    0;
+}
+
+sub show-what-will-be-signed($promise, Str $revision, IO::Path $path, Str $key, Str $out, CosignTool $cosign) {
+    answer('promise sign', $promise.id,
+        [phrase('evidence.will-sign', id => $promise.id)],
+        (sprintf('  %-10s %s', 'revision', $revision), sprintf('  %-10s %s (sha256 %s)', 'file', $path.Str, sha256-file($path).substr(0, 12)),
+         sprintf('  %-10s %s', 'key', $key), sprintf('  %-10s %s, on this machine', 'into', $out)),
+        [phrase('evidence.what-it-says'), phrase($cosign.is-sealed ?? 'evidence.sealed' !! 'evidence.not-sealed')]);
+}
+
+sub the-person-agrees(--> Bool) {
+    user-error(phrase('evidence.sign-needs-yes')) unless interactive();
+    yes-no(ask(phrase('evidence.sign-it')), default => False);
 }

@@ -794,11 +794,14 @@ my %in-english =
     'help.help-topics.iz-promise-statement' =>
         'iz4 promise statement NAME --revision REVISION [--out FILE]',
 
+    'help.help-topics.iz-promise-sign' =>
+        'iz4 promise sign NAME --revision REVISION --key KEY [--out FOLDER]',
+
     'help.help-topics.iz-promise-links' =>
-        'iz4 promise links NAME --pack FOLDER [--json]',
+        'iz4 promise links NAME --pack FOLDER [--trust FILE] [--json]',
 
     'help.help-topics.promise-statement-more' =>
-        'inspect prints the PromiseRef: authority, name, revision, file digest, foundation and profile. statement writes the exact bytes of an in-toto promise/v1 statement, unsigned, for the revision you reviewed: if the words changed since, it writes nothing. links says what implements the promise and who relies on it, as a pack shows. Nothing leaves this machine.',
+        'inspect names the promise exactly. statement is its unsigned promise/v1, for the revision you reviewed; sign signs it by Cosign into a local pack once you say yes. links reads a pack. Nothing leaves this machine.',
 
     'help.help-topics.iz-promise-inspect-example' =>
         'iz4 promise inspect charged-once --json',
@@ -810,10 +813,10 @@ my %in-english =
         'check an evidence pack here, with nothing fetched',
 
     'help.help-topics.iz-evidence-verify' =>
-        'iz4 evidence verify FOLDER [--json]',
+        'iz4 evidence verify FOLDER [--trust FILE] [--json]',
 
     'help.help-topics.evidence-verify-more' =>
-        'Reads an iz4-exchange/1 folder as untrusted: every digest worked out again, every statement held to its schema. A signature iz4 cannot check is unavailable, never valid. Exit 0 verified, 4 not every signature checked, 3 refused.',
+        'Reads an iz4-exchange/1 folder as untrusted: every digest worked out again, every statement held to its schema. Signatures are checked by Cosign against the keys --trust names; one iz4 cannot check is unavailable, never valid. Exit 0 verified, 4 not every signature checked, 3 refused.',
 
     'help.help-topics.iz-evidence-verify-example' =>
         'iz4 evidence verify evidence --json',

@@ -68,6 +68,40 @@ my %in-english =
     'evidence.standings-legend' =>
         'evidenced: signed and checked.  unchecked: reports a pass, signatures not checked.  failed: a check failed.  declared: no report.',
 
+    'evidence.no-cosign' =>
+        'signing and checking signatures need Cosign, and none is on the path (or in IZ4_COSIGN)',
+
+    'evidence.untested-cosign' =>
+        'Cosign {version} is not one iz4 has been tested with ({tested})',
+
+    'evidence.sign-needs-key' =>
+        'say which key signs: --key, a Cosign private key file',
+
+    'evidence.no-such-key' =>
+        'there is no key file at {key}',
+
+    'evidence.sign-needs-yes' =>
+        'signing needs a person to say yes: run it at a terminal, or give --yes',
+
+    # Before signing: what the person is about to declare.
+    'evidence.will-sign' =>
+        'You are about to declare {id}, in these exact words, as its owner:',
+
+    'evidence.what-it-says' =>
+        'The signature says who declared it. It approves no change and says nothing about whether the software keeps it.',
+
+    'evidence.sealed' =>
+        'Cosign runs with the network shut away: nothing leaves this machine, and no public record is made.',
+
+    'evidence.not-sealed' =>
+        'Cosign is told of no service, so it has nobody to send to; bwrap is not here to shut the network away as well.',
+
+    'evidence.sign-it' =>
+        'Sign it? [y/N] ',
+
+    'evidence.signed' =>
+        'Signed {id}: bundle {bundle} is in {folder}.',
+
     # Closes every verify screen.
     'evidence.never-more' =>
         'A signature says who made a statement; it never says the software keeps the promise.',

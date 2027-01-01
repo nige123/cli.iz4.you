@@ -260,3 +260,7 @@ constant JSON-MOST-BYTES is export = 1024 * 1024;
 #| How deep JSON may nest before the reader stops.  Statements nest five
 #| levels; anything far deeper is built to exhaust a reader.
 constant JSON-MOST-DEPTH is export = 32;
+
+#| The Cosign versions whose signing and checking the tests have seen.  A
+#| Cosign not listed is not used: it may write other bytes, or check less.
+constant COSIGN-TESTED is export = <v3.1.7>;

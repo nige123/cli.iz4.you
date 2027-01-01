@@ -281,6 +281,57 @@ like $out, /'"schema":"iz4-promise-links/1"'/, 'and answers with its document';
 ($rc, $out, $err) = iz4($repo, 'promise', 'links', 'every-occurrence.publisher.example', "--pack={$links-pack}");
 like $out, /'Implemented by' .* 'unchecked' .* 'Relied on by' .* 'declared' .* 'reporting.example'/, 'and shows a person each link with its standing';
 
+# ------------------------------------------------------------ signing, with Cosign
+
+#| Where Cosign is, when it is here: the signing tests need the real tool,
+#| and skip without it (CI installs the pinned version).
+sub the-cosign-here(--> Str) {
+    return %*ENV<IZ4_COSIGN> if %*ENV<IZ4_COSIGN>;
+    (%*ENV<PATH> // '').split(':').map({ .IO.add('cosign') }).first({ .f && .x }).?Str // Str;
+}
+
+with the-cosign-here() -> $cosign {
+    subtest 'a promise signed on this machine, and checked against the key the owner trusts' => {
+        my %env = IZ4_COSIGN => $cosign, COSIGN_PASSWORD => 'a test only';
+        my $keys = temp-dir;
+        run $cosign, 'generate-key-pair', '--output-key-prefix', 'owner', :cwd($keys.Str), :out, :err, :env(%( PATH => '/usr/bin:/bin', HOME => $keys.Str, |%env ));
+        ok $keys.add('owner.key').f, 'a throwaway key for the test';
+        $keys.add('trust.json').spurt(exact-json(ordered('schema' => 'iz4-trust/1',
+            'keys' => [ordered('name' => 'owner', 'key' => 'owner.pub', 'may' => ['promise/v1'], 'authorities' => ['shop.example.com'])])));
+
+        $repo.add('IZ4').spurt($repo.add('IZ4').slurp.subst(/\n+$/, "\n"));
+        my $ = g('commit', '-q', '-am', 'tidy');   # nothing to commit is fine: the file only needs to match its commit
+        my $rev  = strict-json(iz4($repo, 'promise', 'inspect', 'charged-once', '--json')[1].trim.encode)<promise_ref><revision>;
+        my $pack = $repo.add('evidence');
+
+        my ($rc, $out, $err) = iz4($repo, 'promise', 'sign', 'charged-once', '--revision=stale', "--key={$keys.add('owner.key')}", '--yes', :%env);
+        isnt $rc, 0, 'I01: a signature for words that have since changed is refused';
+        nok $pack.e, 'and nothing is written';
+
+        ($rc, $out, $err) = iz4($repo, 'promise', 'sign', 'charged-once', "--revision=$rev", "--key={$keys.add('owner.key')}", :%env);
+        isnt $rc, 0, 'without a terminal or --yes, nothing is signed: a person says yes';
+
+        ($rc, $out, $err) = iz4($repo, 'promise', 'sign', 'charged-once', "--revision=$rev", "--key={$keys.add('owner.key')}", '--yes', :%env);
+        is $rc, 0, 'signed' or diag $err;
+        like $out, /'about to declare' .* 'approves no change' .* 'Signed charged-once.shop.example.com'/, 'it says what it declares, and what it does not';
+
+        ($rc, $out, $err) = iz4($repo, 'evidence', 'verify', 'evidence', "--trust={$keys.add('trust.json')}", '--json', :%env);
+        is $rc, 0, 'the pack verifies against the key the owner trusts' or diag $out ~ $err;
+        like $out, /'"status":"verified"'/, 'verified';
+
+        ($rc, $out, $err) = iz4($repo, 'evidence', 'verify', 'evidence', '--json', :%env);
+        is $rc, 4, 'without the trust file the same signature is unavailable';
+
+        $keys.add('other.json').spurt($keys.add('trust.json').slurp.subst('shop.example.com', 'elsewhere.example'));
+        ($rc, $out, $err) = iz4($repo, 'evidence', 'verify', 'evidence', "--trust={$keys.add('other.json')}", '--json', :%env);
+        is $rc, 4, 'a key trusted for another authority does not speak for this one';
+
+        ($rc, $out, $err) = iz4($repo, 'promise', 'sign', 'charged-once', "--revision=$rev", "--key={$keys.add('owner.key')}", '--yes', :%env);
+        is $pack.add('manifest.json').slurp.comb('bundle_sha256').elems, 2, 'signing again adds a second bundle: one signature, one bundle';
+    }
+}
+else { skip 'Cosign is not here: signing is not tested', 1 }
+
 # ------------------------------------------------------------ published schemas
 
 for published-schemas() -> (:key($name), :value($schema)) {

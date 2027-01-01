@@ -11,8 +11,9 @@ sent anywhere. This is the local half of the IZ4 exchange contract
 ```sh
 iz4 promise inspect charged-once --json
 iz4 promise statement charged-once --revision iz4-invariant/5:… > statement.json
-iz4 evidence verify evidence --json
-iz4 promise links charged-once --pack evidence
+iz4 promise sign charged-once --revision iz4-invariant/5:… --key owner.key
+iz4 evidence verify evidence --trust trust.json
+iz4 promise links charged-once --pack evidence --trust trust.json
 ```
 
 - `promise inspect` prints the PromiseRef (`iz4-promise-ref/1`).
@@ -30,11 +31,18 @@ iz4 promise links charged-once --pack evidence
   with a `promise/v1` predicate, unsigned. The revision you reviewed is
   given back and checked again. If the words changed since, or the file
   has changes no commit holds, nothing is written.
+- `promise sign` shows what it is about to declare, asks for your yes
+  (or takes `--yes`), and signs the same statement with your Cosign key
+  into a local pack (`evidence/` unless `--out` says otherwise). The
+  pack holds the bundle, and the file's bytes it is about. Cosign is
+  told of no service, and runs with the network shut away where `bwrap`
+  is on the machine: nothing leaves, and no public record is made.
 - `evidence verify` reads an `iz4-exchange/1` folder as untrusted. It
   checks the layout, the sizes, every digest from the bytes, the DSSE
   envelope and each statement against its schema. It exits 0 when every
   signature checked, 4 when not every one could be, and 3 when anything
-  is refused.
+  is refused. With `--trust`, each signature is checked by Cosign
+  against the keys you trust for that kind of statement.
 
 - `promise links` says what implements a promise and who relies on it,
   as a pack shows. Only claims about the promise's whole PromiseRef
@@ -52,6 +60,31 @@ iz4 promise links charged-once --pack evidence
     `local_subset` passes only once a person has judged it;
   - `broken`: a reliance on an implementation the pack does not hold;
   - `withdrawn`: its maker took it back. It stays listed.
+
+## The trust file
+
+The keys you trust, and for what. It is yours: nothing in a pack adds to
+it.
+
+```json
+{
+  "schema": "iz4-trust/1",
+  "keys": [
+    { "name": "owner", "key": "owner.pub", "may": ["promise/v1"], "authorities": ["shop.example.com"] },
+    { "name": "ci",    "key": "ci.pub",    "may": ["verification/v1"] }
+  ]
+}
+```
+
+- `key` is a Cosign public key, beside the trust file.
+- `may` lists the predicates the key may sign; a foreign predicate is
+  named by its full type.
+- `authorities`, when given, are the only authorities it may declare
+  promises for.
+
+A valid signature from a key that may not say a thing is left
+unavailable: it is never counted. Only Cosign v3.1.7 is used, the
+version the tests have seen.
 
 ## What a signature does not say
 
@@ -73,14 +106,13 @@ A signature iz4 could not check against a key the person trusts is
 | "nearest-file resolution, inherited protections" | nearest file; an IZ4 stands alone, with no inheritance (owner ruling, 2026-12-08) | the profile says so; nothing is inherited |
 | owner approval | `iz4 approve`, signed with the owner's SSH key, kept under `refs/iz4/approvals` | unchanged; a Sigstore signature never stands in for it |
 | report to the register | `iz4-report/2`: counts, digests and outcomes only | unchanged; packs are local files |
-| the proposed commands | `iz4 promise inspect`, `iz4 promise statement`, `iz4 evidence verify` | in, with `promise links`; `promise sign`, `evidence import`, `promise impact` and `evidence preview` are not yet |
+| the proposed commands | `iz4 promise inspect`, `iz4 promise statement`, `iz4 evidence verify` | in, with `promise sign` and `promise links`; `evidence import`, `promise impact` and `evidence preview` are not yet |
 
 ## What is not done yet
 
-- Signing and checking signatures. The brief asks for a pinned Cosign
-  adapter. No Cosign or Sigstore client is installed on the machine that
-  built this. Until one is, `evidence verify` reports every signature as
-  unavailable.
+- Limits on what a key may claim beyond its predicates: which software
+  an implementer's key speaks for, which consumer a reliance key speaks
+  for.
 - Which checks a project requires. Today a link passes when every check
   its newest report names passed; a project policy naming the checks it
   requires is next.
