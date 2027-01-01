@@ -1,0 +1,187 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
+# Signed evidence about promises, on this machine: the exact reference to
+# a promise, the exact bytes of a statement, and an evidence pack checked
+# as untrusted.  Nothing here signs or checks a signature: a pack without
+# a trusted key is never called verified.
+use lib $?FILE.IO.parent.add('lib').Str;
+use Test;
+use IZ4Test;
+use IZ4;
+use IZ4::Intent::Document;
+use IZ4::Evidence::JSON;
+use IZ4::Evidence::Base64;
+use IZ4::Evidence::PromiseRef;
+use IZ4::Evidence::Statement;
+use IZ4::Evidence::Predicates;
+use IZ4::Evidence::Pack;
+use IZ4::Evidence::Schemas;
+
+%*ENV<IZ4_AGENT_CMD> = 'false';
+
+# ------------------------------------------------------------ the shared byte test
+
+#| The brief's synthetic, unsigned transport fixture (Appendix A4).
+sub a4-statement(--> Ordered) {
+    my $ref = ordered('authority' => 'publisher.example', 'invariant_id' => 'every-occurrence.publisher.example',
+                      'revision' => 'fixture-r1', 'document_sha256' => sha256-text("fixture-doc\n"),
+                      'foundation' => 'fixture-f1', 'profile' => 'fixture-only');
+    implementation-statement($ref, subject-name => 'provider', subject-sha256 => sha256-text("fixture-raku\n"),
+        software => 'publisher.example/batch-orders', revision => 'fixture-commit', target => 'raku-fixture',
+        release-sha256 => sha256-text("fixture-release\n"));
+}
+
+is sha256-of(exact-bytes(a4-statement())), '35607404ec3aec292507e0f60ca8475042913246bb21519a1273750a6ec047a1',
+    'the shared byte test: the same statement digest as the other side of the contract';
+ok !exact-bytes(a4-statement()).decode.ends-with("\n"), 'no final newline';
+
+is exact-json(ordered('q' => "a \"b\" \\ \n\t\x[1] é")), "\{\n  \"q\": \"a \\\"b\\\" \\\\ \\n\\t\\u0001 é\"\n}",
+    'strings are escaped as JSON.stringify escapes them, and other characters are left as they are';
+
+# ------------------------------------------------------------ strict reading
+
+for '{"a":1,"a":2}' => 'appears twice', '[1] x' => 'text after', '{"a":01}' => 'expected', '[' x 40 ~ ']' x 40 => 'deeper',
+    '"\ud800"' => 'surrogate', "\x[FEFF][]" => 'byte-order', '{a:1}' => 'key must be' -> (:key($text), :value($why)) {
+    throws-like { strict-json($text.encode) }, X::IZ4::JSON, message => /$why/, "strict JSON refuses: $why";
+}
+is-deeply strict-json('{"b":[true,null,-1.5e2],"a":"\u00e9"}'.encode), %( a => 'é', b => [True, Any, -150e0] ), 'and reads the rest';
+
+is to-base64('foob'.encode), 'Zm9vYg==', 'base64 pads';
+is from-base64('Zm9vYg==').decode, 'foob', 'and decodes';
+nok from-base64('Zh==').defined, 'a second spelling of the same bytes is refused';
+nok from-base64('Zm9v!').defined, 'so is a character outside the alphabet';
+
+# ------------------------------------------------------------ predicates
+
+is predicate-problem('withdrawal/v1', %( reason_code => 'superseded', effective_at => '2027-01-01T00:00:00Z' )), '', 'a well-formed withdrawal';
+like predicate-problem('withdrawal/v1', %( reason_code => 'x', effective_at => '2027-01-01T00:00:00Z', waiver => True )),
+    /'no field' .* 'waiver'/, 'a field the predicate does not list is refused';
+like predicate-problem('withdrawal/v1', %( reason_code => 'x', effective_at => 'yesterday' )), /'UTC time'/, 'times are UTC RFC 3339';
+my %verification = claim_sha256 => 'a' x 64, run_id => 'r1', finished_at => '2027-01-01T00:00:00Z', suite_sha256 => 'b' x 64,
+                   environment_sha256 => 'c' x 64, report_sha256 => 'd' x 64, limitations => [],
+                   checks => [%( id => 'every-occurrence', outcome => 'passed' ), %( id => 'every-occurrence', outcome => 'passed' )];
+like predicate-problem('verification/v1', %verification), /'appears twice'/, 'a check reported twice is refused';
+%verification<checks> = [%( id => 'x', outcome => 'green' )];
+like predicate-problem('verification/v1', %verification), /'outcome'/, 'an outcome must be passed, failed, skipped or error';
+like predicate-problem('reliance/v1', %( mapping => 'close-enough' )), /'needs'/, 'reliance needs every field';
+
+# ------------------------------------------------------------ a project's promise
+
+my $repo = temp-dir;
+my sub g(*@a) { run 'git', |@a, :cwd($repo), :out, :err }
+minimal-iz4(dir => $repo, domain => 'shop.example.com', extra => "\n" ~ card('charged-once.shop.example.com', 'A charge is taken once.'));
+g('init', '-q'); g('config', 'user.email', 't@t'); g('config', 'user.name', 'T'); g('add', 'IZ4'); g('commit', '-q', '-m', 'IZ4');
+
+my ($rc, $out, $err) = iz4($repo, 'promise', 'inspect', 'charged-once', '--json');
+is $rc, 0, 'promise inspect answers';
+my %ref = strict-json($out.trim.encode)<promise_ref>;
+is %ref<authority>, 'shop.example.com', 'authority is the file\'s namespace';
+is %ref<invariant_id>, 'charged-once.shop.example.com', 'the full name';
+is %ref<revision>, 'iz4-invariant/5:' ~ invariant-digest('charged-once.shop.example.com', 'A charge is taken once.', 'People relying on it.', when => 'the software runs'),
+    'the revision is the digest of its exact words, named for its rule';
+is %ref<document_sha256>, sha256-hex($repo.add('IZ4')), 'the document is the file\'s exact bytes';
+is %ref<foundation>, 'iz4.you/foundation sha256:' ~ FOUNDATION-CARD-DIGEST, 'the foundation by its pinned digest';
+is promise-ref-problem(%ref), '', 'a PromiseRef iz4 writes is one iz4 reads';
+like $out, /'"authority_checked":false'/, 'and it says the authority was not checked';
+
+($rc, $out, $err) = iz4($repo, 'promise', 'inspect', 'humans-first.iz4.you');
+isnt $rc, 0, 'the foundation is not a project\'s promise to declare';
+
+($rc, $out, $err) = iz4($repo, 'promise', 'statement', 'charged-once', "--revision={%ref<revision>}");
+is $rc, 0, 'the statement for the reviewed revision';
+my %statement = strict-json($out.encode);
+is %statement<predicateType>, 'https://iz4.you/attestations/promise/v1', 'is a promise/v1 statement';
+is %statement<subject>[0]<digest><sha256>, %ref<document_sha256>, 'about the file\'s exact bytes';
+is-deeply %statement<predicate>, %( promise => %ref ), 'declaring that one promise, and nothing else';
+
+# I01: the file changes between the review and the statement
+$repo.add('IZ4').spurt($repo.add('IZ4').slurp.subst('A charge is taken once.', 'A charge is taken once or twice.'));
+g('commit', '-q', '-am', 'weaker');
+($rc, $out, $err) = iz4($repo, 'promise', 'statement', 'charged-once', "--revision={%ref<revision>}");
+isnt $rc, 0, 'a statement for words that have since changed is refused';
+like $err, /'has changed since'/, 'and the person is told to read it again';
+is $out, '', 'and nothing is written';
+
+$repo.add('IZ4').spurt($repo.add('IZ4').slurp ~ "\n");
+my $now = strict-json(iz4($repo, 'promise', 'inspect', 'charged-once', '--json')[1].trim.encode)<promise_ref><revision>;
+($rc, $out, $err) = iz4($repo, 'promise', 'statement', 'charged-once', "--revision=$now");
+like $err, /'no commit holds'/, 'a statement is only for words a commit holds';
+
+# ------------------------------------------------------------ packs
+
+#| A pack of statements, each in a bundle whose signature is a stand-in:
+#| the checks here are of shape and digests, never of signatures.
+sub pack-of(*@statements, Int :$signatures = 1, :@objects --> IO::Path) {
+    my $dir = temp-dir;
+    mkdir $dir.add('bundles');
+    mkdir $dir.add('objects');
+    my @entries;
+    for @statements -> $s {
+        my $payload = $s ~~ Blob ?? $s !! exact-bytes($s);
+        my $bundle  = exact-bytes(ordered('mediaType' => 'application/vnd.dev.sigstore.bundle.v0.3+json',
+            'verificationMaterial' => ordered('publicKey' => ordered('hint' => 'test')),
+            'dsseEnvelope' => ordered('payload' => to-base64($payload), 'payloadType' => 'application/vnd.in-toto+json',
+                                      'signatures' => (ordered('sig' => to-base64('not a signature'.encode)) xx $signatures).Array)));
+        my $name = sha256-of($bundle);
+        $dir.add('bundles').add("$name.json").spurt($bundle);
+        @entries.push: ordered('bundle_sha256' => $name, 'statement_sha256' => sha256-of($payload));
+    }
+    my @digests;
+    for @objects -> $bytes { my $d = sha256-of($bytes); $dir.add('objects').add($d).spurt($bytes); @digests.push($d) }
+    $dir.add('manifest.json').spurt(exact-bytes(ordered('schema' => 'iz4-exchange/1',
+        'bundles' => @entries.sort(*.Hash<bundle_sha256>).Array, 'objects' => @digests.sort.Array)));
+    $dir;
+}
+
+my %r = check-pack(pack-of(a4-statement(), objects => ["fixture-raku\n".encode]));
+is %r<status>, 'unverified', 'the shared fixture is well formed, and never verified: nothing signed it';
+is %r<bundles>[0]<reasons>, ['NO_VERIFIER'], 'it says why';
+is %r<bundles>[0]<status>, 'unavailable', 'its signature is unavailable, not valid';
+
+%r = check-pack(pack-of(a4-statement()), signature-check => -> $, $, $ { 'unavailable' });
+is %r<bundles>[0]<reasons>, ['UNKNOWN_KEY'], 'a key nobody here trusts leaves the signature unavailable';
+%r = check-pack(pack-of(a4-statement()), signature-check => -> $, $, $ { 'valid' });
+is %r<status>, 'verified', 'only a signature checked against a trusted key makes it verified';
+is check-pack(pack-of(a4-statement()), signature-check => -> $, $, $ { 'BAD_SIGNATURE' })<status>, 'rejected', 'a signature that fails is a rejection';
+
+my $tampered = pack-of(a4-statement());
+my $bundle = $tampered.add('bundles').dir.head;
+$bundle.spurt($bundle.slurp ~ ' ');
+is check-pack($tampered)<bundles>[0]<reasons>, ['DIGEST_MISMATCH'], 'a bundle that is not the bytes its name says is refused';
+
+is check-pack(pack-of(a4-statement(), signatures => 2))<bundles>[0]<reasons>, ['MALFORMED'], 'one signature a bundle';
+
+my $twice = exact-bytes(a4-statement()).decode.subst('"predicateType"', '"_type": "x",' ~ "\n" ~ '  "predicateType"').encode;
+is check-pack(pack-of($twice))<bundles>[0]<reasons>, ['MALFORMED'], 'a statement with a key twice is refused';
+
+my $unknown = exact-bytes(a4-statement()).decode.subst('attestations/implementation/v1', 'attestations/endorsement/v1').encode;
+is check-pack(pack-of($unknown))<bundles>[0]<reasons>, ['UNKNOWN_PREDICATE'], 'a predicate iz4 does not know is refused';
+
+my $extra = pack-of(a4-statement());
+$extra.add('notes.txt').spurt('hello');
+is check-pack($extra)<reasons>, ['UNEXPECTED_FILE'], 'a file the contract does not name is refused';
+
+my $linked = pack-of(a4-statement());
+symlink($repo.add('IZ4').Str, $linked.add('objects').add('a' x 64).Str);
+is check-pack($linked)<reasons>, ['LINK'], 'a link is refused, wherever it points';
+
+my $unsorted = pack-of(a4-statement(), a4-statement().&{ ordered(|.pairs.map({ .key eq 'predicate' ?? (.key => ordered(|.value.pairs.grep(*.key ne 'release_sha256'))) !! $_ })) });
+my $m = $unsorted.add('manifest.json');
+$m.spurt($m.slurp.subst(/ ('"bundle_sha256": "' <xdigit>+ '"' .*? '}') (.*?) ('{' .*? '}') /, { "$2$1" }));
+is check-pack($unsorted)<reasons>, ['MALFORMED'], 'a manifest out of order is refused: one pack, one manifest';
+
+my $missing = pack-of(a4-statement(), objects => ["fixture-raku\n".encode]);
+$missing.add('objects').dir.head.unlink;
+is check-pack($missing)<status>, 'rejected', 'an object the manifest lists and the pack lacks is a rejection';
+
+($rc, $out, $err) = iz4($repo, 'evidence', 'verify', pack-of(a4-statement()).Str, '--json');
+is $rc, 4, 'evidence verify exits 4 while a signature is unchecked';
+like $out, /'"offline":true' .* '"status":"unverified"'/, 'and says so, offline';
+
+# ------------------------------------------------------------ published schemas
+
+for published-schemas() -> (:key($name), :value($schema)) {
+    my $file = $?FILE.IO.parent.parent.add('schemas').add('attestations').add($name);
+    is ($file.f ?? $file.slurp !! ''), exact-json($schema) ~ "\n", "schemas/attestations/$name is what the checks enforce (tools/attestation-schemas writes it)";
+}
+
+done-testing;

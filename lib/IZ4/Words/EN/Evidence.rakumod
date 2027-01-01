@@ -1,0 +1,52 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
+unit module IZ4::Words::EN::Evidence;
+
+# What iz4 says under the key 'evidence.…', in English: naming a promise
+# exactly, writing its statement, checking an evidence pack.  A name in
+# braces is a slot the code fills.
+
+my %in-english =
+
+    # Under a PromiseRef: the authority is the file's own word for itself.
+    'evidence.authority-not-checked' =>
+        'authority is what the file says ({authority}); iz4 has not checked who owns it.',
+
+    # A foundation name given to inspect or statement.
+    'evidence.foundation-is-not-yours' =>
+        '{which} is part of the foundation, the same in every IZ4: it is not a project\'s own promise to declare',
+
+    'evidence.statement-needs-revision' =>
+        'say which wording you reviewed: --revision, as iz4 promise inspect shows it',
+
+    # The promise's words changed between the review and the statement.
+    'evidence.revision-moved' =>
+        '{id} has changed since {given}: it is now {now}. Read it again with iz4 promise inspect, then ask for the statement of what you read.',
+
+    'evidence.uncommitted' =>
+        '{file} has changes no commit holds: commit it first, so the statement declares words a revision really has',
+
+    'evidence.statement-written' =>
+        'The statement is in {file} (sha256 {sha256}). It is not signed.',
+
+    'evidence.nothing-left' =>
+        'Nothing has left this machine.',
+
+    'evidence.verdict.verified' =>
+        'Every bundle is well formed and signed by a key you trust.',
+
+    'evidence.verdict.unverified' =>
+        'Every bundle is well formed, but not every signature could be checked: an unchecked signature says nothing about who signed.',
+
+    'evidence.verdict.rejected' =>
+        'The pack is refused: {reasons}. Nothing in it counts until it is fixed.',
+
+    'evidence.verdict.empty' =>
+        'The pack holds no bundles: it establishes nothing.',
+
+    # Closes every verify screen.
+    'evidence.never-more' =>
+        'A signature says who made a statement; it never says the software keeps the promise.',
+
+;
+
+sub evidence-in-english(--> Hash) is export { %in-english }

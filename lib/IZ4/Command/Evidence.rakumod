@@ -1,0 +1,134 @@
+# Copyright Nige Ltd. Author: Nigel Hamilton.
+# Signed evidence about promises, on this machine: name a promise exactly
+# (promise inspect), write the statement an owner would sign for it
+# (promise statement), and check an evidence pack (evidence verify).
+# Nothing here uses the network or sends anything anywhere: what leaves
+# the machine is a separate, deliberate step.
+unit module IZ4::Command::Evidence;
+
+use IZ4;
+use IZ4::Git;
+use IZ4::Intent::Document;
+use IZ4::Evidence::JSON;
+use IZ4::Evidence::PromiseRef;
+use IZ4::Evidence::Statement;
+use IZ4::Evidence::Pack;
+use IZ4::Register;
+use IZ4::CLI::Talk;
+use IZ4::CLI::Naming;
+use IZ4::Words;
+
+# ------------------------------------------------------------ inspect
+
+#| The exact reference to one of the project's own promises.
+sub promise-inspect-command(Str $which, Str :$file, Bool :$json = False --> Int) is export {
+    my ($path, $doc, $promise) = the-promise($which, $file);
+    my $ref = promise-ref($path, $doc, $promise);
+    my %document = schema => 'iz4-promise-ref/1', promise_ref => $ref.Hash, stage => stage-of($promise.change // ""),
+                   authority_checked => False, file => $path.Str;
+    return print-json(%document) if $json;
+    answer('promise inspect', $promise.id,
+        ref-rows($ref),
+        [phrase('evidence.authority-not-checked', authority => $doc.namespace)],
+        [next-line("iz4 promise statement {$promise.id} --revision {$ref.Hash<revision>}")]);
+    0;
+}
+
+sub ref-rows(Ordered $ref --> List) {
+    $ref.pairs.map({ sprintf('  %-16s %s', .key, .value) }).List;
+}
+
+
+#| The file, the document and the promise a person named.  A foundation
+#| name is refused: the foundation is the same in every IZ4, not a
+#| project's own promise to declare.
+sub the-promise(Str $which, Str $file --> List) {
+    my $path = resolve-target($file);
+    user-error(phrase('evidence.foundation-is-not-yours', which => $which)) if is-foundation-id($which);
+    my $doc = check-doc($path);
+    ($path, $doc, pick-invariant($doc, $which));
+}
+
+sub print-json(%document --> Int) { say json-encode(%document); 0 }
+
+# ------------------------------------------------------------ statement
+
+#| The exact bytes of the promise/v1 statement an owner would sign, to
+#| standard output or a file.  The revision the person reviewed is given
+#| back and checked again: if the words changed since, nothing is written.
+sub promise-statement-command(Str $which, Str :$revision, Str :$out, Str :$file --> Int) is export {
+    user-error(phrase('evidence.statement-needs-revision')) without $revision;
+    my ($path, $doc, $promise) = the-promise($which, $file);
+    my $ref = promise-ref($path, $doc, $promise);
+    user-error(phrase('evidence.revision-moved', id => $promise.id, given => $revision, now => $ref.Hash<revision>))
+        unless $ref.Hash<revision> eq $revision;
+    user-error(phrase('evidence.uncommitted', file => $path.basename)) unless is-committed($path);
+
+    my $bytes = exact-bytes(promise-statement($ref));
+    return write-statement($bytes, $out.IO) if $out.defined;
+    $*OUT.write($bytes);
+    0;
+}
+
+#| The file is exactly as its last commit holds it, so the statement
+#| declares words a revision of the project really has.
+sub is-committed(IO::Path $path --> Bool) {
+    my ($rc, $out, $) = git($path, 'status', '--porcelain', '--', $path.basename);
+    $rc == 0 && $out.trim eq '';
+}
+
+sub write-statement(Blob $bytes, IO::Path $out --> Int) {
+    $out.spurt($bytes);
+    answer('promise statement', $out.Str,
+        [phrase('evidence.statement-written', file => $out.Str, sha256 => sha256-of($bytes))],
+        [phrase('evidence.nothing-left')]);
+    0;
+}
+
+# ------------------------------------------------------------ verify
+
+#| What an evidence pack establishes, checked here with nothing fetched.
+#| Exit 0 when every signature checked, 4 while any could not be, 3 when
+#| the pack or a bundle in it is refused.
+sub evidence-verify-command(Str $dir, Bool :$json = False --> Int) is export {
+    my %result = check-pack($dir.IO);
+    %result<schema>  = 'iz4-evidence-verify/1';
+    %result<offline> = True;
+    my $code = exit-code-of(%result<status>);
+    print-json(%result) if $json;
+    show-verdict($dir, %result) unless $json;
+    $code;
+}
+
+sub exit-code-of(Str $status --> Int) {
+    given $status {
+        when 'verified' { 0 }
+        when 'rejected' { 3 }
+        default         { 4 }
+    }
+}
+
+sub show-verdict(Str $dir, %result) {
+    my @rows = %result<bundles>.map({ sprintf('  %-11s %s  %s', .<status>, .<statement_sha256>.substr(0, 12), short-type(.<predicate_type>)) });
+    answer('evidence verify', $dir,
+        [verdict-words(%result)],
+        @rows,
+        [phrase('evidence.never-more')]);
+}
+
+sub verdict-words(%result --> Str) {
+    given %result<status> {
+        when 'verified'   { phrase('evidence.verdict.verified') }
+        when 'unverified' { phrase('evidence.verdict.unverified') }
+        when 'rejected'   { phrase('evidence.verdict.rejected', reasons => rejection-reasons(%result)) }
+        default           { phrase('evidence.verdict.empty') }
+    }
+}
+
+#| Why a pack was refused: its own reasons, or those of the bundles in it.
+sub rejection-reasons(%result --> Str) {
+    my @reasons = |%result<reasons>, |%result<bundles>.grep(*<status> eq 'rejected').map(|*<reasons>);
+    @reasons.unique.join(', ');
+}
+
+sub short-type(Str $type --> Str) { predicate-short($type) // $type }

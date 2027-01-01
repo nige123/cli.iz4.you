@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://iz4.you/schemas/attestations/withdrawal-v1.schema.json",
+  "title": "https://iz4.you/attestations/withdrawal/v1",
+  "description": "The predicate of an in-toto Statement v1 of this type.",
+  "type": "object",
+  "required": [
+    "effective_at",
+    "reason_code"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "effective_at": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$"
+    },
+    "reason_code": {
+      "type": "string",
+      "minLength": 1
+    },
+    "replacement_statement_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  }
+}

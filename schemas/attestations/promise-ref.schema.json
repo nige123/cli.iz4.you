@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://iz4.you/schemas/attestations/promise-ref.schema.json",
+  "title": "PromiseRef",
+  "description": "The six strings that name one promise exactly.",
+  "type": "object",
+  "required": [
+    "authority",
+    "invariant_id",
+    "revision",
+    "document_sha256",
+    "foundation",
+    "profile"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "authority": {
+      "type": "string",
+      "minLength": 1
+    },
+    "invariant_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "revision": {
+      "type": "string",
+      "minLength": 1
+    },
+    "document_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "foundation": {
+      "type": "string",
+      "minLength": 1
+    },
+    "profile": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

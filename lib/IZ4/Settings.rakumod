@@ -241,3 +241,22 @@ constant DEMO-SCENE-SECS is export = 6;
 #| sentences byte for byte, so they are said in English whatever language
 #| the person at the terminal speaks.
 constant WORDS-PROGRAMS-READ is export = <gate machine>;
+
+# ------------------------------------------------------------ evidence packs
+
+#| An evidence pack is untrusted until it is checked, so it is measured
+#| before anything in it is read: a pack past these limits is refused whole.
+#| Big enough for a project's statements and bundles; far too small to
+#| hold a repository.
+constant PACK-MOST-BYTES is export = 16 * 1024 * 1024;
+
+#| The most bundles, and the most objects, one manifest may list.
+constant PACK-MOST-ENTRIES is export = 1000;
+
+#| The largest single JSON document read from a pack: a bundle or the
+#| manifest.  A Sigstore bundle with its certificate chain is a few KB.
+constant JSON-MOST-BYTES is export = 1024 * 1024;
+
+#| How deep JSON may nest before the reader stops.  Statements nest five
+#| levels; anything far deeper is built to exhaust a reader.
+constant JSON-MOST-DEPTH is export = 32;

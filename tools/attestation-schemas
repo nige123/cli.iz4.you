@@ -1,0 +1,14 @@
+#!/usr/bin/env raku
+# Copyright Nige Ltd. Author: Nigel Hamilton.
+# Write schemas/attestations/ from the tables iz4 checks evidence by.  Run
+# it after changing lib/IZ4/Evidence/Predicates.rakumod; t/34 fails until
+# the files match.
+use lib $?FILE.IO.parent.parent.add('lib').Str;
+use IZ4::Evidence::JSON;
+use IZ4::Evidence::Schemas;
+
+my $dir = $?FILE.IO.parent.parent.add('schemas').add('attestations');
+for published-schemas() -> (:key($name), :value($schema)) {
+    $dir.add($name).spurt(exact-json($schema) ~ "\n");
+    say "wrote schemas/attestations/$name";
+}

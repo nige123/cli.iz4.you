@@ -33,7 +33,15 @@ Keyed by what someone wants to change, in the words they would use.
 | the section iz4 keeps in CLAUDE.md and AGENTS.md, and the skill | `lib/IZ4/Agents/Integrations.rakumod` | `t/08-agent.rakutest` | |
 | what a driver is answered (`--json` documents, exit codes) | `lib/IZ4/Agents/Machine.rakumod`, called from `lib/IZ4/Command/Machine.rakumod` | `t/15-machine.rakutest` | `docs/drivers.md` |
 | how iz4 finds, installs and calls 321 | `lib/IZ4/Agents/Launcher.rakumod` | `t/13-launcher.rakutest`, `t/16-layering.rakutest` | |
-| what is sent to the register | `lib/IZ4/Register.rakumod` | `t/06-register.rakutest` | the register's report contract |
+| signed evidence about a promise: the PromiseRef, statements, packs, published schemas | `lib/IZ4/Evidence/PromiseRef.rakumod`, `lib/IZ4/Evidence/Statement.rakumod`, `lib/IZ4/Evidence/Predicates.rakumod`, `lib/IZ4/Evidence/Pack.rakumod`; the commands in `lib/IZ4/Command/Evidence.rakumod` | `t/34-evidence.rakutest` | `docs/evidence.md`; `schemas/attestations/` (run `tools/attestation-schemas`); the SRCPANS exchange contract |
+| what is sent to the register | `lib/IZ4/Evidence/Base64.rakumod` | strict base64, as a DSSE envelope carries its payload |
+| `lib/IZ4/Evidence/JSON.rakumod` | JSON written byte for byte (what a signature covers) and read strictly (what evidence must be) |
+| `lib/IZ4/Evidence/Pack.rakumod` | checking an iz4-exchange/1 evidence pack as untrusted, bundle by bundle |
+| `lib/IZ4/Evidence/Predicates.rakumod` | the fields each neutral predicate must carry, and the check that reads one |
+| `lib/IZ4/Evidence/PromiseRef.rakumod` | the six strings that name one promise exactly |
+| `lib/IZ4/Evidence/Schemas.rakumod` | the predicates and the PromiseRef as JSON Schema, from the same tables |
+| `lib/IZ4/Evidence/Statement.rakumod` | in-toto Statement v1 builders for the neutral predicates |
+| `lib/IZ4/Register.rakumod` | `t/06-register.rakutest` | the register's report contract |
 | how a test is found for an invariant, and the scaffold written for one | `lib/IZ4/Gate/Evidence.rakumod` | `t/12-evidence.rakutest` | |
 | how a change is read against the invariants | `lib/IZ4/Gate/Review.rakumod` | `t/10-review.rakutest` | |
 | how a command asks, tells or refuses | `lib/IZ4/CLI/Talk.rakumod` | `t/29-human-first.rakutest`, `t/04-cli.rakutest` | |
@@ -95,6 +103,7 @@ the full screen.
 | `lib/IZ4/Command/Gate/Words.rakumod` | choosing the gate's sentences; the sentences are in `lib/IZ4/Words/EN/GateScreen.rakumod` |
 | `lib/IZ4/Command/Init.rakumod` | `iz4 init`: the file started in the person's own words |
 | `lib/IZ4/Command/Init/Words.rakumod` | choosing what `iz4 init` says and asks; the sentences are in `lib/IZ4/Words/EN/Init.rakumod` |
+| `lib/IZ4/Command/Evidence.rakumod` | `iz4 promise inspect`, `iz4 promise statement` and `iz4 evidence verify`: signed evidence, on this machine |
 | `lib/IZ4/Command/Machine.rakumod` | the commands a driver calls: discover, draft, context, check action, check change, verify, hook |
 | `lib/IZ4/Command/Promise.rakumod` | one promise changed: its WHEN, what it protects, established, exploring, withdrawn |
 | `lib/IZ4/Command/Promise/Words.rakumod` | choosing what `when`, `protects`, `establish`, `explore` and `withdraw` say; the sentences are in `lib/IZ4/Words/EN/Promise.rakumod` |
@@ -172,6 +181,7 @@ the full screen.
 | `lib/IZ4/Words/EN/Machine.rakumod` | the sentences of `lib/IZ4/Agents/Machine/Words.rakumod`, in English, under the key `machine.` |
 | `lib/IZ4/Words/EN/Promise.rakumod` | the sentences of `lib/IZ4/Command/Promise/Words.rakumod`, in English, under the key `promise.` |
 | `lib/IZ4/Words/EN/Read.rakumod` | the sentences of `lib/IZ4/Command/Read/Words.rakumod`, in English, under the key `read.` |
+| `lib/IZ4/Words/EN/Evidence.rakumod` | the sentences of `lib/IZ4/Command/Evidence.rakumod`, in English, under the key `evidence.` |
 | `lib/IZ4/Words/EN/Register.rakumod` | the sentences of `lib/IZ4/Command/Register/Words.rakumod`, in English, under the key `register.` |
 | `lib/IZ4/Words/EN/Review.rakumod` | the sentences of `lib/IZ4/Command/Review/Words.rakumod`, in English, under the key `review.` |
 | `lib/IZ4/Words/EN/Seen.rakumod` | what `iz4 seen` says, in English, under the key `seen.` |
@@ -195,6 +205,7 @@ What reads this repo from outside, and what must not move without telling its re
 - 321 reads iz4's machine forms, never a screen: the `--json` documents (`iz4-check/2`, `iz4-discover/3`, `iz4-context/1`, `iz4-draft/2`, `iz4-gate/3`, `iz4-status/1`) and the `--brief` records. `docs/drivers.md` is the contract and `t/15-machine.rakutest` pins it. A field is added, never renamed or moved.
 - iz4 calls 321 through `lib/IZ4/Agents/Launcher.rakumod` and nowhere else. `t/16-layering.rakutest` holds that, and puts every module in one layer: a new module is added there and to `META6.json`.
 - The register reads the report and the digest: `iz4-report/2` and `iz4-digest/1`, built in `lib/IZ4/Register.rakumod` and `lib/IZ4.rakumod`.
+- The SRCPANS project reads the evidence contract: the PromiseRef from `iz4 promise inspect --json` (`iz4-promise-ref/1`), the statement bytes, `iz4-exchange/1` packs and `schemas/attestations/`. `t/34-evidence.rakutest` pins the shared byte test (statement digest `35607404…47a1`). A field is added only by a new predicate version, agreed with them first.
 - A starter pack's words are the register's. They are changed there first, then copied into `lib/IZ4/Intent/Pack.rakumod`, never reworded here.
 - The foundation's five texts change only by a verified foundation release. `t/05-foundation.rakutest` checks them word for word.
 - `t/invariant-5.rakutest`, `t/invariant-6.rakutest`, `t/invariant-9.rakutest`, `t/invariant-10.rakutest`, `t/invariant-11.rakutest`, `t/invariant-13.rakutest` and `t/invariant-14.rakutest` protect this project's own promises: a change to their assertions needs the owner's yes.

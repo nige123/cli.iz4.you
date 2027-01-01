@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://iz4.you/schemas/attestations/promise-v1.schema.json",
+  "title": "https://iz4.you/attestations/promise/v1",
+  "description": "The predicate of an in-toto Statement v1 of this type.",
+  "type": "object",
+  "required": [
+    "promise"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "promise": {
+      "$ref": "promise-ref.schema.json"
+    },
+    "supersedes_statement_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  }
+}

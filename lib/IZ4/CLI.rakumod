@@ -23,6 +23,7 @@ use IZ4::Command::Upgrade;
 use IZ4::Command::Agents;
 use IZ4::Command::Register;
 use IZ4::Command::Machine;
+use IZ4::Command::Evidence;
 use IZ4::Command::Seen;
 use IZ4::Command::Gate;
 use IZ4::Command::Approve;
@@ -196,6 +197,9 @@ multi MAIN('register', Str :$url, Str :$token, Str :$file,
            Bool :$github = False, Bool :$force = False) {
     attempt { register-command(:$url, :$token, :$file, :$github, :$force) }
 }
+multi MAIN('promise', 'inspect', Str $which, Str :$file, Bool :$json = False) { attempt { promise-inspect-command($which, :$file, :$json) } }
+multi MAIN('promise', 'statement', Str $which, Str :$revision, Str :$out, Str :$file) { attempt { promise-statement-command($which, :$revision, :$out, :$file) } }
+multi MAIN('evidence', 'verify', Str $dir, Bool :$offline = True, Bool :$json = False) { attempt { evidence-verify-command($dir, :$json) } }
 multi MAIN('discover', Bool :$json = False, Str :$dir) { attempt { discover-command(:$json, :$dir) } }
 multi MAIN('draft', 'questions') { attempt { draft-questions-command() } }
 multi MAIN('draft', 'check', Str :$when = '', Str :$always = '', Str :$protects = '', Str :$name, Str :$file) {

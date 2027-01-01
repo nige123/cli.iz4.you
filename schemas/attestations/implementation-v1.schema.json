@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://iz4.you/schemas/attestations/implementation-v1.schema.json",
+  "title": "https://iz4.you/attestations/implementation/v1",
+  "description": "The predicate of an in-toto Statement v1 of this type.",
+  "type": "object",
+  "required": [
+    "promise",
+    "revision",
+    "software",
+    "target"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "promise": {
+      "$ref": "promise-ref.schema.json"
+    },
+    "revision": {
+      "type": "string",
+      "minLength": 1
+    },
+    "software": {
+      "type": "string",
+      "minLength": 1
+    },
+    "target": {
+      "type": "string",
+      "minLength": 1
+    },
+    "release_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "source": {
+      "type": "object",
+      "required": [
+        "repository",
+        "commit",
+        "path",
+        "file_sha256"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "repository": {
+          "type": "string",
+          "minLength": 1
+        },
+        "commit": {
+          "type": "string",
+          "minLength": 1
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "file_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "symbol": {
+          "type": "string",
+          "minLength": 1
+        },
+        "start_line": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "end_line": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    }
+  }
+}

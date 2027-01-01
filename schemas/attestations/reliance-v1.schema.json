@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://iz4.you/schemas/attestations/reliance-v1.schema.json",
+  "title": "https://iz4.you/attestations/reliance/v1",
+  "description": "The predicate of an in-toto Statement v1 of this type.",
+  "type": "object",
+  "required": [
+    "binding_sha256",
+    "consumer",
+    "implementation_statement_sha256",
+    "local_promise",
+    "mapping",
+    "provider_sha256",
+    "required_promise",
+    "revision"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "binding_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "consumer": {
+      "type": "string",
+      "minLength": 1
+    },
+    "implementation_statement_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "local_promise": {
+      "$ref": "promise-ref.schema.json"
+    },
+    "mapping": {
+      "enum": [
+        "exact",
+        "local_stronger",
+        "local_subset",
+        "partial",
+        "related",
+        "incompatible"
+      ]
+    },
+    "provider_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "required_promise": {
+      "$ref": "promise-ref.schema.json"
+    },
+    "revision": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

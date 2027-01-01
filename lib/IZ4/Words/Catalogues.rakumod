@@ -28,6 +28,7 @@ my sub in-english(Str $part) {
         when 'cli'         { require IZ4::Words::EN::CLI <&cli-in-english>; cli-in-english() }
         when 'coach'       { require IZ4::Words::EN::Coach <&coach-in-english>; coach-in-english() }
         when 'core'        { require IZ4::Words::EN::Core <&core-in-english>; core-in-english() }
+        when 'evidence'    { require IZ4::Words::EN::Evidence <&evidence-in-english>; evidence-in-english() }
         when 'gate'        { require IZ4::Words::EN::Gate <&gate-in-english>; gate-in-english() }
         when 'gate-review' { require IZ4::Words::EN::GateReview <&gate-review-in-english>; gate-review-in-english() }
         when 'gate-screen' { require IZ4::Words::EN::GateScreen <&gate-screen-in-english>; gate-screen-in-english() }

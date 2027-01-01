@@ -781,6 +781,40 @@ my %in-english =
     'help.help-topics.for-tools-2' =>
         'For tools',
 
+    # Within help-topics: signed evidence about one promise.
+    'help.help-topics.for-tools-promise' =>
+        'For tools',
+
+    'help.help-topics.one-promise-exactly' =>
+        'name one promise exactly, and the statement an owner signs for it',
+
+    'help.help-topics.iz-promise-inspect' =>
+        'iz4 promise inspect NAME [--json]',
+
+    'help.help-topics.iz-promise-statement' =>
+        'iz4 promise statement NAME --revision REVISION [--out FILE]',
+
+    'help.help-topics.promise-statement-more' =>
+        'inspect prints the PromiseRef: authority, name, revision, file digest, foundation and profile. statement writes the exact bytes of an in-toto promise/v1 statement, unsigned, for the revision you reviewed: if the words changed since, it writes nothing. Nothing leaves this machine.',
+
+    'help.help-topics.iz-promise-inspect-example' =>
+        'iz4 promise inspect charged-once --json',
+
+    'help.help-topics.for-tools-evidence' =>
+        'For tools',
+
+    'help.help-topics.check-an-evidence-pack' =>
+        'check an evidence pack here, with nothing fetched',
+
+    'help.help-topics.iz-evidence-verify' =>
+        'iz4 evidence verify FOLDER [--json]',
+
+    'help.help-topics.evidence-verify-more' =>
+        'Reads an iz4-exchange/1 folder as untrusted: every digest worked out again, every statement held to its schema. A signature iz4 cannot check is unavailable, never valid. Exit 0 verified, 4 not every signature checked, 3 refused.',
+
+    'help.help-topics.iz-evidence-verify-example' =>
+        'iz4 evidence verify evidence --json',
+
     # Within help-topics.
     'help.help-topics.the-three-questions-for' =>
         'the three questions for writing a promise, and a check of an answer',
