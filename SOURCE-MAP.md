@@ -110,6 +110,7 @@ the full screen.
 | `lib/IZ4/Command/Init/Words.rakumod` | choosing what `iz4 init` says and asks; the sentences are in `lib/IZ4/Words/EN/Init.rakumod` |
 | `lib/IZ4/Command/Evidence.rakumod` | `iz4 promise inspect`, `iz4 promise statement`, `iz4 promise sign`, `iz4 promise links` and `iz4 evidence verify`: signed evidence, on this machine |
 | `lib/IZ4/Command/Evidence/Preview.rakumod` | `iz4 evidence preview`: what would leave, shown before anything does |
+| `lib/IZ4/Command/Evidence/Send.rakumod` | `iz4 evidence send`: the preview, a person's yes, then each statement sent, private to the workspace |
 | `lib/IZ4/Command/Machine.rakumod` | the commands a driver calls: discover, draft, context, check action, check change, verify, hook |
 | `lib/IZ4/Command/Promise.rakumod` | one promise changed: its WHEN, what it protects, established, exploring, withdrawn |
 | `lib/IZ4/Command/Promise/Words.rakumod` | choosing what `when`, `protects`, `establish`, `explore` and `withdraw` say; the sentences are in `lib/IZ4/Words/EN/Promise.rakumod` |

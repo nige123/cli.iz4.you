@@ -15,6 +15,7 @@
         "IZ4::CLI": "lib/IZ4/CLI.rakumod",
         "IZ4::Command::Evidence": "lib/IZ4/Command/Evidence.rakumod",
         "IZ4::Command::Evidence::Preview": "lib/IZ4/Command/Evidence/Preview.rakumod",
+        "IZ4::Command::Evidence::Send": "lib/IZ4/Command/Evidence/Send.rakumod",
         "IZ4::Evidence::Base64": "lib/IZ4/Evidence/Base64.rakumod",
         "IZ4::Evidence::Cosign": "lib/IZ4/Evidence/Cosign.rakumod",
         "IZ4::Evidence::JSON": "lib/IZ4/Evidence/JSON.rakumod",

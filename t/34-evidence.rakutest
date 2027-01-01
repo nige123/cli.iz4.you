@@ -364,6 +364,63 @@ like $perr, /'promise, claim, evidence, identity'/, 'with the four it could be';
 ($prc, $pout, $perr) = iz4($repo, 'evidence', 'preview', $preview-pack.Str);
 like $pout, /'Nothing was sent' .* 'holds each statement whole'/, 'on screen it says nothing was sent, and what private means';
 
+# ------------------------------------------------------------ send: after a yes, and only then
+
+# A curl that stands in for the register: it keeps what it was sent and
+# answers with the status the test puts in reply.status.
+my $fake    = temp-dir;
+my $sent    = $fake.add('sent.log');
+my $status  = $fake.add('reply.status');
+$fake.add('curl').spurt: q:to/SH/.subst('__LOG__', $sent.Str, :g).subst('__STATUS__', $status.Str, :g);
+    #!/bin/sh
+    for a; do url="$a"; done
+    cat >> '__LOG__'; echo >> '__LOG__'
+    echo "$url" >> '__LOG__'
+    case "$(cat '__STATUS__')" in
+      403) printf '{"ok":0,"error":"forbidden","message":"this credential may not send signed statements"}\n403';;
+      *)   printf '{"ok":1,"status":"received"}\n%s' "$(cat '__STATUS__')";;
+    esac
+    SH
+$fake.add('curl').chmod(0o755);
+my %send-env = PATH => "$fake:%*ENV<PATH>", XDG_CONFIG_HOME => temp-dir.Str;
+$status.spurt('201');
+
+($prc, $pout, $perr) = iz4($repo, 'evidence', 'send', $preview-pack.Str, '--yes', env => %send-env);
+isnt $prc, 0, 'a project that reports to no register sends nothing';
+like $perr, /'reports to no register'/, 'and says how to connect it';
+
+$repo.add('.iz4-register').spurt("https://iz4.you/api/v1/projects/p9/reports\n");
+($prc, $pout, $perr) = iz4($repo, 'evidence', 'send', $preview-pack.Str, '--yes', env => %send-env);
+like $perr, /'no reporting token'/, 'nor does one without a token';
+
+%send-env<IZ4_REGISTER_TOKEN> = 'a-test-token';
+($prc, $pout, $perr) = iz4($repo, 'evidence', 'send', $preview-pack.Str, env => %send-env);
+isnt $prc, 0, 'without a person or --yes, nothing is sent';
+like $perr, /'needs a person to say yes'/, 'and it says why';
+nok $sent.e, 'not a byte left';
+
+($prc, $pout, $perr) = iz4-talk($repo, "n\n", 'evidence', 'send', $preview-pack.Str, env => %send-env);
+is $prc, 2, 'a person who says no sends nothing';
+like $pout, /'Nothing is sent yet' .* 'private to your workspace' .* 'Send them?' .* 'Nothing was sent'/, 'after seeing what would go';
+nok $sent.e, 'and nothing left';
+
+($prc, $pout, $perr) = iz4($repo, 'evidence', 'send', $preview-pack.Str, '--yes', '--json', env => %send-env);
+is $prc, 0, 'with a yes, the statements are sent' or diag $perr;
+my %s = strict-json($pout.trim.encode);
+is %s<schema>, 'iz4-evidence-send/1', 'the answer has its own schema';
+is-deeply %s<statements>.map(*<outcome>).List, <received received>, 'and each was received' or diag $pout;
+my @urls = $sent.slurp.lines.grep(*.starts-with('http'));
+is-deeply @urls.unique.List, ('https://iz4.you/api/v1/evidence/statements',), 'to the register\'s one address for them';
+ok $sent.slurp.contains('dsseEnvelope'), 'each sent as its bundle';
+nok $sent.slurp.contains('the IZ4 bytes'), 'the files they are about stay here';
+nok $sent.slurp.contains('recipe-release'), 'and so does a kind the register does not take';
+
+$status.spurt('403');
+($prc, $pout, $perr) = iz4($repo, 'evidence', 'send', $preview-pack.Str, '--yes', env => %send-env);
+is $prc, 1, 'a statement the register turns down is a failure';
+like $pout, /'may not send signed statements' .* '2 of 2 statements were not taken'/, 'in the register\'s own words';
+$repo.add('.iz4-register').unlink;
+
 # ------------------------------------------------------------ signing, with Cosign
 
 #| Where Cosign is, when it is here: the signing tests need the real tool,

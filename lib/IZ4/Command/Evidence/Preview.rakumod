@@ -43,7 +43,7 @@ sub show-preview(Str $dir, %preview, @public) {
         [next-words($dir, @public)]);
 }
 
-sub statement-rows(@rows --> List) {
+sub statement-rows(@rows --> List) is export {
     return (phrase('evidence.preview.none'),) unless @rows;
     my $width = @rows.map(*<speaks_for>.chars).max;
     @rows.map({ sprintf("  %-18s %-{$width}s  %s", predicate-short(.<predicate_type>), .<speaks_for>, things-line(.<things>)) }).List;
@@ -53,7 +53,7 @@ sub things-line(%things --> Str) {
     THINGS.grep({ %things{$_}:exists }).map({ "$_ %things{$_}" }).join(', ');
 }
 
-sub stays-here-words(%stays --> Str) {
+sub stays-here-words(%stays --> Str) is export {
     phrase('evidence.preview.stays-here', statements => %stays<statements>.elems, objects => %stays<objects>);
 }
 

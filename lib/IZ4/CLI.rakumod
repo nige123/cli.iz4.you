@@ -25,6 +25,7 @@ use IZ4::Command::Register;
 use IZ4::Command::Machine;
 use IZ4::Command::Evidence;
 use IZ4::Command::Evidence::Preview;
+use IZ4::Command::Evidence::Send;
 use IZ4::Command::Seen;
 use IZ4::Command::Gate;
 use IZ4::Command::Approve;
@@ -203,6 +204,7 @@ multi MAIN('promise', 'statement', Str $which, Str :$revision, Str :$out, Str :$
 multi MAIN('promise', 'links', Str $which, Str :$pack!, Str :$revision, Str :$trust, Str :$file, Bool :$json = False) { attempt { promise-links-command($which, :$pack, :$revision, :$trust, :$file, :$json) } }
 multi MAIN('promise', 'sign', Str $which, Str :$revision, Str :$key, Str :$out = 'evidence', Str :$file, Bool :$yes = False) { attempt { promise-sign-command($which, :$revision, :$key, :$out, :$file, :$yes) } }
 multi MAIN('evidence', 'preview', Str $dir, Str :$public = '', Bool :$json = False) { attempt { evidence-preview-command($dir, :$public, :$json) } }
+multi MAIN('evidence', 'send', Str $dir, Bool :$yes = False, Str :$file, Bool :$json = False) { attempt { evidence-send-command($dir, :$yes, :$file, :$json) } }
 multi MAIN('evidence', 'verify', Str $dir, Str :$trust, Bool :$offline = True, Bool :$json = False) { attempt { evidence-verify-command($dir, :$trust, :$json) } }
 multi MAIN('discover', Bool :$json = False, Str :$dir) { attempt { discover-command(:$json, :$dir) } }
 multi MAIN('draft', 'questions') { attempt { draft-questions-command() } }

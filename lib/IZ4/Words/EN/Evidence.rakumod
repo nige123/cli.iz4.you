@@ -124,6 +124,46 @@ my %in-english =
     'evidence.signed' =>
         'Signed {id}: bundle {bundle} is in {folder}.',
 
+    # iz4 evidence send: the preview, a yes, then each statement sent.
+    'evidence.send.will-send' =>
+        'Nothing is sent yet. {destination} would receive these {count} statements, whole, private to your workspace:',
+
+    'evidence.send.send-them' =>
+        'Send them? [y/N] ',
+
+    'evidence.send.needs-yes' =>
+        'sending needs a person to say yes: run it at a terminal, or give --yes',
+
+    'evidence.send.not-connected' =>
+        'this project reports to no register yet: connect it with iz4 register --url=<reports URL>',
+
+    'evidence.send.no-token' =>
+        'no reporting token for {url}: save one with iz4 register --token=<token>',
+
+    'evidence.send.not-sent' =>
+        'Nothing was sent.',
+
+    'evidence.send.nothing' =>
+        'Nothing in this pack is a kind the register holds, so nothing was sent.',
+
+    'evidence.send.received' =>
+        '  ✓ {kind}  {speaks}  received',
+
+    'evidence.send.again' =>
+        '  ✓ {kind}  {speaks}  held already',
+
+    'evidence.send.refused' =>
+        '  ✗ {kind}  {speaks}  {why}',
+
+    'evidence.send.all-there' =>
+        '✓ All {count} statements are with {destination}, private to your workspace. Received is not accepted: nothing there says a claim is true.',
+
+    'evidence.send.some-refused' =>
+        '{refused} of {count} statements were not taken. The others are with {destination}, private to your workspace.',
+
+    'evidence.send.next-public' =>
+        'A person in your workspace decides, on {destination}, which parts anyone may see.',
+
     # Closes every verify screen.
     'evidence.never-more' =>
         'A signature says who made a statement; it never says the software keeps the promise.',

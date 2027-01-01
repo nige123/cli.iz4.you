@@ -261,6 +261,14 @@ sub json-field(Str $body, Str $name --> Str) is export {
     Nil;
 }
 
+#| Where signed statements go, beside a project's reports URL: the
+#| register's one address for them, whichever project sends.
+sub evidence-statements-url(Str $reports-url --> Str) is export {
+    $reports-url ~~ m{^ (.*) '/projects/' <-[/]>+ '/reports' $}
+        or register-error(phrase('core.no-address-from-the-reports-url', what => 'evidence', url => $reports-url));
+    "$0/evidence/statements";
+}
+
 sub submit-checkpoint(Str $url, Str $token, Str $body --> List) is export {
     submit-report($url, $token, $body);
 }

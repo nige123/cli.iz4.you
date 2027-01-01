@@ -15,6 +15,7 @@ iz4 promise sign charged-once --revision iz4-invariant/5:… --key owner.key
 iz4 evidence verify evidence --trust trust.json
 iz4 promise links charged-once --pack evidence --trust trust.json
 iz4 evidence preview evidence --public=claim
+iz4 evidence send evidence
 ```
 
 - `promise inspect` prints the PromiseRef (`iz4-promise-ref/1`).
@@ -53,6 +54,16 @@ iz4 evidence preview evidence --public=claim
   names it. The register holds a statement whole either way; what stays
   here is what the register does not take: statements of a kind it does
   not hold, and the files the statements are about. It sends nothing.
+
+- `evidence send` is the one step that sends. It shows what the preview
+  shows, asks for a yes (or takes `--yes`), then sends each statement, as
+  its exact bundle, to the register this project reports to, with the
+  project's reporting token. There every statement is private to your
+  workspace; which parts anyone may see is decided on the register, by a
+  person there, never by this command. The register takes statements
+  only from a token a person in the workspace has let send them, and
+  says "received", never "accepted". Exit 0 all received, 1 one or more
+  not taken, 2 you said no.
 
 - `promise links` says what implements a promise and who relies on it,
   as a pack shows. Only claims about the promise's whole PromiseRef
@@ -142,6 +153,6 @@ A signature iz4 could not check against a key the person trusts is
   its newest report names passed; a project policy naming the checks it
   requires is next.
 - The impact of a new revision, and a local index across packs.
-- Sending a pack. The register holds statements privately
-  (register.iz4.you `docs/signed-evidence.md`); no command sends to it
-  yet.
+- Deciding on the register which parts of a statement are public: the
+  register holds that rule (register.iz4.you `docs/signed-evidence.md`),
+  and its page for it comes next.
