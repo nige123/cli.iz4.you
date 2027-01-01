@@ -2,3 +2,13 @@
 .precomp/
 lib/.precomp/
 dist/
+
+# Instructions for coding agents: kept on this machine, not published
+/AGENT.md
+/AGENTS.md
+/CLAUDE.md
+/CLAUDE.local.md
+/.claude/
+/.codex/
+/.agents/
+/*Claude*.md
