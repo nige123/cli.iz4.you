@@ -16,6 +16,7 @@ use IZ4::Evidence::Predicates;
 use IZ4::Evidence::Pack;
 use IZ4::Evidence::Schemas;
 use IZ4::Evidence::Links;
+use IZ4::Evidence::Trust;
 
 %*ENV<IZ4_AGENT_CMD> = 'false';
 
@@ -281,6 +282,56 @@ like $out, /'"schema":"iz4-promise-links/1"'/, 'and answers with its document';
 ($rc, $out, $err) = iz4($repo, 'promise', 'links', 'every-occurrence.publisher.example', "--pack={$links-pack}");
 like $out, /'Implemented by' .* 'unchecked' .* 'Relied on by' .* 'declared' .* 'reporting.example'/, 'and shows a person each link with its standing';
 
+# ------------------------------------------------------------ what a key may say
+
+#| A stand-in for Cosign: every signature is good, made by the key named.
+sub signed-by(Str $name --> Callable) { -> $finding, $, $ { $finding.signer = $name; 'valid' } }
+sub key-for(Str $name, *%may, :$until, Bool :$revoked = False --> TrustedKey) {
+    TrustedKey.new(:$name, key => $*TMPDIR, may => %may.map({ .key => .value.list.Array }).Hash,
+                   until => ($until ?? DateTime.new($until) !! DateTime), :$revoked);
+}
+sub judged(@keys, Str $name, *@statements --> List) {
+    read-pack(pack-of(|@statements), signature-check => signed-by($name), judge-signers => signer-judge-by(@keys))<findings>.List;
+}
+
+my $dispatch-key = key-for('dispatch', implement => ['dispatch.example'], rely => ['dispatch.example'], verify => ['dispatch.example']);
+my $for-recipes  = implementation('recipes.example/anything', 'raku-batch 2');
+my $for-dispatch = implementation('dispatch.example/batch-orders-python', 'python-batch 2');
+
+my @f = judged([$dispatch-key], 'dispatch', $for-recipes);
+is @f[0].status, 'unavailable', 'a dispatch key that signs for recipes.example is not counted';
+is-deeply @f[0].reasons.List, ('SCOPE_NOT_GIVEN',), 'and the reason says its scope does not reach that far';
+is judged([$dispatch-key], 'dispatch', $for-dispatch)[0].status, 'valid', 'the same key, for its own software, counts';
+is judged([$dispatch-key], 'dispatch', implementation('dispatch.example.org/x', 'raku-batch 3'))[0].reasons[0], 'SCOPE_NOT_GIVEN',
+    'dispatch.example does not cover dispatch.example.org';
+is judged([key-for('orders', rely => ['dispatch.example'])], 'orders', $for-dispatch)[0].reasons[0], 'ROLE_NOT_GIVEN',
+    'a key without the implement role cannot claim an implementation';
+is judged([key-for('dispatch', implement => ['dispatch.example'], :revoked)], 'dispatch', $for-dispatch)[0].reasons[0], 'KEY_REVOKED',
+    'a revoked key says nothing';
+is judged([key-for('dispatch', implement => ['dispatch.example'], until => '2020-01-01T00:00:00Z')], 'dispatch', $for-dispatch)[0].reasons[0], 'KEY_EXPIRED',
+    'an expired key says nothing';
+is judged([key-for('dispatch', implement => ['dispatch.example'], until => '2999-01-01T00:00:00Z')], 'dispatch', $for-dispatch)[0].status, 'valid',
+    'a key before its end date counts';
+
+@f = judged([$dispatch-key], 'dispatch', $for-dispatch, report-on($for-dispatch));
+is-deeply @f».status.List, <valid valid>, 'a verification speaks for the software of the claim it reports on';
+@f = judged([$dispatch-key], 'dispatch', report-on($for-dispatch));
+is @f[0].reasons[0], 'CLAIM_NOT_IN_PACK', 'a verification whose claim is not in the pack cannot be judged, so it is not counted';
+@f = judged([$dispatch-key], 'dispatch', $for-recipes, report-on($for-recipes));
+is-deeply @f».reasons».[0].List, <SCOPE_NOT_GIVEN SCOPE_NOT_GIVEN>, 'nor can it report on software outside its scope';
+
+%l = links-of(batching-ref().Hash, judged([$dispatch-key], 'dispatch', $for-recipes, report-on($for-recipes)));
+is standing-of(%l, 'recipes.example/anything'), 'unchecked', 'in the links, a pass signed by a key out of scope is unchecked, never evidenced';
+
+my $trust-dir = temp-dir;
+$trust-dir.add('k.pub').spurt('not read here');
+for ('a list for may'    => ordered('name' => 'k', 'key' => 'k.pub', 'may' => ['implementation/v1']),
+     'an unknown role'   => ordered('name' => 'k', 'key' => 'k.pub', 'may' => ordered('sign' => ['x'])),
+     'a time that is not' => ordered('name' => 'k', 'key' => 'k.pub', 'may' => ordered('rely' => ['x']), 'until' => 'soon')) -> $case {
+    $trust-dir.add('trust.json').spurt(exact-json(ordered('schema' => 'iz4-trust/1', 'keys' => [$case.value])));
+    throws-like { trusted-keys($trust-dir.add('trust.json')) }, X::IZ4::Trust, "a trust file with {$case.key} is refused";
+}
+
 # ------------------------------------------------------------ signing, with Cosign
 
 #| Where Cosign is, when it is here: the signing tests need the real tool,
@@ -297,7 +348,7 @@ with the-cosign-here() -> $cosign {
         run $cosign, 'generate-key-pair', '--output-key-prefix', 'owner', :cwd($keys.Str), :out, :err, :env(%( PATH => '/usr/bin:/bin', HOME => $keys.Str, |%env ));
         ok $keys.add('owner.key').f, 'a throwaway key for the test';
         $keys.add('trust.json').spurt(exact-json(ordered('schema' => 'iz4-trust/1',
-            'keys' => [ordered('name' => 'owner', 'key' => 'owner.pub', 'may' => ['promise/v1'], 'authorities' => ['shop.example.com'])])));
+            'keys' => [ordered('name' => 'owner', 'key' => 'owner.pub', 'may' => ordered('declare' => ['shop.example.com']))])));
 
         $repo.add('IZ4').spurt($repo.add('IZ4').slurp.subst(/\n+$/, "\n"));
         my $ = g('commit', '-q', '-am', 'tidy');   # nothing to commit is fine: the file only needs to match its commit
@@ -325,6 +376,7 @@ with the-cosign-here() -> $cosign {
         $keys.add('other.json').spurt($keys.add('trust.json').slurp.subst('shop.example.com', 'elsewhere.example'));
         ($rc, $out, $err) = iz4($repo, 'evidence', 'verify', 'evidence', "--trust={$keys.add('other.json')}", '--json', :%env);
         is $rc, 4, 'a key trusted for another authority does not speak for this one';
+        like $out, /'SCOPE_NOT_GIVEN'/, 'and Cosign found the signature good: it is the scope that is missing';
 
         ($rc, $out, $err) = iz4($repo, 'promise', 'sign', 'charged-once', "--revision=$rev", "--key={$keys.add('owner.key')}", '--yes', :%env);
         is $pack.add('manifest.json').slurp.comb('bundle_sha256').elems, 2, 'signing again adds a second bundle: one signature, one bundle';

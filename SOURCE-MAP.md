@@ -44,7 +44,7 @@ Keyed by what someone wants to change, in the words they would use.
 | `lib/IZ4/Evidence/PromiseRef.rakumod` | the six strings that name one promise exactly |
 | `lib/IZ4/Evidence/Schemas.rakumod` | the predicates and the PromiseRef as JSON Schema, from the same tables |
 | `lib/IZ4/Evidence/Statement.rakumod` | in-toto Statement v1 builders for the neutral predicates |
-| `lib/IZ4/Evidence/Trust.rakumod` | whom a person trusts, and for what: keys, the predicates each may sign, the authorities each speaks for |
+| `lib/IZ4/Evidence/Trust.rakumod` | whom a person trusts, and for what: keys, the roles each is given and the names each role covers, until when |
 | `lib/IZ4/Register.rakumod` | `t/06-register.rakutest` | the register's report contract |
 | how a test is found for an invariant, and the scaffold written for one | `lib/IZ4/Gate/Evidence.rakumod` | `t/12-evidence.rakutest` | |
 | how a change is read against the invariants | `lib/IZ4/Gate/Review.rakumod` | `t/10-review.rakutest` | |

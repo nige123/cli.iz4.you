@@ -33,13 +33,15 @@ class Finding is export {
     has Str @.reasons;
     has Str $.detail       is rw = '';
     has     $.statement    is rw;          # the statement as read, once it is well formed
+    has Str $.signer       is rw = '';     # the trusted key that made the signature
 
     method reject(Str $code, Str $detail) { $!status = 'rejected'; @!reasons.push($code); $!detail ||= $detail; self }
     method note(Str $code)                { @!reasons.push($code) unless $code ∈ @!reasons; self }
 
     method Hash(--> Hash) {
         %( bundle_sha256 => $!bundle-sha256, statement_sha256 => $!statement-sha256, predicate_type => $!predicate,
-           subject_sha256 => $!subject, status => $!status, reasons => @!reasons.Array, detail => $!detail );
+           subject_sha256 => $!subject, status => $!status, reasons => @!reasons.Array, detail => $!detail,
+           |(signed_by => $!signer if $!signer) );
     }
 }
 
@@ -53,19 +55,22 @@ sub refuse(Str $code, Str $why) { X::IZ4::Pack.new(:$code, :$why).throw }
 
 #| Check a whole pack.  &signature-check is given the Finding, the bundle
 #| and the pack and answers 'valid', 'unavailable' or a rejection reason
-#| code; without one every signature is 'unavailable'.
-sub check-pack(IO::Path $dir, :&signature-check --> Hash) is export {
-    my %read = read-pack($dir, :&signature-check);
+#| code; without one every signature is 'unavailable'.  &judge-signers,
+#| given every Finding once all are read, takes back a good signature
+#| from a key that may not say what it signed.
+sub check-pack(IO::Path $dir, :&signature-check, :&judge-signers --> Hash) is export {
+    my %read = read-pack($dir, :&signature-check, :&judge-signers);
     return %read<refusal> if %read<refusal>;
     pack-verdict(%read<findings>, %read<missing>);
 }
 
 #| Every bundle of a pack as a Finding, with the objects it lacks, or the
 #| refusal of the whole pack when its layout or manifest is wrong.
-sub read-pack(IO::Path $dir, :&signature-check --> Hash) is export {
+sub read-pack(IO::Path $dir, :&signature-check, :&judge-signers --> Hash) is export {
     my %manifest = try-manifest($dir);
     return %( refusal => %manifest ) if %manifest<status> eq 'rejected';
     my @findings = %manifest<manifest><bundles>.map({ check-bundle($dir, $_, :&signature-check) });
+    judge-signers(@findings) with &judge-signers;
     my @missing  = %manifest<manifest><objects>.grep({ !object-is-whole($dir, $_) });
     %( findings => @findings, missing => @missing );
 }

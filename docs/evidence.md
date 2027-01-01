@@ -70,21 +70,39 @@ it.
 {
   "schema": "iz4-trust/1",
   "keys": [
-    { "name": "owner", "key": "owner.pub", "may": ["promise/v1"], "authorities": ["shop.example.com"] },
-    { "name": "ci",    "key": "ci.pub",    "may": ["verification/v1"] }
+    { "name": "owner",    "key": "owner.pub",    "may": { "declare": ["shop.example.com"] } },
+    { "name": "dispatch", "key": "dispatch.pub", "may": { "implement": ["dispatch.example"], "verify": ["dispatch.example"] },
+      "until": "2027-06-30T00:00:00Z" }
   ]
 }
 ```
 
 - `key` is a Cosign public key, beside the trust file.
-- `may` lists the predicates the key may sign; a foreign predicate is
-  named by its full type.
-- `authorities`, when given, are the only authorities it may declare
-  promises for.
+- `may` gives the key roles, each with the names it covers:
 
-A valid signature from a key that may not say a thing is left
-unavailable: it is never counted. Only Cosign v3.1.7 is used, the
-version the tests have seen.
+  | Role | Signs | Covers the name in |
+  |---|---|---|
+  | `declare` | promise/v1 | the promise's authority |
+  | `implement` | implementation/v1 | `software` |
+  | `rely` | reliance/v1 | `consumer` |
+  | `verify` | verification/v1 | the software or consumer of the claim it reports on |
+  | `release` | srcpans recipe-release/v1 | `recipe` |
+
+  A withdrawal needs the role and scope of the statement it withdraws.
+- A scope covers a name equal to it, or one that starts with it and a
+  `/`: `dispatch.example` covers `dispatch.example/batch-orders-python`,
+  never `dispatch.example.org`. No wildcards; an absent role gives nothing.
+- `until`, when given, is when the key stops counting; `"revoked": true`
+  stops it now.
+
+Who signed is Cosign's answer; whether that key may say it is the trust
+file's. A good signature from a key that may not is left unavailable,
+never counted, with the reason: `ROLE_NOT_GIVEN`, `SCOPE_NOT_GIVEN`,
+`KEY_REVOKED`, `KEY_EXPIRED`, or `CLAIM_NOT_IN_PACK` for a verification
+or withdrawal whose statement is not there to judge it by. These are the
+roles, rule and reasons srcpans.trust/1 uses; srcpans calls the same
+state `valid_untrusted`. Only Cosign v3.1.7, the version the tests have
+seen, is used.
 
 ## What a signature does not say
 
@@ -110,9 +128,6 @@ A signature iz4 could not check against a key the person trusts is
 
 ## What is not done yet
 
-- Limits on what a key may claim beyond its predicates: which software
-  an implementer's key speaks for, which consumer a reliance key speaks
-  for.
 - Which checks a project requires. Today a link passes when every check
   its newest report names passed; a project policy naming the checks it
   requires is next.

@@ -102,7 +102,7 @@ sub write-statement(Blob $bytes, IO::Path $out --> Int) {
 #| Exit 0 when every signature checked, 4 while any could not be, 3 when
 #| the pack or a bundle in it is refused.
 sub evidence-verify-command(Str $dir, Str :$trust, Bool :$json = False --> Int) is export {
-    my %result = check-pack($dir.IO, signature-check => signature-check-for($trust));
+    my %result = check-pack($dir.IO, |trust-for($trust));
     %result<schema>  = 'iz4-evidence-verify/1';
     %result<offline> = True;
     my $code = exit-code-of(%result<status>);
@@ -112,12 +112,16 @@ sub evidence-verify-command(Str $dir, Str :$trust, Bool :$json = False --> Int) 
 }
 
 #| With a trust file, each signature is checked by Cosign against the keys
-#| it names; without one, none is, and every signature is unavailable.
-sub signature-check-for(Str $trust --> Callable) {
-    return Callable without $trust;
+#| it names, and then against what each key may say; without one, none
+#| is, and every signature is unavailable.
+sub trust-for(Str $trust --> Hash) {
+    return %() without $trust;
     my @keys = try trusted-keys($trust.IO);
     user-error($!.message) without @keys[0];
-    signature-check-by(the-cosign(), @keys);
+    %(
+        signature-check => signature-check-by(the-cosign(), @keys),
+        judge-signers   => signer-judge-by(@keys),
+    );
 }
 
 sub the-cosign(--> CosignTool) {
@@ -165,7 +169,7 @@ sub short-type(Str $type --> Str) { predicate-short($type) // $type }
 #| with the standing its evidence earns.  The promise is one of this
 #| project's own, or named in full as the pack names it.
 sub promise-links-command(Str $which, Str :$pack!, Str :$revision, Str :$trust, Str :$file, Bool :$json = False --> Int) is export {
-    my %read = read-pack($pack.IO, signature-check => signature-check-for($trust));
+    my %read = read-pack($pack.IO, |trust-for($trust));
     user-error(phrase('evidence.pack-refused', reasons => %read<refusal><reasons>.join(', '))) if %read<refusal>;
     my %ref   = the-ref-for($which, %read<findings>, :$revision, :$file);
     my %links = links-of(%ref, %read<findings>);
