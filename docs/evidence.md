@@ -98,7 +98,7 @@ it.
 Who signed is Cosign's answer; whether that key may say it is the trust
 file's. A good signature from a key that may not is left unavailable,
 never counted, with the reason: `ROLE_NOT_GIVEN`, `SCOPE_NOT_GIVEN`,
-`KEY_REVOKED`, `KEY_EXPIRED`, or `CLAIM_NOT_IN_PACK` for a verification
+`KEY_REVOKED`, `KEY_EXPIRED`, or `CLAIM_NOT_HERE` for a verification
 or withdrawal whose statement is not there to judge it by. These are the
 roles, rule and reasons srcpans.trust/1 uses; srcpans calls the same
 state `valid_untrusted`. Only Cosign v3.1.7, the version the tests have

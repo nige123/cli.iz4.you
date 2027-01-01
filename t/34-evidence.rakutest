@@ -316,7 +316,7 @@ is judged([key-for('dispatch', implement => ['dispatch.example'], until => '2999
 @f = judged([$dispatch-key], 'dispatch', $for-dispatch, report-on($for-dispatch));
 is-deeply @f».status.List, <valid valid>, 'a verification speaks for the software of the claim it reports on';
 @f = judged([$dispatch-key], 'dispatch', report-on($for-dispatch));
-is @f[0].reasons[0], 'CLAIM_NOT_IN_PACK', 'a verification whose claim is not in the pack cannot be judged, so it is not counted';
+is @f[0].reasons[0], 'CLAIM_NOT_HERE', 'a verification whose claim is not in the pack cannot be judged, so it is not counted';
 @f = judged([$dispatch-key], 'dispatch', $for-recipes, report-on($for-recipes));
 is-deeply @f».reasons».[0].List, <SCOPE_NOT_GIVEN SCOPE_NOT_GIVEN>, 'nor can it report on software outside its scope';
 

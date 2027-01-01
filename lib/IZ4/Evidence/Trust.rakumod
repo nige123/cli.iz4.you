@@ -128,7 +128,7 @@ sub trust-problem(TrustedKey $key, Finding $finding, %by-statement --> Str) {
     return 'KEY_REVOKED' if $key.revoked;
     return 'KEY_EXPIRED' if $key.has-expired;
     my ($role, $name) = role-and-name($finding, %by-statement);
-    return 'CLAIM_NOT_IN_PACK' without $role;
+    return 'CLAIM_NOT_HERE' without $role;
     return 'ROLE_NOT_GIVEN'  unless $key.may{$role};
     return 'SCOPE_NOT_GIVEN' unless $name.defined && $key.covers($role, $name);
     Nil;
