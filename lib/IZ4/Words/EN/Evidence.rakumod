@@ -15,6 +15,28 @@ my %in-english =
     'evidence.foundation-is-not-yours' =>
         '{which} is part of the foundation, the same in every IZ4: it is not a project\'s own promise to declare',
 
+    # iz4 evidence preview: what would leave, before anything does.
+    'evidence.preview.nothing-sent' =>
+        'Nothing was sent. {destination} would receive these {count} statements, whole, into your workspace:',
+
+    'evidence.preview.none' =>
+        '  none: nothing in this pack is a kind the register holds',
+
+    'evidence.preview.stays-here' =>
+        'Staying here: {statements} statements of a kind the register does not take, and the {objects} files the statements are about.',
+
+    'evidence.preview.what-private-means' =>
+        'Private: only your workspace\'s members see it. Public: anyone does. The register holds each statement whole either way.',
+
+    'evidence.preview.next-public' =>
+        'next:  iz4 evidence preview {dir} --public=claim   to see what would show if the claims were public',
+
+    'evidence.preview.next-private' =>
+        'next:  iz4 evidence preview {dir}   to see it with everything private again',
+
+    'evidence.preview.not-a-thing' =>
+        '{wrong}: the things a statement can make public are {things}',
+
     'evidence.statement-needs-revision' =>
         'say which wording you reviewed: --revision, as iz4 promise inspect shows it',
 

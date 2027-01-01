@@ -332,6 +332,38 @@ for ('a list for may'    => ordered('name' => 'k', 'key' => 'k.pub', 'may' => ['
     throws-like { trusted-keys($trust-dir.add('trust.json')) }, X::IZ4::Trust, "a trust file with {$case.key} is refused";
 }
 
+# ------------------------------------------------------------ preview: what would leave
+
+my $foreign = ordered('_type' => 'https://in-toto.io/Statement/v1',
+    'subject' => [ordered('name' => 'recipe', 'digest' => ordered('sha256' => 'd' x 64))],
+    'predicateType' => 'https://srcpans.com/attestations/recipe-release/v1', 'predicate' => ordered('recipe' => 'batch-orders'));
+my $preview-pack = pack-of($for-dispatch, report-on($for-dispatch), $foreign, objects => ['the IZ4 bytes'.encode]);
+my ($prc, $pout, $perr) = iz4($repo, 'evidence', 'preview', $preview-pack.Str, '--json');
+is $prc, 0, 'a preview of a pack' or diag $perr;
+my %p = strict-json($pout.trim.encode);
+is %p<schema>, 'iz4-evidence-preview/1', 'in its own schema';
+nok %p<sent>, 'and it says plainly that nothing was sent';
+is %p<statements>.elems, 2, 'it lists the statements the register would receive';
+is-deeply %p<statements>.map(*<speaks_for>).sort.List, ('dispatch.example/batch-orders-python' xx 2).List,
+    'each with what it speaks for: a verification speaks for the claim it reports on';
+is-deeply %p<statements>.first(*<predicate_type>.ends-with('implementation/v1'))<things>, %(claim => 'private', identity => 'private'),
+    'with nothing said, every part is private';
+is-deeply %p<stays_here>, %(statements => ['https://srcpans.com/attestations/recipe-release/v1'], objects => 1),
+    'what the register does not take, and the files statements are about, stay here';
+
+($prc, $pout, $perr) = iz4($repo, 'evidence', 'preview', $preview-pack.Str, '--public=claim', '--json');
+%p = strict-json($pout.trim.encode);
+is-deeply %p<statements>.first(*<predicate_type>.ends-with('implementation/v1'))<things>, %(claim => 'public', identity => 'private'),
+    'making the claim public leaves who made it private';
+is %p<statements>.first(*<predicate_type>.ends-with('verification/v1'))<things><evidence>, 'private', 'and the evidence private';
+
+($prc, $pout, $perr) = iz4($repo, 'evidence', 'preview', $preview-pack.Str, '--public=everything');
+isnt $prc, 0, 'a thing that is not one of the four is refused';
+like $perr, /'promise, claim, evidence, identity'/, 'with the four it could be';
+
+($prc, $pout, $perr) = iz4($repo, 'evidence', 'preview', $preview-pack.Str);
+like $pout, /'Nothing was sent' .* 'holds each statement whole'/, 'on screen it says nothing was sent, and what private means';
+
 # ------------------------------------------------------------ signing, with Cosign
 
 #| Where Cosign is, when it is here: the signing tests need the real tool,

@@ -815,8 +815,11 @@ my %in-english =
     'help.help-topics.iz-evidence-verify' =>
         'iz4 evidence verify FOLDER [--trust FILE] [--json]',
 
+    'help.help-topics.iz-evidence-preview' =>
+        'iz4 evidence preview FOLDER [--public THINGS] [--json]',
+
     'help.help-topics.evidence-verify-more' =>
-        'Reads an iz4-exchange/1 folder as untrusted: every digest worked out again, every statement held to its schema. Signatures are checked by Cosign against the keys --trust names; one iz4 cannot check is unavailable, never valid. Exit 0 verified, 4 not every signature checked, 3 refused.',
+        'Reads an iz4-exchange/1 folder as untrusted: every digest worked out again, every statement held to its schema. Signatures are checked by Cosign against the keys --trust names; one iz4 cannot check is unavailable, never valid. Exit 0 verified, 4 not every signature checked, 3 refused. preview says what sending it would send, and to whom each part would show, and sends nothing.',
 
     'help.help-topics.iz-evidence-verify-example' =>
         'iz4 evidence verify evidence --json',

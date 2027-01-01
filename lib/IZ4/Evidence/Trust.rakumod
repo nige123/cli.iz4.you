@@ -134,6 +134,13 @@ sub trust-problem(TrustedKey $key, Finding $finding, %by-statement --> Str) {
     Nil;
 }
 
+#| The name a statement speaks for (the software, the consumer, the
+#| promise's authority, or the claim a verification reports on), or Nil
+#| when that cannot be told from the pack.
+sub spoken-for(Finding $finding, %by-statement --> Str) is export {
+    role-and-name($finding, %by-statement)[1] // Str;
+}
+
 #| The role a statement needs, and the name it speaks for.  A verification
 #| speaks for the claim it reports on, and a withdrawal for the statement
 #| it withdraws; neither can be judged when that is not in the pack.

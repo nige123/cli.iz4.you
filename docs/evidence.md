@@ -14,6 +14,7 @@ iz4 promise statement charged-once --revision iz4-invariant/5:… > statement.js
 iz4 promise sign charged-once --revision iz4-invariant/5:… --key owner.key
 iz4 evidence verify evidence --trust trust.json
 iz4 promise links charged-once --pack evidence --trust trust.json
+iz4 evidence preview evidence --public=claim
 ```
 
 - `promise inspect` prints the PromiseRef (`iz4-promise-ref/1`).
@@ -43,6 +44,15 @@ iz4 promise links charged-once --pack evidence --trust trust.json
   signature checked, 4 when not every one could be, and 3 when anything
   is refused. With `--trust`, each signature is checked by Cosign
   against the keys you trust for that kind of statement.
+
+- `evidence preview` says what sending the pack to iz4.you would send,
+  before anything is sent: each statement the register would receive,
+  what it speaks for, and which of its parts (the promise, the claim,
+  the evidence, the implementation's identity) would show to anyone and
+  which only to your workspace. Everything is private unless `--public`
+  names it. The register holds a statement whole either way; what stays
+  here is what the register does not take: statements of a kind it does
+  not hold, and the files the statements are about. It sends nothing.
 
 - `promise links` says what implements a promise and who relies on it,
   as a pack shows. Only claims about the promise's whole PromiseRef
@@ -124,13 +134,14 @@ A signature iz4 could not check against a key the person trusts is
 | "nearest-file resolution, inherited protections" | nearest file; an IZ4 stands alone, with no inheritance (owner ruling, 2026-12-08) | the profile says so; nothing is inherited |
 | owner approval | `iz4 approve`, signed with the owner's SSH key, kept under `refs/iz4/approvals` | unchanged; a Sigstore signature never stands in for it |
 | report to the register | `iz4-report/2`: counts, digests and outcomes only | unchanged; packs are local files |
-| the proposed commands | `iz4 promise inspect`, `iz4 promise statement`, `iz4 evidence verify` | in, with `promise sign` and `promise links`; `evidence import`, `promise impact` and `evidence preview` are not yet |
+| the proposed commands | `iz4 promise inspect`, `iz4 promise statement`, `iz4 evidence verify` | in, with `promise sign` and `promise links`; `evidence import` and `promise impact` are not yet |
 
 ## What is not done yet
 
 - Which checks a project requires. Today a link passes when every check
   its newest report names passed; a project policy naming the checks it
   requires is next.
-- The impact of a new revision, a local index across packs, and previews
-  of what would leave the machine.
-- Everything on the register's side.
+- The impact of a new revision, and a local index across packs.
+- Sending a pack. The register holds statements privately
+  (register.iz4.you `docs/signed-evidence.md`); no command sends to it
+  yet.

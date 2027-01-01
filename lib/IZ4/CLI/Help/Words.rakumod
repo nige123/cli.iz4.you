@@ -137,7 +137,7 @@ sub help-topics(--> List) is export {
       phrase('help.help-topics.promise-statement-more'),
       phrase('help.help-topics.iz-promise-inspect-example')),
     t('evidence', phrase('help.help-topics.for-tools-evidence'), phrase('help.help-topics.check-an-evidence-pack'),
-      [phrase('help.help-topics.iz-evidence-verify')],
+      [phrase('help.help-topics.iz-evidence-verify'), phrase('help.help-topics.iz-evidence-preview')],
       phrase('help.help-topics.evidence-verify-more'),
       phrase('help.help-topics.iz-evidence-verify-example')),
     t('draft', phrase('help.help-topics.for-tools-2'), phrase('help.help-topics.the-three-questions-for'),
