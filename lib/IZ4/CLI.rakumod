@@ -199,6 +199,7 @@ multi MAIN('register', Str :$url, Str :$token, Str :$file,
 }
 multi MAIN('promise', 'inspect', Str $which, Str :$file, Bool :$json = False) { attempt { promise-inspect-command($which, :$file, :$json) } }
 multi MAIN('promise', 'statement', Str $which, Str :$revision, Str :$out, Str :$file) { attempt { promise-statement-command($which, :$revision, :$out, :$file) } }
+multi MAIN('promise', 'links', Str $which, Str :$pack!, Str :$revision, Str :$file, Bool :$json = False) { attempt { promise-links-command($which, :$pack, :$revision, :$file, :$json) } }
 multi MAIN('evidence', 'verify', Str $dir, Bool :$offline = True, Bool :$json = False) { attempt { evidence-verify-command($dir, :$json) } }
 multi MAIN('discover', Bool :$json = False, Str :$dir) { attempt { discover-command(:$json, :$dir) } }
 multi MAIN('draft', 'questions') { attempt { draft-questions-command() } }

@@ -32,6 +32,7 @@ class Finding is export {
     has Str $.status       is rw = 'unavailable';
     has Str @.reasons;
     has Str $.detail       is rw = '';
+    has     $.statement    is rw;          # the statement as read, once it is well formed
 
     method reject(Str $code, Str $detail) { $!status = 'rejected'; @!reasons.push($code); $!detail ||= $detail; self }
     method note(Str $code)                { @!reasons.push($code) unless $code ∈ @!reasons; self }
@@ -54,11 +55,19 @@ sub refuse(Str $code, Str $why) { X::IZ4::Pack.new(:$code, :$why).throw }
 #| and the pack and answers 'valid', 'unavailable' or a rejection reason
 #| code; without one every signature is 'unavailable'.
 sub check-pack(IO::Path $dir, :&signature-check --> Hash) is export {
+    my %read = read-pack($dir, :&signature-check);
+    return %read<refusal> if %read<refusal>;
+    pack-verdict(%read<findings>, %read<missing>);
+}
+
+#| Every bundle of a pack as a Finding, with the objects it lacks, or the
+#| refusal of the whole pack when its layout or manifest is wrong.
+sub read-pack(IO::Path $dir, :&signature-check --> Hash) is export {
     my %manifest = try-manifest($dir);
-    return %manifest if %manifest<status> eq 'rejected';
+    return %( refusal => %manifest ) if %manifest<status> eq 'rejected';
     my @findings = %manifest<manifest><bundles>.map({ check-bundle($dir, $_, :&signature-check) });
     my @missing  = %manifest<manifest><objects>.grep({ !object-is-whole($dir, $_) });
-    pack-verdict(@findings, @missing);
+    %( findings => @findings, missing => @missing );
 }
 
 sub try-manifest(IO::Path $dir --> Hash) {
@@ -201,6 +210,7 @@ sub check-statement(Finding $finding, Blob $payload) {
         unless $s.keys.sort.List eqv <_type predicate predicateType subject>.List;
     my $why = subject-problem($s<subject>);
     return $finding.reject('MISSING_SUBJECT', "statement: $why") if $why;
+    $finding.statement = $s;
     $finding.subject   = $s<subject>[0]<digest><sha256>;
     $finding.predicate = $s<predicateType> // '';
     check-predicate($finding, $s<predicateType>, $s<predicate>);

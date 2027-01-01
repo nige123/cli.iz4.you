@@ -16,6 +16,7 @@
         "IZ4::Command::Evidence": "lib/IZ4/Command/Evidence.rakumod",
         "IZ4::Evidence::Base64": "lib/IZ4/Evidence/Base64.rakumod",
         "IZ4::Evidence::JSON": "lib/IZ4/Evidence/JSON.rakumod",
+        "IZ4::Evidence::Links": "lib/IZ4/Evidence/Links.rakumod",
         "IZ4::Evidence::Pack": "lib/IZ4/Evidence/Pack.rakumod",
         "IZ4::Evidence::Predicates": "lib/IZ4/Evidence/Predicates.rakumod",
         "IZ4::Evidence::PromiseRef": "lib/IZ4/Evidence/PromiseRef.rakumod",

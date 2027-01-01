@@ -12,6 +12,7 @@ sent anywhere. This is the local half of the IZ4 exchange contract
 iz4 promise inspect charged-once --json
 iz4 promise statement charged-once --revision iz4-invariant/5:… > statement.json
 iz4 evidence verify evidence --json
+iz4 promise links charged-once --pack evidence
 ```
 
 - `promise inspect` prints the PromiseRef (`iz4-promise-ref/1`).
@@ -35,6 +36,23 @@ iz4 evidence verify evidence --json
   signature checked, 4 when not every one could be, and 3 when anything
   is refused.
 
+- `promise links` says what implements a promise and who relies on it,
+  as a pack shows. Only claims about the promise's whole PromiseRef
+  count; claims about another wording of it are counted and kept apart.
+  Each link has a standing:
+  - `evidenced`: the newest report passed, and every signature behind it
+    checked against a trusted key;
+  - `unchecked`: the newest report passed, and not every signature was
+    checked;
+  - `failed`: a check failed or erred, or a build bound something other
+    than it claimed (a failure is shown whoever signed it);
+  - `declared`: no report;
+  - `incomplete`: a check was skipped, or none was reported;
+  - `needs-review`: a reliance whose mapping is not `exact` or
+    `local_subset` passes only once a person has judged it;
+  - `broken`: a reliance on an implementation the pack does not hold;
+  - `withdrawn`: its maker took it back. It stays listed.
+
 ## What a signature does not say
 
 A signed `promise/v1` says who declared a promise in a file. It does not
@@ -55,7 +73,7 @@ A signature iz4 could not check against a key the person trusts is
 | "nearest-file resolution, inherited protections" | nearest file; an IZ4 stands alone, with no inheritance (owner ruling, 2026-12-08) | the profile says so; nothing is inherited |
 | owner approval | `iz4 approve`, signed with the owner's SSH key, kept under `refs/iz4/approvals` | unchanged; a Sigstore signature never stands in for it |
 | report to the register | `iz4-report/2`: counts, digests and outcomes only | unchanged; packs are local files |
-| the proposed commands | `iz4 promise inspect`, `iz4 promise statement`, `iz4 evidence verify` | in; `promise sign`, `evidence import`, `promise links`, `promise impact` and `evidence preview` are not yet |
+| the proposed commands | `iz4 promise inspect`, `iz4 promise statement`, `iz4 evidence verify` | in, with `promise links`; `promise sign`, `evidence import`, `promise impact` and `evidence preview` are not yet |
 
 ## What is not done yet
 
@@ -63,7 +81,9 @@ A signature iz4 could not check against a key the person trusts is
   adapter. No Cosign or Sigstore client is installed on the machine that
   built this. Until one is, `evidence verify` reports every signature as
   unavailable.
-- Links between promises (implementation and reliance), the impact of a
-  new revision, a local index, and previews of what would leave the
-  machine.
+- Which checks a project requires. Today a link passes when every check
+  its newest report names passed; a project policy naming the checks it
+  requires is next.
+- The impact of a new revision, a local index across packs, and previews
+  of what would leave the machine.
 - Everything on the register's side.

@@ -133,7 +133,7 @@ sub help-topics(--> List) is export {
 
     t('discover', phrase('help.help-topics.for-tools'), phrase('help.help-topics.does-an-iz-govern'), [phrase('help.help-topics.iz-discover-json')], '', phrase('help.help-topics.iz-discover-json-2')),
     t('promise', phrase('help.help-topics.for-tools-promise'), phrase('help.help-topics.one-promise-exactly'),
-      [phrase('help.help-topics.iz-promise-inspect'), phrase('help.help-topics.iz-promise-statement')],
+      [phrase('help.help-topics.iz-promise-inspect'), phrase('help.help-topics.iz-promise-statement'), phrase('help.help-topics.iz-promise-links')],
       phrase('help.help-topics.promise-statement-more'),
       phrase('help.help-topics.iz-promise-inspect-example')),
     t('evidence', phrase('help.help-topics.for-tools-evidence'), phrase('help.help-topics.check-an-evidence-pack'),

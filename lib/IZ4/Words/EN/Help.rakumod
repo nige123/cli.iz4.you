@@ -794,8 +794,11 @@ my %in-english =
     'help.help-topics.iz-promise-statement' =>
         'iz4 promise statement NAME --revision REVISION [--out FILE]',
 
+    'help.help-topics.iz-promise-links' =>
+        'iz4 promise links NAME --pack FOLDER [--json]',
+
     'help.help-topics.promise-statement-more' =>
-        'inspect prints the PromiseRef: authority, name, revision, file digest, foundation and profile. statement writes the exact bytes of an in-toto promise/v1 statement, unsigned, for the revision you reviewed: if the words changed since, it writes nothing. Nothing leaves this machine.',
+        'inspect prints the PromiseRef: authority, name, revision, file digest, foundation and profile. statement writes the exact bytes of an in-toto promise/v1 statement, unsigned, for the revision you reviewed: if the words changed since, it writes nothing. links says what implements the promise and who relies on it, as a pack shows. Nothing leaves this machine.',
 
     'help.help-topics.iz-promise-inspect-example' =>
         'iz4 promise inspect charged-once --json',

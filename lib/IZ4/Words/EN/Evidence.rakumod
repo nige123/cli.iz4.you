@@ -43,6 +43,31 @@ my %in-english =
     'evidence.verdict.empty' =>
         'The pack holds no bundles: it establishes nothing.',
 
+    'evidence.pack-refused' =>
+        'the pack is refused ({reasons}): nothing in it counts. iz4 evidence verify says why.',
+
+    'evidence.pack-does-not-name' =>
+        'the pack says nothing about {which}',
+
+    'evidence.which-revision' =>
+        'the pack names {count} revisions of {which}: say which with --revision',
+
+    'evidence.implemented-by' =>
+        'Implemented by',
+
+    'evidence.relied-on-by' =>
+        'Relied on by',
+
+    'evidence.no-visible-evidence' =>
+        '  No visible evidence for this revision.',
+
+    'evidence.other-revisions' =>
+        '{count} statements in the pack are about other revisions of this promise: they say nothing of this one.',
+
+    # Under the links: what each standing means, once.
+    'evidence.standings-legend' =>
+        'evidenced: signed and checked.  unchecked: reports a pass, signatures not checked.  failed: a check failed.  declared: no report.',
+
     # Closes every verify screen.
     'evidence.never-more' =>
         'A signature says who made a statement; it never says the software keeps the promise.',

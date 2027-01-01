@@ -15,6 +15,7 @@ use IZ4::Evidence::Statement;
 use IZ4::Evidence::Predicates;
 use IZ4::Evidence::Pack;
 use IZ4::Evidence::Schemas;
+use IZ4::Evidence::Links;
 
 %*ENV<IZ4_AGENT_CMD> = 'false';
 
@@ -176,6 +177,109 @@ is check-pack($missing)<status>, 'rejected', 'an object the manifest lists and t
 ($rc, $out, $err) = iz4($repo, 'evidence', 'verify', pack-of(a4-statement()).Str, '--json');
 is $rc, 4, 'evidence verify exits 4 while a signature is unchecked';
 like $out, /'"offline":true' .* '"status":"unverified"'/, 'and says so, offline';
+
+# ------------------------------------------------------------ links: the batch-orders journey
+
+#| The order-batching promise, and a wording of it that allows dropping repeats.
+sub batching-ref(Str $revision = 'every-occurrence-r1' --> Ordered) {
+    ordered('authority' => 'publisher.example', 'invariant_id' => 'every-occurrence.publisher.example',
+            'revision' => "iz4-invariant/5:{sha256-text($revision)}", 'document_sha256' => sha256-text("doc $revision"),
+            'foundation' => 'iz4.you/foundation sha256:' ~ FOUNDATION-CARD-DIGEST, 'profile' => 'iz4-card/1');
+}
+sub local-ref(Str $who --> Ordered) {
+    ordered('authority' => $who, 'invariant_id' => "every-order.$who", 'revision' => "iz4-invariant/5:{sha256-text($who)}",
+            'document_sha256' => sha256-text("doc $who"), 'foundation' => 'iz4.you/foundation sha256:' ~ FOUNDATION-CARD-DIGEST, 'profile' => 'iz4-card/1');
+}
+sub implementation(Str $software, Str $artefact, Ordered :$ref = batching-ref()) {
+    implementation-statement($ref, subject-name => $software, subject-sha256 => sha256-text($artefact),
+        :$software, revision => $artefact, target => $artefact.starts-with('raku') ?? 'raku' !! 'python');
+}
+sub report-on($claim, Str :$outcome = 'passed', Str :$at = '2027-01-01T10:00:00Z', Str :$binding, Str :$provider) {
+    verification-statement(subject-name => 'it', subject-sha256 => $claim.Hash<subject>[0]<digest><sha256>,
+        claim-sha256 => sha256-of(exact-bytes($claim)), run-id => "run-$at-$outcome", finished-at => $at,
+        suite-sha256 => 'a' x 64, environment-sha256 => 'b' x 64, report-sha256 => 'c' x 64,
+        checks => ['every-occurrence' => $outcome], observed-binding-sha256 => $binding, observed-provider-sha256 => $provider);
+}
+sub relies(Str $consumer, $implementation, Str :$mapping = 'exact', Str :$binding = "lock of $consumer") {
+    reliance-statement(subject-name => $consumer, subject-sha256 => sha256-text("build of $consumer"), :$consumer,
+        revision => "rev-$consumer", local-promise => local-ref($consumer), required-promise => batching-ref(), :$mapping,
+        implementation-statement-sha256 => sha256-of(exact-bytes($implementation)),
+        provider-sha256 => $implementation.Hash<subject>[0]<digest><sha256>, binding-sha256 => sha256-text($binding));
+}
+sub links-in(*@statements, :&signature-check) {
+    my %read = read-pack(pack-of(|@statements), :&signature-check);
+    links-of(batching-ref().Hash, %read<findings>);
+}
+sub standing-of(%links, Str $who) {
+    (|%links<implemented_by>, |%links<relied_on_by>).first({ (.<software> // .<consumer>) eq $who })<standing> // 'absent';
+}
+my &trusted = -> $, $, $ { 'valid' };
+
+my $raku     = implementation('orders-raku', 'raku-batch 1');
+my $python   = implementation('orders-python', 'python-batch 1');
+my $orders   = relies('orders.example', $raku);
+my $dispatch = relies('dispatch.example', $python);
+my $report   = relies('reporting.example', $raku);
+my sub bound-report($claim, $implementation, Str $consumer, |c) {
+    report-on($claim, binding => sha256-text("lock of $consumer"), provider => $implementation.Hash<subject>[0]<digest><sha256>, |c);
+}
+my @journey = $raku, $python, report-on($raku), report-on($python), $orders, $dispatch, $report,
+              bound-report($orders, $raku, 'orders.example'), bound-report($dispatch, $python, 'dispatch.example');
+
+my %l = links-in(|@journey, signature-check => &trusted);
+is %l<implemented_by>.elems, 2, 'X1: one promise revision, two implementations';
+is standing-of(%l, 'orders-raku'), 'evidenced', 'X1: Raku passed, signed and checked';
+is standing-of(%l, 'orders-python'), 'evidenced', 'X1: Python passed, signed and checked';
+is standing-of(%l, 'orders.example'), 'evidenced', 'X2: Orders binds Raku, observed in its build';
+is standing-of(%l, 'dispatch.example'), 'evidenced', 'X2: Dispatch binds Python';
+is standing-of(%l, 'reporting.example'), 'declared', 'X2: Reporting only declares its use';
+
+%l = links-in(|@journey);
+is standing-of(%l, 'orders-raku'), 'unchecked', 'with no trusted key, a pass is unchecked, never evidenced';
+
+my $candidate = implementation('orders-python', 'python-batch 2');
+%l = links-in(|@journey, $candidate, report-on($candidate, outcome => 'failed'), signature-check => &trusted);
+is %l<implemented_by>.grep(*<standing> eq 'failed').elems, 1, 'X3: the new Python candidate fails';
+is %l<implemented_by>.grep({ .<revision> eq 'python-batch 1' })[0]<standing>, 'evidenced', 'X3: the old pinned build keeps its result';
+is standing-of(%l, 'dispatch.example'), 'evidenced', 'X3: Dispatch is bound to the old build, so it is not broken';
+%l = links-in(|@journey, $candidate, report-on($candidate, outcome => 'failed'));
+is %l<implemented_by>.first(*<revision> eq 'python-batch 2')<standing>, 'failed', 'a failure is shown even before its signature is checked';
+
+my $fixed = implementation('orders-python', 'python-batch 3');
+my @recovered = |@journey, $candidate, report-on($candidate, outcome => 'failed'), $fixed, report-on($fixed),
+                withdrawal-statement(statement-sha256 => sha256-of(exact-bytes($candidate)), reason-code => 'superseded', effective-at => '2027-01-02T00:00:00Z');
+%l = links-in(|@recovered, signature-check => &trusted);
+is %l<implemented_by>.first(*<revision> eq 'python-batch 2')<standing>, 'withdrawn', 'X4: the obsolete claim is withdrawn, and kept';
+is %l<implemented_by>.first(*<revision> eq 'python-batch 3')<standing>, 'evidenced', 'X4: the recovery has its own evidence';
+is-deeply links-in(|@recovered.reverse, signature-check => &trusted), %l, 'X4: the same statements in any order give the same links';
+is %l<implemented_by>.elems, 4, 'with no claim counted twice';
+
+%l = links-in($raku, report-on($raku, outcome => 'failed', at => '2027-01-01T09:00:00Z'), report-on($raku, at => '2027-01-01T11:00:00Z'), signature-check => &trusted);
+is standing-of(%l, 'orders-raku'), 'evidenced', 'a later pass settles an earlier failure';
+%l = links-in($raku, report-on($raku, at => '2027-01-01T09:00:00Z'), report-on($raku, outcome => 'failed', at => '2027-01-01T11:00:00Z'), signature-check => &trusted);
+is standing-of(%l, 'orders-raku'), 'failed', 'and an earlier pass never erases a later failure';
+
+my $weaker = implementation('orders-raku', 'raku-batch 1', ref => batching-ref('allows-dropping-repeats'));
+%l = links-in(|@journey, $weaker, report-on($weaker), signature-check => &trusted);
+is %l<implemented_by>.elems, 2, 'X5: evidence about another wording is not mixed in';
+is %l<other_revisions>, 1, 'X5: the claim about it is counted, so the owner knows it is there';
+
+%l = links-in($raku, report-on($raku), relies('partial.example', $raku, mapping => 'partial'),
+              bound-report(relies('partial.example', $raku, mapping => 'partial'), $raku, 'partial.example'), signature-check => &trusted);
+is standing-of(%l, 'partial.example'), 'needs-review', 'a partial mapping never passes on its own';
+
+my $wrong-lock = relies('wrong.example', $raku);
+%l = links-in($raku, $wrong-lock, report-on($wrong-lock, binding => sha256-text('another lock'), provider => $raku.Hash<subject>[0]<digest><sha256>), signature-check => &trusted);
+is standing-of(%l, 'wrong.example'), 'failed', 'a build that bound something else fails the reliance';
+%l = links-in(relies('orphan.example', $raku), signature-check => &trusted);
+is standing-of(%l, 'orphan.example'), 'broken', 'reliance on an implementation the pack does not hold is broken';
+
+my $links-pack = pack-of(|@journey);
+($rc, $out, $err) = iz4($repo, 'promise', 'links', 'every-occurrence.publisher.example', "--pack={$links-pack}", '--json');
+is $rc, 0, 'iz4 promise links reads a pack';
+like $out, /'"schema":"iz4-promise-links/1"'/, 'and answers with its document';
+($rc, $out, $err) = iz4($repo, 'promise', 'links', 'every-occurrence.publisher.example', "--pack={$links-pack}");
+like $out, /'Implemented by' .* 'unchecked' .* 'Relied on by' .* 'declared' .* 'reporting.example'/, 'and shows a person each link with its standing';
 
 # ------------------------------------------------------------ published schemas
 

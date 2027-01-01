@@ -59,3 +59,39 @@ sub withdrawal-statement(Str :$statement-sha256!, Str :$reason-code!, Str :$effe
     @with.push('replacement_statement_sha256' => $_) with $replacement;
     statement(subject-name => 'statement', subject-sha256 => $statement-sha256, predicate => 'withdrawal/v1', with => ordered(|@with));
 }
+
+#| reliance/v1: a consumer says its build relies on a provider's promise,
+#| through an exact implementation and binding.
+sub reliance-statement(Str :$subject-name!, Str :$subject-sha256!, Str :$consumer!, Str :$revision!,
+                       Ordered :$local-promise!, Ordered :$required-promise!, Str :$mapping!,
+                       Str :$implementation-statement-sha256!, Str :$provider-sha256!, Str :$binding-sha256! --> Ordered) is export {
+    statement(:$subject-name, :$subject-sha256, predicate => 'reliance/v1', with => ordered(
+        'consumer'                        => $consumer,
+        'revision'                        => $revision,
+        'local_promise'                   => $local-promise,
+        'required_promise'                => $required-promise,
+        'mapping'                         => $mapping,
+        'implementation_statement_sha256' => $implementation-statement-sha256,
+        'provider_sha256'                 => $provider-sha256,
+        'binding_sha256'                  => $binding-sha256,
+    ));
+}
+
+#| verification/v1: a runner reports named checks on the exact subject of
+#| a claim.  For reliance it also says what the protected build bound.
+sub verification-statement(Str :$subject-name!, Str :$subject-sha256!, Str :$claim-sha256!, Str :$run-id!,
+                           Str :$finished-at!, Str :$suite-sha256!, Str :$environment-sha256!, Str :$report-sha256!,
+                           :@checks!, :@limitations = (), Str :$observed-binding-sha256, Str :$observed-provider-sha256 --> Ordered) is export {
+    my @with =
+        'claim_sha256'       => $claim-sha256,
+        'run_id'             => $run-id,
+        'finished_at'        => $finished-at,
+        'suite_sha256'       => $suite-sha256,
+        'environment_sha256' => $environment-sha256,
+        'report_sha256'      => $report-sha256,
+        'checks'             => @checks.map({ ordered('id' => .key, 'outcome' => .value) }).Array,
+        'limitations'        => @limitations.Array;
+    @with.push('observed_binding_sha256' => $_) with $observed-binding-sha256;
+    @with.push('observed_provider_sha256' => $_) with $observed-provider-sha256;
+    statement(:$subject-name, :$subject-sha256, predicate => 'verification/v1', with => ordered(|@with));
+}

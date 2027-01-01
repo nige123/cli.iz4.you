@@ -13,6 +13,7 @@ use IZ4::Evidence::JSON;
 use IZ4::Evidence::PromiseRef;
 use IZ4::Evidence::Statement;
 use IZ4::Evidence::Pack;
+use IZ4::Evidence::Links;
 use IZ4::Register;
 use IZ4::CLI::Talk;
 use IZ4::CLI::Naming;
@@ -132,3 +133,59 @@ sub rejection-reasons(%result --> Str) {
 }
 
 sub short-type(Str $type --> Str) { predicate-short($type) // $type }
+
+# ------------------------------------------------------------ links
+
+#| What implements a promise and who relies on it, as a pack says, each
+#| with the standing its evidence earns.  The promise is one of this
+#| project's own, or named in full as the pack names it.
+sub promise-links-command(Str $which, Str :$pack!, Str :$revision, Str :$file, Bool :$json = False --> Int) is export {
+    my %read = read-pack($pack.IO);
+    user-error(phrase('evidence.pack-refused', reasons => %read<refusal><reasons>.join(', '))) if %read<refusal>;
+    my %ref   = the-ref-for($which, %read<findings>, :$revision, :$file);
+    my %links = links-of(%ref, %read<findings>);
+    %links<schema> = 'iz4-promise-links/1';
+    return print-json(%links) if $json;
+    show-links(%links);
+    0;
+}
+
+#| The PromiseRef a person means: their own promise when this project has
+#| it, otherwise the one revision of that name the pack speaks of.
+sub the-ref-for(Str $which, @findings, Str :$revision, Str :$file --> Hash) {
+    with try own-ref($which, $file) { return $_ if !$revision.defined || .<revision> eq $revision }
+    my @refs = refs-named($which, @findings).grep({ !$revision.defined || .<revision> eq $revision });
+    user-error(phrase('evidence.pack-does-not-name', which => $which)) unless @refs;
+    user-error(phrase('evidence.which-revision', which => $which, count => @refs.elems)) if @refs > 1;
+    @refs.head;
+}
+
+sub own-ref(Str $which, Str $file --> Hash) {
+    my ($path, $doc, $promise) = the-promise($which, $file);
+    promise-ref($path, $doc, $promise).Hash;
+}
+
+#| Each distinct PromiseRef the pack's claims name for this promise.
+sub refs-named(Str $which, @findings --> List) {
+    my @named = @findings.grep(*.statement.defined).map({ .statement<predicate> }).grep(Associative)
+                         .map({ .<promise> // .<required_promise> }).grep(Associative).grep({ .<invariant_id> eq $which });
+    @named.unique(as => { exact-json($_) }).List;
+}
+
+sub show-links(%links) {
+    answer('promise links', %links<promise><invariant_id>,
+        [phrase('evidence.implemented-by'), |link-rows(%links<implemented_by>)],
+        [phrase('evidence.relied-on-by'),   |link-rows(%links<relied_on_by>)],
+        other-revisions-line(%links<other_revisions>),
+        [phrase('evidence.standings-legend')]);
+}
+
+sub link-rows(@links --> List) {
+    return (phrase('evidence.no-visible-evidence'),) unless @links;
+    my $width = @links.map({ (.<software> // .<consumer>).chars }).max;
+    @links.map({ sprintf("  %-12s %-{$width}s  %s", .<standing>, .<software> // .<consumer>, .<revision>) }).List;
+}
+
+sub other-revisions-line(Int $count --> List) {
+    $count ?? (phrase('evidence.other-revisions', :$count),) !! ();
+}

@@ -33,9 +33,10 @@ Keyed by what someone wants to change, in the words they would use.
 | the section iz4 keeps in CLAUDE.md and AGENTS.md, and the skill | `lib/IZ4/Agents/Integrations.rakumod` | `t/08-agent.rakutest` | |
 | what a driver is answered (`--json` documents, exit codes) | `lib/IZ4/Agents/Machine.rakumod`, called from `lib/IZ4/Command/Machine.rakumod` | `t/15-machine.rakutest` | `docs/drivers.md` |
 | how iz4 finds, installs and calls 321 | `lib/IZ4/Agents/Launcher.rakumod` | `t/13-launcher.rakutest`, `t/16-layering.rakutest` | |
-| signed evidence about a promise: the PromiseRef, statements, packs, published schemas | `lib/IZ4/Evidence/PromiseRef.rakumod`, `lib/IZ4/Evidence/Statement.rakumod`, `lib/IZ4/Evidence/Predicates.rakumod`, `lib/IZ4/Evidence/Pack.rakumod`; the commands in `lib/IZ4/Command/Evidence.rakumod` | `t/34-evidence.rakutest` | `docs/evidence.md`; `schemas/attestations/` (run `tools/attestation-schemas`); the SRCPANS exchange contract |
+| signed evidence about a promise: the PromiseRef, statements, packs, published schemas | `lib/IZ4/Evidence/PromiseRef.rakumod`, `lib/IZ4/Evidence/Statement.rakumod`, `lib/IZ4/Evidence/Predicates.rakumod`, `lib/IZ4/Evidence/Pack.rakumod`, `lib/IZ4/Evidence/Links.rakumod`; the commands in `lib/IZ4/Command/Evidence.rakumod` | `t/34-evidence.rakutest` | `docs/evidence.md`; `schemas/attestations/` (run `tools/attestation-schemas`); the SRCPANS exchange contract |
 | what is sent to the register | `lib/IZ4/Evidence/Base64.rakumod` | strict base64, as a DSSE envelope carries its payload |
 | `lib/IZ4/Evidence/JSON.rakumod` | JSON written byte for byte (what a signature covers) and read strictly (what evidence must be) |
+| `lib/IZ4/Evidence/Links.rakumod` | what implements a promise and who relies on it, as a pack shows, with the standing each earns |
 | `lib/IZ4/Evidence/Pack.rakumod` | checking an iz4-exchange/1 evidence pack as untrusted, bundle by bundle |
 | `lib/IZ4/Evidence/Predicates.rakumod` | the fields each neutral predicate must carry, and the check that reads one |
 | `lib/IZ4/Evidence/PromiseRef.rakumod` | the six strings that name one promise exactly |
@@ -103,7 +104,7 @@ the full screen.
 | `lib/IZ4/Command/Gate/Words.rakumod` | choosing the gate's sentences; the sentences are in `lib/IZ4/Words/EN/GateScreen.rakumod` |
 | `lib/IZ4/Command/Init.rakumod` | `iz4 init`: the file started in the person's own words |
 | `lib/IZ4/Command/Init/Words.rakumod` | choosing what `iz4 init` says and asks; the sentences are in `lib/IZ4/Words/EN/Init.rakumod` |
-| `lib/IZ4/Command/Evidence.rakumod` | `iz4 promise inspect`, `iz4 promise statement` and `iz4 evidence verify`: signed evidence, on this machine |
+| `lib/IZ4/Command/Evidence.rakumod` | `iz4 promise inspect`, `iz4 promise statement`, `iz4 promise links` and `iz4 evidence verify`: signed evidence, on this machine |
 | `lib/IZ4/Command/Machine.rakumod` | the commands a driver calls: discover, draft, context, check action, check change, verify, hook |
 | `lib/IZ4/Command/Promise.rakumod` | one promise changed: its WHEN, what it protects, established, exploring, withdrawn |
 | `lib/IZ4/Command/Promise/Words.rakumod` | choosing what `when`, `protects`, `establish`, `explore` and `withdraw` say; the sentences are in `lib/IZ4/Words/EN/Promise.rakumod` |
