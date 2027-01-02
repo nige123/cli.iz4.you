@@ -427,7 +427,8 @@ $repo.add('.iz4-register').unlink;
 #| and skip without it (CI installs the pinned version).
 sub the-cosign-here(--> Str) {
     return %*ENV<IZ4_COSIGN> if %*ENV<IZ4_COSIGN>;
-    (%*ENV<PATH> // '').split(':').map({ .IO.add('cosign') }).first({ .f && .x }).?Str // Str;
+    my $on-the-path = (%*ENV<PATH> // '').split(':').map({ .IO.add('cosign') }).first({ .f && .x });
+    $on-the-path.defined ?? $on-the-path.Str !! Str;   # Nil.Str is '', which would pass for a place
 }
 
 with the-cosign-here() -> $cosign {
