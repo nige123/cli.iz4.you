@@ -9,7 +9,7 @@ use IZ4::Gate::Evidence;
 use IZ4::Intent::Coach;
 use IZ4::Words;
 
-constant VERSION is export = '0.48.1';
+constant VERSION is export = '0.49.0';
 
 #| A user-facing error: message only, no stack trace.
 class X::IZ4 is Exception {

@@ -14,7 +14,7 @@ on:
 permissions:
   contents: write
 env:
-  RAKUPP_VERSION: v5.12.0
+  RAKUPP_VERSION: v6.0.0
   # The Cosign whose signing and checking the tests have seen (COSIGN-TESTED in
   # lib/IZ4/Settings.rakumod): the signing tests run against it on Linux x86_64.
   COSIGN_VERSION: v3.1.7

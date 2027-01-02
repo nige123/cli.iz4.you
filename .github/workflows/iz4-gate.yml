@@ -11,7 +11,7 @@ on:
   push:
     branches: [main]
 env:
-  RAKUPP_VERSION: v5.12.0
+  RAKUPP_VERSION: v6.0.0
 jobs:
   gate:
     runs-on: ubuntu-latest
